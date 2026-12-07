@@ -1,747 +1,747 @@
 <!doctype html>
-<html lang="pl" class="dark">
+<html lang="pl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>larpify. — Your music. Your rules.</title>
-  <meta name="description" content="Lekki, szybki odtwarzacz muzyki desktop + web zbudowany w Rust (Tauri) i React. Synchronizowane teksty, 7 motywów, Priority Queue, paleta poleceń Ctrl+K, Discord RPC i statystyki local-first." />
+  <meta name="description" content="Larpify — lekki odtwarzacz muzyki na Windows zbudowany w Rust (Tauri) i React. Katalog YouTube Music, synchronizowane teksty, 11 motywów, 5 układów, paleta Ctrl+K, Discord RPC, pliki FLAC, statystyki i Larpify Wrapped." />
   <meta name="theme-color" content="#07080a" />
+  <meta property="og:title" content="larpify. — Your music. Your rules." />
+  <meta property="og:description" content="Lekki odtwarzacz muzyki desktop + web. Rust + Tauri, instalator ~2.5 MB." />
+  <meta property="og:image" content="media/poster.jpg" />
   <link rel="icon" type="image/svg+xml" href="larpify-icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #07080a;
-      --surface: #111418;
-      --surface-2: #181c22;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.14);
+      --bg: #050607;
+      --surface: #0e1013;
+      --surface-2: #15181c;
+      --border: rgba(255,255,255,.08);
+      --border-strong: rgba(255,255,255,.16);
       --fg: #f3f5f0;
-      --fg-muted: #9ca39b;
-      --fg-subtle: #69706a;
+      --muted: #a1a8a0;
+      --subtle: #6b726b;
       --accent: #b5ff65;
-      --accent-strong: #c9ff8a;
+      --accent-2: #7b3fe4;
       --accent-fg: #0a0b0d;
-      --cosmos: #a98bff;
+      --radius: 22px;
+      --ease: cubic-bezier(.16,1,.3,1);
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
-    body {
-      background: var(--bg);
-      color: var(--fg);
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      line-height: 1.6;
-      overflow-x: hidden;
-      -webkit-font-smoothing: antialiased;
-    }
+    body { background: var(--bg); color: var(--fg); font-family: Inter, system-ui, sans-serif; line-height: 1.6; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    img, video { display: block; max-width: 100%; }
+    ::selection { background: var(--accent); color: var(--accent-fg); }
+    h1, h2, h3, .display { font-family: 'Space Grotesk', Inter, sans-serif; letter-spacing: -.035em; line-height: 1.02; }
+    .wrap { position: relative; z-index: 2; max-width: 1220px; margin: 0 auto; padding: 0 24px; }
+    .accent { color: var(--accent); transition: color .6s var(--ease); }
 
-    .bg-glow {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-      background:
-        radial-gradient(60% 45% at 50% -5%, rgba(181, 255, 101, 0.14), transparent 70%),
-        radial-gradient(45% 40% at 85% 30%, rgba(169, 139, 255, 0.10), transparent 70%),
-        radial-gradient(40% 40% at 15% 75%, rgba(181, 255, 101, 0.06), transparent 70%);
-    }
+    /* ── Ambient background ─────────────────────────── */
+    .aurora { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .aurora i { position: absolute; border-radius: 50%; filter: blur(110px); opacity: .35; mix-blend-mode: screen; transition: background 1s var(--ease); }
+    .aurora i:nth-child(1) { width: 60vmax; height: 60vmax; left: -20vmax; top: -25vmax; background: var(--accent); opacity: .16; animation: drift1 24s ease-in-out infinite; }
+    .aurora i:nth-child(2) { width: 55vmax; height: 55vmax; right: -20vmax; top: 10vmax; background: var(--accent-2); animation: drift2 28s ease-in-out infinite; }
+    .aurora i:nth-child(3) { width: 40vmax; height: 40vmax; left: 30vw; top: 70vh; background: #00d4ff; opacity: .1; animation: drift1 32s ease-in-out infinite reverse; }
+    @keyframes drift1 { 0%,100% { transform: translate(0,0) scale(1); } 33% { transform: translate(14vw,8vh) scale(1.15); } 66% { transform: translate(-6vw,16vh) scale(.9); } }
+    @keyframes drift2 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-16vw,12vh) scale(1.2); } }
+    .grain { position: fixed; inset: -50%; z-index: 1; pointer-events: none; opacity: .07; mix-blend-mode: overlay; animation: grain .7s steps(4) infinite;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+    @keyframes grain { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-5%,4%); } 50% { transform: translate(4%,-6%); } 75% { transform: translate(-3%,-2%); } }
+    .cursor-glow { position: fixed; z-index: 1; pointer-events: none; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%;
+      background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 65%); left: var(--mx, 50%); top: var(--my, 30%); transition: background .6s; }
 
-    .container {
-      position: relative;
-      z-index: 1;
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
+    /* ── Nav ─────────────────────────────────────────── */
+    nav { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 50; width: min(1180px, calc(100% - 28px)); }
+    .nav-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 62px; padding: 0 10px 0 18px; border-radius: 999px;
+      background: rgba(12,13,16,.62); border: 1px solid var(--border); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
+      transition: background .3s, box-shadow .3s; }
+    nav.scrolled .nav-in { background: rgba(10,11,13,.85); box-shadow: 0 20px 50px -20px rgba(0,0,0,.8); }
+    .brand { display: flex; align-items: center; gap: 10px; font: 700 1.3rem 'Space Grotesk', sans-serif; letter-spacing: -.03em; }
+    .brand svg { width: 30px; height: 30px; }
+    .brand b { color: var(--accent); transition: color .6s; }
+    .links { display: flex; gap: 4px; }
+    .links a { padding: 8px 14px; border-radius: 999px; color: var(--muted); font-size: .92rem; font-weight: 500; transition: color .2s, background .2s; }
+    .links a:hover { color: var(--fg); background: rgba(255,255,255,.06); }
+    .nav-r { display: flex; align-items: center; gap: 8px; }
 
-    /* Navbar */
-    nav {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      background: rgba(7, 8, 10, 0.72);
-      border-bottom: 1px solid var(--border);
-    }
-    .nav-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 68px;
-      gap: 16px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      text-decoration: none;
-      color: var(--fg);
-      font-family: 'Space Grotesk', sans-serif;
-      font-weight: 700;
-      font-size: 1.35rem;
-      letter-spacing: -0.03em;
-    }
-    .brand img { width: 30px; height: 30px; }
-    .brand span { color: var(--accent); }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-    }
-    .nav-links a {
-      color: var(--fg-muted);
-      text-decoration: none;
-      font-size: 0.9rem;
-      font-weight: 500;
-      transition: color 0.15s;
-    }
-    .nav-links a:hover { color: var(--fg); }
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    /* ── Buttons ─────────────────────────────────────── */
+    .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 46px; padding: 0 22px; border-radius: 999px;
+      font: 700 .95rem Inter, sans-serif; border: 1px solid transparent; cursor: pointer; white-space: nowrap; transition: transform .25s var(--ease), background .25s, border-color .25s, box-shadow .25s; }
+    .btn svg { width: 18px; height: 18px; }
+    .btn-accent { background: var(--accent); color: var(--accent-fg); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent), 0 12px 40px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
+    .btn-accent:hover { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent), 0 18px 50px -10px color-mix(in srgb, var(--accent) 80%, transparent); }
+    .btn-ghost { background: rgba(255,255,255,.05); border-color: var(--border-strong); color: var(--fg); }
+    .btn-ghost:hover { background: rgba(255,255,255,.1); }
+    .btn-sm { height: 40px; padding: 0 16px; font-size: .88rem; }
+    .btn-lg { height: 58px; padding: 0 30px; font-size: 1.05rem; }
+    .btn .shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+    .btn .shine:after { content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-20deg); animation: shine 3.8s ease-in-out infinite; }
+    @keyframes shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
 
-    /* Buttons */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      border-radius: 999px;
-      font-weight: 600;
-      font-size: 0.92rem;
-      padding: 10px 20px;
-      text-decoration: none;
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: transform 0.15s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
-    }
-    .btn:active { transform: scale(0.97); }
-    .btn-accent {
-      background: var(--accent);
-      color: var(--accent-fg);
-      box-shadow: 0 0 32px -6px rgba(181, 255, 101, 0.55);
-    }
-    .btn-accent:hover { background: var(--accent-strong); transform: translateY(-1px); }
-    .btn-ghost {
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--fg);
-      border-color: var(--border-strong);
-    }
-    .btn-ghost:hover { background: rgba(255, 255, 255, 0.1); }
-    .btn-sm { padding: 7px 14px; font-size: 0.82rem; }
+    /* ── Hero ────────────────────────────────────────── */
+    .hero { position: relative; padding: 170px 0 40px; text-align: center; }
+    .pill { display: inline-flex; align-items: center; gap: 10px; padding: 7px 16px 7px 8px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid var(--border-strong);
+      font-size: .88rem; color: var(--muted); backdrop-filter: blur(10px); transition: border-color .3s, transform .3s var(--ease); }
+    .pill:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .pill .tag { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-weight: 800; font-size: .75rem; letter-spacing: .04em; transition: background .6s; }
+    .pill .arr { transition: transform .3s; } .pill:hover .arr { transform: translateX(3px); }
+    .hero h1 { font-size: clamp(3.2rem, 9.5vw, 8.4rem); font-weight: 700; margin: 28px auto 0; letter-spacing: -.055em; line-height: .92; }
+    .hero h1 .line { display: block; overflow: hidden; padding: .04em 0 .08em; }
+    .hero h1 .ch { display: inline-block; transform: translateY(105%) rotate(8deg); opacity: 0; animation: rise .9s var(--ease) forwards; animation-delay: calc(var(--i) * 32ms + 150ms); }
+    .hero h1 .line2 .ch { background: linear-gradient(100deg, var(--accent) 0%, #fff 45%, var(--accent) 60%, color-mix(in srgb, var(--accent) 60%, var(--accent-2)) 100%); background-size: 250% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent; animation: rise .9s var(--ease) forwards, sheen 6s linear 1.6s infinite; animation-delay: calc(var(--i) * 32ms + 420ms), 1.6s; }
+    @keyframes rise { to { transform: none; opacity: 1; } }
+    @keyframes sheen { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+    .hero p.sub { max-width: 690px; margin: 28px auto 0; font-size: clamp(1.05rem, 1.6vw, 1.22rem); color: var(--muted); opacity: 0; animation: fadeUp .9s var(--ease) .9s forwards; }
+    .hero .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 36px; opacity: 0; animation: fadeUp .9s var(--ease) 1.05s forwards; }
+    .hero .meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin-top: 26px; color: var(--subtle); font-size: .88rem; opacity: 0; animation: fadeUp .9s var(--ease) 1.2s forwards; }
+    .hero .meta span { display: inline-flex; align-items: center; gap: 8px; }
+    .hero .meta span:before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 
-    /* Hero */
-    .hero {
-      padding: 80px 0 48px;
-      text-align: center;
-    }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(181, 255, 101, 0.08);
-      border: 1px solid rgba(181, 255, 101, 0.24);
-      color: var(--accent);
-      font-size: 0.8rem;
-      font-weight: 600;
-      margin-bottom: 24px;
-    }
-    .badge .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 10px var(--accent);
-    }
-    h1 {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: clamp(2.6rem, 6vw, 4.6rem);
-      line-height: 1.04;
-      letter-spacing: -0.04em;
-      font-weight: 700;
-      max-width: 820px;
-      margin: 0 auto 20px;
-    }
-    h1 em {
-      font-style: normal;
-      background: linear-gradient(135deg, #b5ff65 0%, #6ef3a5 55%, #a98bff 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    .hero p {
-      max-width: 640px;
-      margin: 0 auto 34px;
-      font-size: 1.12rem;
-      color: var(--fg-muted);
-    }
-    .hero-cta {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-    .hero-meta {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 18px;
-      font-size: 0.82rem;
-      color: var(--fg-subtle);
-    }
-    .hero-meta span::before {
-      content: '✦ ';
-      color: var(--accent);
-    }
+    /* hero logo orbit */
+    .orb { position: relative; width: 96px; height: 96px; margin: 0 auto 26px; opacity: 0; animation: pop 1s var(--ease) .05s forwards; }
+    .orb svg.logo { position: relative; z-index: 2; width: 96px; height: 96px; filter: drop-shadow(0 10px 30px color-mix(in srgb, var(--accent) 45%, transparent)); }
+    .orb:before { content: ''; position: absolute; inset: -18px; border-radius: 50%; background: conic-gradient(from 0deg, var(--accent), transparent 30%, var(--accent-2) 60%, transparent 80%, var(--accent)); animation: spin 6s linear infinite; filter: blur(14px); opacity: .55; }
+    .orb:after { content: ''; position: absolute; inset: -4px; border-radius: 28px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); animation: ping 2.4s var(--ease) infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes ping { 0% { transform: scale(.9); opacity: .9; } 100% { transform: scale(1.55); opacity: 0; } }
+    @keyframes pop { from { opacity: 0; transform: scale(.4) rotate(-40deg); } to { opacity: 1; transform: none; } }
 
-    /* Showcase Video Frame */
-    .showcase-wrap {
-      margin: 44px auto 90px;
-      max-width: 1060px;
-    }
-    .window-frame {
-      border-radius: 20px;
-      overflow: hidden;
-      background: #0b0d10;
-      border: 1px solid var(--border-strong);
-      box-shadow:
-        0 40px 100px -20px rgba(0, 0, 0, 0.85),
-        0 0 80px -25px rgba(181, 255, 101, 0.18);
-    }
-    .window-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 11px 16px;
-      background: #101318;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.78rem;
-      color: var(--fg-subtle);
-    }
-    .dots { display: flex; gap: 7px; }
-    .dots i { width: 10px; height: 10px; border-radius: 50%; display: block; background: rgba(255,255,255,0.16); }
-    .dots i:first-child { background: #ff5f57; }
-    .dots i:nth-child(2) { background: #febc2e; }
-    .dots i:nth-child(3) { background: #28c840; }
-    .video-box {
-      position: relative;
-      aspect-ratio: 16 / 10;
-      background: #07080a;
-    }
-    .video-box video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
+    /* app window with video */
+    .stage { position: relative; margin: 70px auto 0; max-width: 1180px; perspective: 1800px; }
+    .window { position: relative; border-radius: 20px; overflow: hidden; background: #0b0c0f; border: 1px solid var(--border-strong);
+      box-shadow: 0 80px 160px -40px rgba(0,0,0,.95), 0 0 0 1px rgba(0,0,0,.5), 0 0 120px -30px color-mix(in srgb, var(--accent) 40%, transparent);
+      transform: rotateX(calc((1 - var(--p, 0)) * 22deg)) scale(calc(.9 + var(--p, 0) * .1)) translateY(calc((1 - var(--p, 0)) * 40px)); transform-origin: 50% 0; will-change: transform; transition: box-shadow .6s; }
+    .window .bar { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; background: #0d0f12; border-bottom: 1px solid var(--border); font: 600 .84rem 'Space Grotesk', sans-serif; color: var(--muted); position: relative; }
+    .window .bar .dots { position: absolute; left: 16px; display: flex; gap: 7px; }
+    .window .bar .dots i { width: 12px; height: 12px; border-radius: 50%; }
+    .window .bar .ver { position: absolute; right: 16px; font-size: .78rem; color: var(--subtle); }
+    .window video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
+    .stage .glow { position: absolute; left: 10%; right: 10%; bottom: -80px; height: 200px; background: var(--accent); filter: blur(100px); opacity: .22; border-radius: 50%; z-index: -1; transition: background .6s; }
+    .sound { position: absolute; right: 18px; bottom: 18px; z-index: 3; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px;
+      background: rgba(10,11,13,.7); border: 1px solid var(--border-strong); backdrop-filter: blur(10px); font-size: .82rem; font-weight: 600; cursor: pointer; color: var(--fg); }
+    .float { position: absolute; z-index: 3; padding: 12px 16px; border-radius: 16px; background: rgba(14,16,19,.78); border: 1px solid var(--border-strong); backdrop-filter: blur(14px);
+      box-shadow: 0 30px 60px -20px rgba(0,0,0,.8); font-size: .85rem; display: flex; align-items: center; gap: 12px; text-align: left; animation: bob 6s ease-in-out infinite; }
+    .float b { display: block; font: 700 1.05rem 'Space Grotesk', sans-serif; }
+    .float small { color: var(--muted); }
+    .float .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: 1.1rem; }
+    .float.f1 { left: -46px; top: 22%; }
+    .float.f2 { right: -40px; top: 46%; animation-delay: -2s; }
+    .float.f3 { left: 8%; bottom: -30px; animation-delay: -4s; }
+    @keyframes bob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-14px) rotate(1deg); } }
 
-    /* Sections */
-    section { padding: 72px 0; }
-    .section-head {
-      text-align: center;
-      max-width: 640px;
-      margin: 0 auto 48px;
-    }
-    .eyebrow {
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--accent);
-      margin-bottom: 10px;
-    }
-    h2 {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: clamp(1.9rem, 3.6vw, 2.75rem);
-      letter-spacing: -0.03em;
-      line-height: 1.12;
-      margin-bottom: 12px;
-    }
-    .section-head p { color: var(--fg-muted); font-size: 1rem; }
+    /* ── Marquee ─────────────────────────────────────── */
+    .marquee { position: relative; z-index: 2; margin: 120px 0 0; padding: 22px 0; border-block: 1px solid var(--border); overflow: hidden; background: rgba(255,255,255,.015);
+      mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+    .marquee .track { display: flex; width: max-content; gap: 48px; animation: marq 38s linear infinite; }
+    .marquee span { font: 600 1.5rem 'Space Grotesk', sans-serif; letter-spacing: -.02em; color: var(--muted); display: inline-flex; align-items: center; gap: 48px; white-space: nowrap; }
+    .marquee span:after { content: '✦'; color: var(--accent); font-size: 1rem; transition: color .6s; }
+    @keyframes marq { to { transform: translateX(-50%); } }
 
-    /* Interactive Screenshot Gallery */
-    .gallery-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      margin-bottom: 24px;
-    }
-    .tab-btn {
-      padding: 9px 16px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--fg-muted);
-      font-size: 0.86rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .tab-btn:hover { color: var(--fg); border-color: var(--border-strong); }
-    .tab-btn.active {
-      background: var(--accent);
-      color: var(--accent-fg);
-      border-color: var(--accent);
-    }
-    .gallery-stage {
-      border-radius: 18px;
-      overflow: hidden;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      box-shadow: 0 28px 80px -24px rgba(0, 0, 0, 0.75);
-    }
-    .gallery-stage img {
-      width: 100%;
-      display: block;
-      cursor: zoom-in;
-      aspect-ratio: 16 / 10;
-      object-fit: cover;
-    }
-    .gallery-caption {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 16px 22px;
-      border-top: 1px solid var(--border);
-      font-size: 0.9rem;
-      color: var(--fg-muted);
-    }
-    .gallery-thumbs {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 12px;
-      margin-top: 16px;
-    }
-    .thumb {
-      border-radius: 10px;
-      overflow: hidden;
-      border: 2px solid transparent;
-      cursor: pointer;
-      opacity: 0.58;
-      transition: all 0.18s;
-      background: var(--surface);
-      padding: 0;
-    }
-    .thumb:hover { opacity: 0.9; }
-    .thumb.active { opacity: 1; border-color: var(--accent); }
-    .thumb img { width: 100%; display: block; aspect-ratio: 16 / 10; object-fit: cover; }
+    /* ── Sections ────────────────────────────────────── */
+    section { position: relative; z-index: 2; padding: 130px 0 0; }
+    .head { max-width: 760px; margin: 0 auto 56px; text-align: center; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 10px; font: 700 .78rem 'Space Grotesk', sans-serif; letter-spacing: .28em; text-transform: uppercase; color: var(--accent); transition: color .6s; }
+    .eyebrow:before, .eyebrow:after { content: ''; width: 22px; height: 1px; background: currentColor; opacity: .6; }
+    .head h2 { font-size: clamp(2.3rem, 5vw, 4rem); margin-top: 16px; }
+    .head p { color: var(--muted); margin-top: 18px; font-size: 1.08rem; }
+    .reveal { opacity: 0; transform: translateY(40px); filter: blur(8px); transition: opacity 1s var(--ease), transform 1s var(--ease), filter 1s var(--ease); transition-delay: var(--d, 0ms); }
+    .reveal.in { opacity: 1; transform: none; filter: none; }
 
-    /* Bento Features */
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
-    }
-    .card {
-      background: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.015));
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 26px;
-      transition: border-color 0.2s, transform 0.2s;
-    }
-    .card:hover { border-color: rgba(181, 255, 101, 0.28); transform: translateY(-2px); }
-    .icon-pill {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(181, 255, 101, 0.1);
-      color: var(--accent);
-      font-size: 1.25rem;
-      margin-bottom: 16px;
-    }
-    .card h3 {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 1.15rem;
-      margin-bottom: 8px;
-    }
-    .card p { font-size: 0.92rem; color: var(--fg-muted); }
+    /* stats */
+    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 90px; }
+    .stat { padding: 26px 22px; border-radius: var(--radius); background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.015)); border: 1px solid var(--border); text-align: left; }
+    .stat .n { font: 700 clamp(2rem, 3.6vw, 2.9rem) 'Space Grotesk', sans-serif; letter-spacing: -.04em; line-height: 1; }
+    .stat .n small { font-size: .5em; color: var(--accent); margin-left: 2px; transition: color .6s; }
+    .stat .l { color: var(--muted); font-size: .9rem; margin-top: 10px; }
 
-    /* Theme Swatches */
-    .themes-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-      margin-top: 28px;
-    }
-    .swatch {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 16px;
-      border-radius: 12px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-size: 0.88rem;
-      font-weight: 600;
-    }
-    .swatch i {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      display: inline-block;
-    }
+    /* bento */
+    .bento { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: minmax(250px, auto); gap: 16px; }
+    .card { position: relative; grid-column: span 2; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); padding: 28px; overflow: hidden; isolation: isolate;
+      transition: transform .5s var(--ease), border-color .3s; }
+    .card:hover { transform: translateY(-4px); }
+    .card:before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity .4s;
+      background: radial-gradient(420px circle at var(--x, 50%) var(--y, 50%), color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%); }
+    .card:after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0; transition: opacity .4s;
+      background: radial-gradient(300px circle at var(--x, 50%) var(--y, 50%), var(--accent), transparent 60%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+    .card:hover:before, .card:hover:after { opacity: 1; }
+    .card.w3 { grid-column: span 3; } .card.w4 { grid-column: span 4; } .card.tall { grid-row: span 2; }
+    .card h3 { font-size: 1.45rem; margin-top: 18px; }
+    .card p { color: var(--muted); margin-top: 8px; font-size: .96rem; max-width: 46ch; }
+    .card .ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); transition: color .6s, background .6s; }
+    .card .ico svg { width: 22px; height: 22px; }
+    .badge-new { position: absolute; top: 22px; right: 22px; font: 800 .7rem Inter; letter-spacing: .12em; padding: 5px 10px; border-radius: 999px; background: #ff2d95; color: #fff; box-shadow: 0 0 20px rgba(255,45,149,.6); }
 
-    /* Download Box */
-    .download-box {
-      border-radius: 24px;
-      padding: 52px 32px;
-      text-align: center;
-      background: linear-gradient(135deg, rgba(181, 255, 101, 0.10), rgba(169, 139, 255, 0.08));
-      border: 1px solid rgba(181, 255, 101, 0.22);
-    }
-    .download-box p {
-      max-width: 560px;
-      margin: 0 auto 28px;
-      color: var(--fg-muted);
-    }
+    /* mini demo: lyrics */
+    .lyr { position: relative; height: 252px; margin-top: 26px; overflow: hidden; mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); }
+    .lyr .roll { animation: lyr 12s steps(6) infinite; }
+    .lyr div div { font: 700 1.6rem/1 'Space Grotesk', sans-serif; height: 42px; display: flex; align-items: center; color: rgba(255,255,255,.22); transition: color .3s; animation: lyrHi 12s steps(1) infinite; }
+    @keyframes lyr { to { transform: translateY(-252px); } }
+    .lyr div div:nth-child(3) { animation-name: hi0; } .lyr div div:nth-child(4) { animation-name: hi1; } .lyr div div:nth-child(5) { animation-name: hi2; }
+    .lyr div div:nth-child(6) { animation-name: hi3; } .lyr div div:nth-child(7) { animation-name: hi4; } .lyr div div:nth-child(8) { animation-name: hi5; }
+    @keyframes hi0 { 0%, 16.6% { color: #fff; text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 60%, transparent); } 16.7%, 100% { color: rgba(255,255,255,.22); } }
+    @keyframes hi1 { 0%, 16.6% { color: rgba(255,255,255,.22); } 16.7%, 33.2% { color: #fff; } 33.3%, 100% { color: rgba(255,255,255,.22); } }
+    @keyframes hi2 { 0%, 33.2% { color: rgba(255,255,255,.22); } 33.3%, 49.9% { color: #fff; } 50%, 100% { color: rgba(255,255,255,.22); } }
+    @keyframes hi3 { 0%, 49.9% { color: rgba(255,255,255,.22); } 50%, 66.6% { color: #fff; } 66.7%, 100% { color: rgba(255,255,255,.22); } }
+    @keyframes hi4 { 0%, 66.6% { color: rgba(255,255,255,.22); } 66.7%, 83.2% { color: #fff; } 83.3%, 100% { color: rgba(255,255,255,.22); } }
+    @keyframes hi5 { 0%, 83.2% { color: rgba(255,255,255,.22); } 83.3%, 100% { color: #fff; } }
 
-    /* Footer */
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 36px 0 48px;
-      margin-top: 48px;
-      color: var(--fg-subtle);
-      font-size: 0.84rem;
-    }
-    .footer-inner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-    footer a { color: var(--fg-muted); text-decoration: none; }
+    /* mini demo: palette */
+    .pal { margin-top: 24px; border-radius: 16px; background: #0a0b0d; border: 1px solid var(--border-strong); overflow: hidden; box-shadow: 0 20px 50px -20px rgba(0,0,0,.9); }
+    .pal .q { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); font-weight: 600; }
+    .pal .q kbd { margin-left: auto; font: 600 .72rem Inter; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--muted); }
+    .pal .typed { display: inline-block; overflow: hidden; white-space: nowrap; border-right: 2px solid var(--accent); width: 0; animation: type 6s steps(9) infinite, caret .7s step-end infinite; }
+    @keyframes type { 0% { width: 0; } 30%, 85% { width: 9ch; } 100% { width: 0; } }
+    @keyframes caret { 50% { border-color: transparent; } }
+    .pal .r { display: flex; align-items: center; gap: 12px; padding: 10px 16px; font-size: .9rem; opacity: 0; animation: rows 6s infinite; }
+    .pal .r:nth-child(3) { animation-delay: .12s; } .pal .r:nth-child(4) { animation-delay: .24s; }
+    .pal .r i { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg, #2b2f36, #14171b); flex: none; }
+    .pal .r small { color: var(--muted); display: block; font-size: .78rem; }
+    .pal .r.on { background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+    @keyframes rows { 0%, 30% { opacity: 0; transform: translateY(6px); } 36%, 85% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; } }
+
+    /* mini: eq */
+    .eq { display: flex; align-items: flex-end; gap: 6px; height: 90px; margin-top: 28px; }
+    .eq i { flex: 1; border-radius: 6px 6px 3px 3px; background: linear-gradient(to top, color-mix(in srgb, var(--accent) 50%, transparent), var(--accent)); transform-origin: bottom; animation: eq 1.1s ease-in-out infinite alternate; }
+    .eq i:nth-child(odd) { animation-duration: .8s; } .eq i:nth-child(3n) { animation-duration: 1.4s; } .eq i:nth-child(4n) { animation-delay: -.5s; }
+    @keyframes eq { 0% { transform: scaleY(.15); } 100% { transform: scaleY(1); } }
+
+    /* mini: discord */
+    .rpc { margin-top: 24px; display: flex; gap: 14px; padding: 16px; border-radius: 16px; background: #1e1f22; border: 1px solid rgba(255,255,255,.06); align-items: center; }
+    .rpc .art { width: 64px; height: 64px; border-radius: 10px; background: linear-gradient(135deg, #ff6b2c, #7b3fe4); position: relative; flex: none; }
+    .rpc .art:after { content: ''; position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; background: #0a0b0d url("larpify-icon.svg") center/18px no-repeat; border: 3px solid #1e1f22; }
+    .rpc small { color: #b5bac1; font-size: .78rem; display: block; }
+    .rpc .bar2 { height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); margin-top: 8px; overflow: hidden; width: 170px; }
+    .rpc .bar2 i { display: block; height: 100%; background: #fff; animation: prog 8s linear infinite; }
+    @keyframes prog { from { width: 8%; } to { width: 100%; } }
+
+    /* mini: chart */
+    .chart { display: flex; align-items: flex-end; gap: 8px; height: 120px; margin-top: 26px; }
+    .chart i { flex: 1; border-radius: 8px 8px 4px 4px; background: rgba(255,255,255,.1); height: var(--h); transform-origin: bottom; transform: scaleY(0); transition: transform 1.1s var(--ease); transition-delay: calc(var(--k) * 70ms); }
+    .chart i.hi { background: var(--accent); box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 50%, transparent); }
+    .in .chart i { transform: scaleY(1); }
+
+    /* mini: flac */
+    .flac { display: inline-flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
+    .flac span { font: 700 .78rem Inter; letter-spacing: .06em; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.04); }
+    .flac span.hi { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Showcase ────────────────────────────────────── */
+    .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 28px; }
+    .tab { position: relative; overflow: hidden; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.04); color: var(--muted); font: 600 .9rem Inter; cursor: pointer; transition: color .2s, border-color .2s; }
+    .tab.on { color: var(--fg); border-color: var(--accent); }
+    .tab .pg { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--accent); }
+    .tab.on .pg { animation: pg 5s linear forwards; }
+    .shows.paused .tab.on .pg { animation-play-state: paused; }
+    @keyframes pg { to { width: 100%; } }
+    .screen { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid var(--border-strong); background: #0b0c0f; aspect-ratio: 16 / 10;
+      box-shadow: 0 60px 140px -40px rgba(0,0,0,.9); }
+    .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.06); filter: blur(10px); transition: opacity .8s var(--ease), transform 1.2s var(--ease), filter .8s; cursor: zoom-in; }
+    .screen img.on { opacity: 1; transform: none; filter: none; }
+    .caption { text-align: center; margin-top: 22px; min-height: 56px; }
+    .caption b { font: 700 1.2rem 'Space Grotesk', sans-serif; display: block; }
+    .caption span { color: var(--muted); font-size: .95rem; }
+
+    /* ── Wrapped ─────────────────────────────────────── */
+    .wrapped { position: relative; border-radius: 34px; overflow: hidden; padding: 70px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 50px; align-items: center;
+      background: radial-gradient(80% 90% at 0% 0%, rgba(255,45,149,.35), transparent 60%), radial-gradient(80% 90% at 100% 100%, rgba(123,63,228,.45), transparent 60%), #0c0710; border: 1px solid rgba(255,255,255,.12); }
+    .wrapped:before { content: 'WRAPPED WRAPPED WRAPPED WRAPPED WRAPPED WRAPPED'; position: absolute; left: -5%; top: 50%; white-space: nowrap; font: 700 180px/1 'Space Grotesk'; letter-spacing: -.05em;
+      color: transparent; -webkit-text-stroke: 1.5px rgba(255,255,255,.06); transform: translateY(-50%) rotate(-8deg); animation: marq 40s linear infinite; pointer-events: none; }
+    .wrapped h2 { font-size: clamp(2.6rem, 5.5vw, 4.6rem); }
+    .wrapped h2 em { font-style: normal; background: linear-gradient(90deg, #ff2d95, #ffb547, #ff2d95); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 4s linear infinite; }
+    .wrapped p { color: #d8cfe0; margin-top: 18px; font-size: 1.08rem; max-width: 46ch; }
+    .wrapped ul { list-style: none; margin-top: 26px; display: grid; gap: 10px; }
+    .wrapped li { display: flex; gap: 12px; align-items: center; color: #e9e2ef; }
+    .wrapped li:before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ff2d95; box-shadow: 0 0 12px #ff2d95; flex: none; }
+    .story { position: relative; width: 300px; height: 520px; margin: 0 auto; border-radius: 30px; overflow: hidden; border: 1px solid rgba(255,255,255,.18);
+      box-shadow: 0 50px 100px -30px rgba(0,0,0,.9), 0 0 80px -20px rgba(255,45,149,.6); transform: rotate(4deg); animation: storyBg 16s infinite; }
+    @keyframes storyBg { 0%, 24% { background: radial-gradient(120% 80% at 20% 0%, #ff3d71, #14040a 70%); } 25%, 49% { background: radial-gradient(120% 80% at 80% 0%, #8b5cff, #05041a 70%); }
+      50%, 74% { background: radial-gradient(120% 80% at 20% 100%, #ff6b2c, #160606 70%); } 75%, 100% { background: radial-gradient(120% 80% at 50% 0%, #ffd23f, #170d02 70%); } }
+    .story .bars { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; gap: 5px; z-index: 3; }
+    .story .bars i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; position: relative; }
+    .story .bars i:after { content: ''; position: absolute; inset: 0; background: #fff; transform-origin: left; transform: scaleX(0); animation: sbar 16s linear infinite; animation-delay: calc(var(--k) * 4s); }
+    @keyframes sbar { 0% { transform: scaleX(0); } 25% { transform: scaleX(1); } 25.01%, 100% { transform: scaleX(0); } }
+    .story .sl { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; opacity: 0; animation: slide 16s infinite; animation-delay: calc(var(--k) * 4s); }
+    @keyframes slide { 0% { opacity: 0; transform: scale(.9); filter: blur(10px); } 3%, 22% { opacity: 1; transform: none; filter: none; } 25%, 100% { opacity: 0; transform: scale(1.08); filter: blur(10px); } }
+    .story .k { font: 700 .66rem Inter; letter-spacing: .24em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+    .story .big { font: 700 4.4rem/1 'Space Grotesk'; letter-spacing: -.05em; margin-top: 12px; text-shadow: 0 0 40px rgba(255,61,113,.8); }
+    .story .art { width: 150px; height: 150px; border-radius: 50%; margin: 18px auto 14px; background: conic-gradient(from 0deg, #8b5cff, #00e1ff, #8b5cff); box-shadow: 0 0 0 4px #8b5cff, 0 0 60px #8b5cff; animation: spin 8s linear infinite; }
+    .story .vinyl { width: 170px; height: 170px; border-radius: 50%; margin: 10px auto 18px; background: radial-gradient(circle, #ff6b2c 0 28%, #111 28.5% 30%, transparent 30%), repeating-radial-gradient(circle, #0c0c0e 0 2px, #1d1d21 2px 4px); animation: spin 3s linear infinite; box-shadow: 0 20px 40px rgba(0,0,0,.6); }
+    .story h4 { font: 700 1.8rem/1.05 'Space Grotesk'; letter-spacing: -.03em; }
+    .story .holo { padding: 22px; border-radius: 20px; border: 1px solid rgba(255,210,63,.6); background: linear-gradient(140deg, rgba(255,210,63,.25), rgba(0,0,0,.45), rgba(255,61,113,.3)); margin-top: 16px; position: relative; overflow: hidden; }
+    .story .holo:after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.35) 45%, transparent 60%); background-size: 200% 100%; animation: sheen 2.5s linear infinite; mix-blend-mode: overlay; }
+
+    /* ── Themes ──────────────────────────────────────── */
+    .themes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .theme { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 999px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.04); font-weight: 600; font-size: .92rem; cursor: pointer; color: var(--fg); transition: transform .3s var(--ease), border-color .3s, background .3s; }
+    .theme i { width: 26px; height: 26px; border-radius: 50%; background: var(--c); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 70%, transparent); }
+    .theme:hover { transform: translateY(-3px); }
+    .theme.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+    .theme-note { text-align: center; color: var(--subtle); font-size: .88rem; margin-top: 18px; }
+    .layouts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 56px; }
+    .lay { border-radius: 18px; border: 1px solid var(--border); background: var(--surface); padding: 14px; text-align: center; font-size: .86rem; color: var(--muted); }
+    .lay .m { height: 92px; border-radius: 10px; background: #0a0b0d; border: 1px solid var(--border); position: relative; overflow: hidden; margin-bottom: 10px; }
+    .lay .m i { position: absolute; border-radius: 4px; background: rgba(255,255,255,.1); }
+    .lay .m i.a { background: color-mix(in srgb, var(--accent) 55%, transparent); transition: background .6s; }
+
+    /* ── Download ────────────────────────────────────── */
+    .dl { position: relative; border-radius: 36px; padding: 90px 40px; text-align: center; overflow: hidden; border: 1px solid var(--border-strong);
+      background: radial-gradient(70% 100% at 50% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), var(--surface); }
+    .dl h2 { font-size: clamp(2.6rem, 6vw, 5rem); }
+    .dl p { color: var(--muted); max-width: 620px; margin: 20px auto 0; font-size: 1.08rem; }
+    .dl .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 36px; }
+    .dl .small { margin-top: 20px; color: var(--subtle); font-size: .88rem; }
+    .dl .rings { position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px 0 0 -450px; pointer-events: none; }
+    .dl .rings i { position: absolute; inset: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); animation: ring 6s linear infinite; }
+    .dl .rings i:nth-child(2) { animation-delay: -2s; } .dl .rings i:nth-child(3) { animation-delay: -4s; }
+    @keyframes ring { from { transform: scale(.2); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+
+    footer { position: relative; z-index: 2; padding: 90px 0 50px; color: var(--subtle); font-size: .88rem; }
+    footer .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; align-items: center; border-top: 1px solid var(--border); padding-top: 30px; }
     footer a:hover { color: var(--fg); }
+    footer .fl { display: flex; gap: 20px; }
 
-    /* Lightbox */
-    .lightbox {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      background: rgba(0, 0, 0, 0.88);
-      backdrop-filter: blur(8px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      cursor: zoom-out;
-    }
-    .lightbox.open { display: flex; }
-    .lightbox img {
-      max-width: 96vw;
-      max-height: 92vh;
-      border-radius: 14px;
-      border: 1px solid var(--border-strong);
-      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.9);
-    }
+    /* lightbox */
+    .lb { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center; padding: 30px; background: rgba(0,0,0,.88); backdrop-filter: blur(10px); cursor: zoom-out; }
+    .lb.on { display: flex; animation: fadeUp .4s var(--ease); }
+    .lb img { max-height: 92vh; border-radius: 16px; border: 1px solid var(--border-strong); }
 
-    @media (max-width: 900px) {
-      .grid { grid-template-columns: repeat(2, 1fr); }
-      .nav-links { display: none; }
+    @media (max-width: 980px) {
+      .links { display: none; }
+      .bento { grid-template-columns: 1fr 1fr; }
+      .card, .card.w3, .card.w4 { grid-column: span 2; }
+      .card.tall { grid-row: auto; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .stat:last-child { grid-column: span 2; }
+      .wrapped { grid-template-columns: 1fr; padding: 40px 26px; }
+      .layouts { grid-template-columns: repeat(2, 1fr); }
+      .float { display: none; }
     }
-    @media (max-width: 600px) {
-      .grid { grid-template-columns: 1fr; }
-      .gallery-thumbs { grid-template-columns: repeat(3, 1fr); }
-      .hero { padding-top: 48px; }
+    @media (max-width: 560px) { .nav-r .gh { display: none; } .hero { padding-top: 130px; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *:before, *:after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+      .hero h1 .ch, .hero p.sub, .hero .cta, .hero .meta, .orb { opacity: 1; transform: none; }
     }
   </style>
 </head>
 <body>
-  <div class="bg-glow" aria-hidden="true"></div>
+  <div class="aurora"><i></i><i></i><i></i></div>
+  <div class="grain"></div>
+  <div class="cursor-glow"></div>
 
-  <nav>
-    <div class="container nav-inner">
-      <a href="#" class="brand">
-        <img src="larpify-icon.svg" alt="Larpify" />
-        larpify<span>.</span>
+  <nav id="nav">
+    <div class="nav-in">
+      <a class="brand" href="#top" aria-label="Larpify">
+        <svg viewBox="0 0 512 512" aria-hidden="true"><use href="#mark" /></svg>
+        <span>larpify<b>.</b></span>
       </a>
-      <div class="nav-links">
+      <div class="links">
         <a href="#demo" data-i18n="nav.demo">Demo</a>
-        <a href="#screenshots" data-i18n="nav.screens">Screeny</a>
         <a href="#features" data-i18n="nav.features">Funkcje</a>
+        <a href="#wrapped">Wrapped</a>
+        <a href="#themes" data-i18n="nav.themes">Motywy</a>
         <a href="#download" data-i18n="nav.download">Pobierz</a>
       </div>
-      <div class="nav-actions">
+      <div class="nav-r">
         <button id="langToggle" class="btn btn-ghost btn-sm" type="button">EN</button>
-        <a href="https://github.com/LarpClient/larpify" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">GitHub</a>
-        <a href="https://github.com/LarpClient/larpify/releases/latest/download/Larpify_0.1.8_x64-setup.exe" class="btn btn-accent btn-sm" data-i18n="nav.get">Pobierz</a>
+        <a class="btn btn-ghost btn-sm gh" href="https://github.com/LarpClient/larpify" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+          <span id="stars">GitHub</span>
+        </a>
+        <a class="btn btn-accent btn-sm dl-exe" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="nav.get">Pobierz</span></a>
       </div>
     </div>
   </nav>
 
-  <main class="container">
-    <section class="hero">
-      <div class="badge"><span class="dot"></span> <span data-i18n="hero.badge">v0.1.8 · Rust + Tauri · Bez Electrona</span></div>
-      <h1 data-i18n-html="hero.title">Twoja muzyka.<br /><em>Twoje zasady.</em></h1>
-      <p data-i18n="hero.sub">
-        Nowoczesny, błyskawiczny odtwarzacz muzyki desktop i web. Katalog YouTube Music, synchronizowane teksty 60 FPS,
-        7 wbudowanych motywów, Priority Queue, paleta poleceń Ctrl+K, Discord RPC i prywatne statystyki local-first.
-      </p>
-      <div class="hero-cta">
-        <a href="https://github.com/LarpClient/larpify/releases/latest/download/Larpify_0.1.8_x64-setup.exe" class="btn btn-accent" data-i18n="hero.dlExe">⬇ Pobierz na Windows (.exe)</a>
-        <a href="https://github.com/LarpClient/larpify/releases/latest/download/Larpify_0.1.8_x64_en-US.msi" class="btn btn-ghost" data-i18n="hero.dlMsi">Instalator .msi</a>
-        <a href="https://github.com/LarpClient/larpify" target="_blank" rel="noopener" class="btn btn-ghost" data-i18n="hero.source">Kod na GitHubie</a>
-      </div>
-      <div class="hero-meta">
-        <span data-i18n="hero.m1">Instalator ~2.5 MB</span>
-        <span data-i18n="hero.m2">Zero Electrona · Niskie CPU/RAM</span>
-        <span data-i18n="hero.m3">Import ze Spotify i CSV</span>
-        <span data-i18n="hero.m4">MIT Open Source</span>
-      </div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="lime" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#8FE33A" /><stop offset="1" stop-color="#C9FF8A" /></linearGradient>
+      <symbol id="mark" viewBox="0 0 512 512">
+        <g transform="translate(256 268) rotate(-16)">
+          <path d="M -168 6 A 168 58 0 0 1 168 -6" fill="none" stroke="#B5FF65" stroke-opacity=".35" stroke-width="16" stroke-linecap="round" />
+          <rect x="-96" y="-34" width="50" height="104" rx="18" fill="url(#lime)" />
+          <rect x="-30" y="-84" width="50" height="154" rx="18" fill="url(#lime)" />
+          <rect x="36" y="-138" width="62" height="208" rx="20" fill="url(#lime)" />
+          <path d="M 56 -86 L 84 -68 L 56 -50 Z" fill="#0A0B0D" stroke="#0A0B0D" stroke-width="6" stroke-linejoin="round" />
+          <path d="M 168 -6 A 168 58 0 0 1 -168 6" fill="none" stroke="#B5FF65" stroke-width="18" stroke-linecap="round" />
+        </g>
+        <path d="M 392 96 C 396 128 404 136 436 140 C 404 144 396 152 392 184 C 388 152 380 144 348 140 C 380 136 388 128 392 96 Z" fill="#B5FF65" />
+      </symbol>
+    </defs>
+  </svg>
 
-      <div id="demo" class="showcase-wrap">
-        <div class="window-frame">
-          <div class="window-bar">
-            <div class="dots"><i></i><i></i><i></i></div>
-            <span>larpify. — Desktop Preview</span>
-            <span>v0.1.8</span>
-          </div>
-          <div class="video-box">
-            <video src="media/demo.mp4" poster="media/home.png" autoplay loop muted playsinline controls></video>
+  <main id="top">
+    <!-- HERO -->
+    <header class="hero">
+      <div class="wrap">
+        <div class="orb"><img class="logo" src="larpify-icon.svg" alt="" width="96" height="96" style="position:relative;z-index:2;border-radius:24px" /></div>
+        <a class="pill" href="#wrapped"><span class="tag" id="verTag">v0.2.5</span><span data-i18n="hero.pill">Nowość: Larpify Wrapped</span><span class="arr">→</span></a>
+        <h1 id="heroTitle" data-pl="Twoja muzyka.|Twoje zasady." data-en="Your music.|Your rules."></h1>
+        <p class="sub" data-i18n="hero.sub">Błyskawiczny odtwarzacz muzyki zbudowany w Rust + Tauri. Katalog YouTube Music, teksty na żywo, 11 motywów, paleta Ctrl+K, Discord RPC, pliki FLAC i prywatne statystyki — bez Electrona i bez zakładania konta.</p>
+        <div class="cta">
+          <a class="btn btn-accent btn-lg dl-exe magnetic" href="https://github.com/LarpClient/larpify/releases/latest">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>
+            <span data-i18n="hero.dl">Pobierz na Windows</span><span class="shine"></span>
+          </a>
+          <a class="btn btn-ghost btn-lg" href="#demo"><span data-i18n="hero.watch">▶ Zobacz demo</span></a>
+        </div>
+        <div class="meta">
+          <span id="sizeMeta" data-i18n="hero.m1">Instalator ~2.5 MB</span>
+          <span data-i18n="hero.m2">Zero Electrona</span>
+          <span data-i18n="hero.m3">Bez konta i kluczy API</span>
+          <span data-i18n="hero.m4">Open Source</span>
+        </div>
+
+        <div class="stage" id="demo">
+          <div class="glow"></div>
+          <div class="float f1"><div class="ic">♫</div><div><b data-i18n="fl.lyr">Teksty na żywo</b><small>LRCLIB · 60 FPS</small></div></div>
+          <div class="float f2"><div class="ic">⌘</div><div><b>Ctrl + K</b><small data-i18n="fl.pal">Wszystko w jednym oknie</small></div></div>
+          <div class="float f3"><div class="ic">✦</div><div><b>Larpify Wrapped</b><small data-i18n="fl.wr">Twój miesiąc w muzyce</small></div></div>
+          <div class="window" id="window">
+            <div class="bar"><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>larpify<b class="accent">.</b><span class="ver" id="verBar">v0.2.5</span></div>
+            <video id="vid" src="media/demo.mp4" poster="media/poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
           </div>
         </div>
-      </div>
-    </section>
 
-    <section id="screenshots">
-      <div class="section-head">
-        <div class="eyebrow" data-i18n="screens.eyebrow">Podgląd aplikacji</div>
-        <h2 data-i18n="screens.title">Zaprojektowany dla ludzi, którzy naprawdę słuchają muzyki</h2>
-        <p data-i18n="screens.sub">Kliknij dowolny widok poniżej (albo kliknij zdjęcie, żeby powiększyć).</p>
-      </div>
-
-      <div class="gallery-tabs" id="galleryTabs"></div>
-      <div class="gallery-stage">
-        <img id="stageImg" src="media/home.png" alt="Larpify screenshot" />
-        <div class="gallery-caption">
-          <strong id="stageTitle">Ekran główny</strong>
-          <span id="stageDesc">Szybki wybór, rekomendacje, boczny panel i aktywny pasek odtwarzacza.</span>
+        <div class="stats">
+          <div class="stat reveal"><div class="n"><span data-count="2.5" data-dec="1">0</span><small>MB</small></div><div class="l" data-i18n="st.size">instalator</div></div>
+          <div class="stat reveal" style="--d:80ms"><div class="n"><span data-count="11">0</span></div><div class="l" data-i18n="st.themes">motywów kolorystycznych</div></div>
+          <div class="stat reveal" style="--d:160ms"><div class="n"><span data-count="5">0</span></div><div class="l" data-i18n="st.layouts">układów interfejsu</div></div>
+          <div class="stat reveal" style="--d:240ms"><div class="n"><span data-count="60">0</span><small>FPS</small></div><div class="l" data-i18n="st.fps">płynne teksty</div></div>
+          <div class="stat reveal" style="--d:320ms"><div class="n"><span data-count="0">0</span></div><div class="l" data-i18n="st.el">linijek Electrona</div></div>
         </div>
       </div>
-      <div class="gallery-thumbs" id="galleryThumbs"></div>
-    </section>
+    </header>
 
+    <div class="marquee" aria-hidden="true"><div class="track" id="marq"></div></div>
+
+    <!-- FEATURES -->
     <section id="features">
-      <div class="section-head">
-        <div class="eyebrow" data-i18n="feat.eyebrow">Wszystko, czego brakowało w innych apkach</div>
-        <h2 data-i18n="feat.title">Moc power-usera bez zjadania 1,5 GB RAM</h2>
-        <p data-i18n="feat.sub">Zbudowany od zera w Tauri (Rust) + React + IndexedDB.</p>
-      </div>
-
-      <div class="grid">
-        <article class="card">
-          <div class="icon-pill">⚡</div>
-          <h3 data-i18n="f1.t">Lekki jak piórko</h3>
-          <p data-i18n="f1.d">Natywna powłoka Tauri w Rust, wirtualizacja list dla tysięcy utworów, IndexedDB bez limitu 5 MB i pauza animacji po zminimalizowaniu.</p>
-        </article>
-        <article class="card">
-          <div class="icon-pill">🎛️</div>
-          <h3 data-i18n="f2.t">Priority Queue (FIFO)</h3>
-          <p data-i18n="f2.d">Ręcznie dodane utwory grają przed resztą playlisty w kolejności FIFO. Plus historia kolejki, zapisywanie kolejki jako playlisty i autoodtwarzanie.</p>
-        </article>
-        <article class="card">
-          <div class="icon-pill">🎤</div>
-          <h3 data-i18n="f3.t">Teksty 60 FPS + Offset</h3>
-          <p data-i18n="f3.d">Synchronizowane teksty z LRCLIB (linie i słowo-po-słowie), klikalne przewijanie i ręczne przesunięcie czasu ±0.5 s zapisywane per utwór.</p>
-        </article>
-        <article class="card">
-          <div class="icon-pill">⌘</div>
-          <h3 data-i18n="f4.t">Paleta poleceń Ctrl+K</h3>
-          <p data-i18n="f4.d">Jedno okno do przeszukiwania biblioteki, katalogu na żywo i szybkich komend. Shift+Enter: następny, Alt+Enter: do kolejki.</p>
-        </article>
-        <article class="card">
-          <div class="icon-pill">🗂️</div>
-          <h3 data-i18n="f5.t">Multi-select & Drag & Drop</h3>
-          <p data-i18n="f5.d">Zaznaczaj wiele utworów (Ctrl/Shift+Click), przekładaj kolejność w playlistach, przeciągaj prosto na Sidebar, przypinaj i filtruj playlisty.</p>
-        </article>
-        <article class="card">
-          <div class="icon-pill">🖥️</div>
-          <h3 data-i18n="f6.t">Desktop Superpowers</h3>
-          <p data-i18n="f6.d">Mini-Player Always-on-Top, globalne skróty klawiszowe (Ctrl+Alt+Spacja/→/←/L), Discord Rich Presence, Last.fm i ListenBrainz scrobbling.</p>
-        </article>
-      </div>
-
-      <div class="themes-row" aria-label="Built-in themes">
-        <span class="swatch"><i style="background:#b5ff65"></i> Larpify</span>
-        <span class="swatch"><i style="background:#a98bff"></i> Cosmos</span>
-        <span class="swatch"><i style="background:#f0628a"></i> Velvet</span>
-        <span class="swatch"><i style="background:#88c0d0"></i> Nord</span>
-        <span class="swatch"><i style="background:#7aa2ff"></i> Comfy</span>
-        <span class="swatch"><i style="background:#2ee37a"></i> Emerald</span>
-        <span class="swatch"><i style="background:#d7b4ff"></i> Bloom</span>
+      <div class="wrap">
+        <div class="head reveal">
+          <span class="eyebrow" data-i18n="f.eyebrow">Funkcje</span>
+          <h2 data-i18n="f.title">Wszystko, czego brakowało w innych apkach</h2>
+          <p data-i18n="f.sub">Moc power-usera w aplikacji, która waży mniej niż jedno zdjęcie z telefonu.</p>
+        </div>
+        <div class="bento">
+          <article class="card w4 reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg></div>
+            <h3 data-i18n="c.lyr.t">Teksty zsynchronizowane w 60 FPS</h3>
+            <p data-i18n="c.lyr.p">Linia po linii i słowo po słowie z LRCLIB. Klikasz linijkę — przewijasz utwór. Przesunięcie czasu ±0.5 s zapisywane osobno dla każdego utworu.</p>
+            <div class="lyr"><div class="roll">
+              <div>&nbsp;</div><div>&nbsp;</div>
+              <div>I've been tryna call</div><div>I've been on my own for long enough</div><div>Maybe you can show me how to love</div>
+              <div>I'm going through withdrawals</div><div>You don't even have to do too much</div><div>You can turn me on with just a touch</div>
+              <div>&nbsp;</div><div>&nbsp;</div>
+            </div></div>
+          </article>
+          <article class="card w2 reveal" style="--d:80ms">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12h8M12 8v8"/></svg></div>
+            <h3>Ctrl + K</h3>
+            <p data-i18n="c.pal.p">Jedno okno do biblioteki, katalogu na żywo i komend.</p>
+            <div class="pal">
+              <div class="q">⌕ <span class="typed">daft punk</span><kbd>Esc</kbd></div>
+              <div class="r on"><i style="background:linear-gradient(135deg,#2a2a2a,#555)"></i><div>Get Lucky<small>Daft Punk · Pharrell</small></div></div>
+              <div class="r"><i style="background:linear-gradient(135deg,#ff6b2c,#7b3fe4)"></i><div>Instant Crush<small>Daft Punk · Julian Casablancas</small></div></div>
+              <div class="r"><i style="background:linear-gradient(135deg,#00d4ff,#1b2a6b)"></i><div>Random Access Memories<small>Album · 2013</small></div></div>
+            </div>
+          </article>
+          <article class="card w2 reveal" style="--d:120ms">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+            <h3 data-i18n="c.light.t">Lekki jak piórko</h3>
+            <p data-i18n="c.light.p">Natywna powłoka Tauri w Rust, wirtualizacja list, IndexedDB i pauza animacji po zminimalizowaniu.</p>
+            <div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="card w2 reveal" style="--d:80ms">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.3 18.3 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.2 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.1 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.9-9.7-3.6-13.7ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg></div>
+            <h3 data-i18n="c.rpc.t">Discord Rich Presence</h3>
+            <p data-i18n="c.rpc.p">Okładka, artysta, pasek postępu i przyciski — znajomi widzą, czego słuchasz. Plus scrobbling do Last.fm i ListenBrainz.</p>
+            <div class="rpc"><div class="art"></div><div><small data-i18n="c.rpc.l">SŁUCHA LARPIFY</small><b>Blinding Lights</b><small>The Weeknd</small><div class="bar2"><i></i></div></div></div>
+          </article>
+          <article class="card w2 reveal" style="--d:160ms">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+            <h3 data-i18n="c.stats.t">Prywatne statystyki</h3>
+            <p data-i18n="c.stats.p">Czas słuchania, top artyści i utwory, zapisane tygodnie — wszystko liczone lokalnie, nic nie wychodzi z Twojego komputera.</p>
+            <div class="chart"><i style="--h:40%;--k:0"></i><i style="--h:62%;--k:1"></i><i style="--h:48%;--k:2"></i><i style="--h:80%;--k:3"></i><i style="--h:55%;--k:4"></i><i class="hi" style="--h:100%;--k:5"></i><i style="--h:70%;--k:6"></i></div>
+          </article>
+          <article class="card w2 reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <h3 data-i18n="c.flac.t">Lokalne pliki bez strat</h3>
+            <p data-i18n="c.flac.p">Własna kolekcja obok katalogu online — z pełnym odtwarzaniem lossless.</p>
+            <div class="flac"><span class="hi">FLAC 24-bit/96kHz</span><span>WAV</span><span>MP3</span><span>OGG</span></div>
+          </article>
+          <article class="card w2 reveal" style="--d:80ms">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h12"/></svg></div>
+            <h3 data-i18n="c.q.t">Priority Queue</h3>
+            <p data-i18n="c.q.p">Ręcznie dodane utwory grają przed resztą playlisty (FIFO). Historia kolejki, zapis jako playlista, autoodtwarzanie „radio”.</p>
+          </article>
+          <article class="card w2 reveal" style="--d:160ms">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg></div>
+            <h3 data-i18n="c.desk.t">Desktopowe supermoce</h3>
+            <p data-i18n="c.desk.p">Mini-player zawsze na wierzchu, globalne skróty, import ze Spotify i CSV, automatyczne aktualizacje.</p>
+          </article>
+        </div>
       </div>
     </section>
 
+    <!-- SHOWCASE -->
+    <section id="screens">
+      <div class="wrap">
+        <div class="head reveal">
+          <span class="eyebrow" data-i18n="s.eyebrow">Podgląd</span>
+          <h2 data-i18n="s.title">Zaprojektowany dla ludzi, którzy naprawdę słuchają</h2>
+        </div>
+        <div class="shows reveal" id="shows">
+          <div class="tabs" id="tabs"></div>
+          <div class="screen" id="screen"></div>
+          <div class="caption" id="caption"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WRAPPED -->
+    <section id="wrapped">
+      <div class="wrap">
+        <div class="wrapped reveal">
+          <div style="position:relative">
+            <span class="eyebrow" style="color:#ff2d95" data-i18n="w.eyebrow">Nowość w v0.2.5</span>
+            <h2 style="margin-top:16px">Larpify <em>Wrapped</em></h2>
+            <p data-i18n="w.p">Co miesiąc i co rok dostajesz pełnoekranowe story o swojej muzyce — z animacjami, które robią wrażenie.</p>
+            <ul>
+              <li data-i18n="w.l1">Licznik minut, top artysta i top utwór na winylu</li>
+              <li data-i18n="w.l2">Zegar słuchania 24h i Twój styl słuchania</li>
+              <li data-i18n="w.l3">Karta podsumowania z konfetti i zapisem playlisty</li>
+              <li data-i18n="w.l4">Klik = dalej, przytrzymanie = pauza — jak na Instagramie</li>
+            </ul>
+          </div>
+          <div class="story" aria-hidden="true">
+            <div class="bars"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i></div>
+            <div class="sl" style="--k:0"><div class="k" data-i18n="w.s1">Minuty muzyki</div><div class="big">12 480</div><div class="k" style="margin-top:14px" data-i18n="w.s1b">to 208 godzin</div></div>
+            <div class="sl" style="--k:1"><div class="k" data-i18n="w.s2">Twój #1 wykonawca</div><div class="art"></div><h4>The Weeknd</h4></div>
+            <div class="sl" style="--k:2"><div class="k" data-i18n="w.s3">Twój #1 utwór</div><div class="vinyl"></div><h4>Blinding Lights</h4></div>
+            <div class="sl" style="--k:3"><div class="k" data-i18n="w.s4">Twój styl słuchania</div><div class="holo"><h4 data-i18n="w.s4b">Nocny Marek</h4><div class="k" style="margin-top:8px">LARPIFY ID</div></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- THEMES -->
+    <section id="themes">
+      <div class="wrap">
+        <div class="head reveal">
+          <span class="eyebrow" data-i18n="t.eyebrow">Personalizacja</span>
+          <h2 data-i18n="t.title">11 motywów. 5 układów. Twoje zasady.</h2>
+          <p data-i18n="t.sub">Kliknij motyw — ta strona zmieni kolor razem z nim.</p>
+        </div>
+        <div class="themes reveal" id="themeList"></div>
+        <div class="layouts reveal" id="layoutList"></div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD -->
     <section id="download">
-      <div class="download-box">
-        <div class="eyebrow" data-i18n="dl.eyebrow">Gotowy do słuchania?</div>
-        <h2 data-i18n="dl.title">Pobierz Larpify za darmo</h2>
-        <p data-i18n="dl.sub">Działa od razu bez zakładania konta i bez kluczy API. Opcjonalnie możesz podłączyć Supabase do synchronizacji między urządzeniami albo zaimportować playlisty ze Spotify.</p>
-        <div class="hero-cta">
-          <a href="https://github.com/LarpClient/larpify/releases/latest/download/Larpify_0.1.8_x64-setup.exe" class="btn btn-accent" data-i18n="hero.dlExe">⬇ Pobierz na Windows (.exe)</a>
-          <a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener" class="btn btn-ghost" data-i18n="dl.all">Wszystkie wydania</a>
+      <div class="wrap">
+        <div class="dl reveal">
+          <div class="rings"><i></i><i></i><i></i></div>
+          <div style="position:relative">
+            <span class="eyebrow" data-i18n="d.eyebrow">Gotowy do słuchania?</span>
+            <h2 style="margin-top:16px" data-i18n="d.title">Pobierz Larpify za darmo</h2>
+            <p data-i18n="d.p">Działa od razu — bez konta i bez kluczy API. Opcjonalnie podłączysz Supabase do synchronizacji albo zaimportujesz playlisty ze Spotify.</p>
+            <div class="cta">
+              <a class="btn btn-accent btn-lg dl-exe magnetic" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.exe">⬇ Pobierz instalator (.exe)</span><span class="shine"></span></a>
+              <a class="btn btn-ghost btn-lg dl-msi" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.msi">Instalator .msi</span></a>
+            </div>
+            <div class="small"><span id="dlInfo">Windows 10/11 · x64</span> · <a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener" style="text-decoration:underline" data-i18n="d.all">Wszystkie wydania</a></div>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="container footer-inner">
-      <div>© 2026 Larpify · MIT License · <span data-i18n="footer.note">Odtwarzanie przez oficjalny osadzony odtwarzacz YouTube. Teksty: LRCLIB.</span></div>
-      <div style="display:flex;gap:18px;">
-        <a href="https://github.com/LarpClient/larpify" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://github.com/LarpClient/larpify/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a>
+    <div class="wrap">
+      <div class="row">
+        <a class="brand" href="#top"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#mark" /></svg><span>larpify<b>.</b></span></a>
+        <div data-i18n="foot.note">Larpify nie przechowuje plików audio. Odtwarzanie przez oficjalny osadzony odtwarzacz YouTube.</div>
+        <div class="fl"><a href="https://github.com/LarpClient/larpify" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener" data-i18n="foot.rel">Wydania</a></div>
       </div>
     </div>
   </footer>
 
-  <div class="lightbox" id="lightbox">
-    <img id="lightboxImg" src="" alt="Preview" />
-  </div>
+  <div class="lb" id="lb"><img alt="" /></div>
 
   <script>
-    const SLIDES = [
-      {
-        src: 'media/home.png',
-        pl: { tab: 'Ekran główny', title: 'Ekran główny i rekomendacje', desc: 'Szybki wybór, ostatnio słuchane, spersonalizowane półki i zadokowany pasek odtwarzacza.' },
-        en: { tab: 'Home', title: 'Home feed & recommendations', desc: 'Quick picks, jump back in, personalized shelves, and docked player controls.' },
-      },
-      {
-        src: 'media/search.png',
-        pl: { tab: 'Wyszukiwarka', title: 'Katalog YouTube Music + linki', desc: 'Najlepszy wynik, utwory, albumy, wykonawcy, playlisty oraz wklejanie linków YouTube.' },
-        en: { tab: 'Search', title: 'YouTube Music catalog + links', desc: 'Top result, tracks, albums, artists, playlists, and direct YouTube link pasting.' },
-      },
-      {
-        src: 'media/lyrics.png',
-        pl: { tab: 'Teksty', title: 'Synchronizowane teksty z offsetem', desc: 'Teksty z LRCLIB z klikanym przewijaniem, płynnym karaoke 60 FPS i przesunięciem ±0.5 s.' },
-        en: { tab: 'Lyrics', title: 'Synced lyrics with per-track offset', desc: 'LRCLIB synced lyrics with click-to-seek, smooth karaoke, and ±0.5s sync adjustment.' },
-      },
-      {
-        src: 'media/command-palette.png',
-        pl: { tab: 'Paleta Ctrl+K', title: 'Modalna Paleta Poleceń (Ctrl+K)', desc: 'Błyskawiczny skok do playlisty, wyszukiwanie utworów w katalogu i szybkie komendy bez odrywania rąk od klawiatury.' },
-        en: { tab: 'Ctrl+K Palette', title: 'Modal Command Palette (Ctrl+K)', desc: 'Jump to playlists, search the live catalog, and trigger commands without leaving the keyboard.' },
-      },
-      {
-        src: 'media/cosmos-theme.png',
-        pl: { tab: 'Cosmos + Pełny ekran', title: 'Motyw Cosmos i odtwarzacz pełnoekranowy', desc: 'Gwieździste tło, adaptacyjna poświata z okładki, wizualizacja i pełnoekranowe teksty.' },
-        en: { tab: 'Cosmos + Fullscreen', title: 'Cosmos theme & Fullscreen player', desc: 'Starfield background, adaptive cover glow, visualizer, and large synced lyrics.' },
-      },
-    ];
-
+    const REPO = 'LarpClient/larpify';
     const I18N = {
-      pl: {
-        'nav.demo': 'Demo', 'nav.screens': 'Screeny', 'nav.features': 'Funkcje', 'nav.download': 'Pobierz', 'nav.get': 'Pobierz',
-        'hero.badge': 'v0.1.8 · Rust + Tauri · Bez Electrona',
-        'hero.title': 'Twoja muzyka.<br /><em>Twoje zasady.</em>',
-        'hero.sub': 'Nowoczesny, błyskawiczny odtwarzacz muzyki desktop i web. Katalog YouTube Music, synchronizowane teksty 60 FPS, 7 wbudowanych motywów, Priority Queue, paleta poleceń Ctrl+K, Discord RPC i prywatne statystyki local-first.',
-        'hero.dlExe': '⬇ Pobierz na Windows (.exe)', 'hero.dlMsi': 'Instalator .msi', 'hero.source': 'Kod na GitHubie',
-        'hero.m1': 'Instalator ~2.5 MB', 'hero.m2': 'Zero Electrona · Niskie CPU/RAM', 'hero.m3': 'Import ze Spotify i CSV', 'hero.m4': 'MIT Open Source',
-        'screens.eyebrow': 'Podgląd aplikacji', 'screens.title': 'Zaprojektowany dla ludzi, którzy naprawdę słuchają muzyki',
-        'screens.sub': 'Kliknij dowolny widok poniżej (albo kliknij zdjęcie, żeby powiększyć).',
-        'feat.eyebrow': 'Wszystko, czego brakowało w innych apkach', 'feat.title': 'Moc power-usera bez zjadania 1,5 GB RAM', 'feat.sub': 'Zbudowany od zera w Tauri (Rust) + React + IndexedDB.',
-        'f1.t': 'Lekki jak piórko', 'f1.d': 'Natywna powłoka Tauri w Rust, wirtualizacja list dla tysięcy utworów, IndexedDB bez limitu 5 MB i pauza animacji po zminimalizowaniu.',
-        'f2.t': 'Priority Queue (FIFO)', 'f2.d': 'Ręcznie dodane utwory grają przed resztą playlisty w kolejności FIFO. Plus historia kolejki, zapisywanie kolejki jako playlisty i autoodtwarzanie.',
-        'f3.t': 'Teksty 60 FPS + Offset', 'f3.d': 'Synchronizowane teksty z LRCLIB (linie i słowo-po-słowie), klikalne przewijanie i ręczne przesunięcie czasu ±0.5 s zapisywane per utwór.',
-        'f4.t': 'Paleta poleceń Ctrl+K', 'f4.d': 'Jedno okno do przeszukiwania biblioteki, katalogu na żywo i szybkich komend. Shift+Enter: następny, Alt+Enter: do kolejki.',
-        'f5.t': 'Multi-select & Drag & Drop', 'f5.d': 'Zaznaczaj wiele utworów (Ctrl/Shift+Click), przekładaj kolejność w playlistach, przeciągaj prosto na Sidebar, przypinaj i filtruj playlisty.',
-        'f6.t': 'Desktop Superpowers', 'f6.d': 'Mini-Player Always-on-Top, globalne skróty klawiszowe (Ctrl+Alt+Spacja/→/←/L), Discord Rich Presence, Last.fm i ListenBrainz scrobbling.',
-        'dl.eyebrow': 'Gotowy do słuchania?', 'dl.title': 'Pobierz Larpify za darmo',
-        'dl.sub': 'Działa od razu bez zakładania konta i bez kluczy API. Opcjonalnie możesz podłączyć Supabase do synchronizacji między urządzeniami albo zaimportować playlisty ze Spotify.',
-        'dl.all': 'Wszystkie wydania',
-        'footer.note': 'Odtwarzanie przez oficjalny osadzony odtwarzacz YouTube. Teksty: LRCLIB.',
-      },
       en: {
-        'nav.demo': 'Demo', 'nav.screens': 'Screenshots', 'nav.features': 'Features', 'nav.download': 'Download', 'nav.get': 'Download',
-        'hero.badge': 'v0.1.8 · Rust + Tauri · No Electron',
-        'hero.title': 'Your music.<br /><em>Your rules.</em>',
-        'hero.sub': 'A fast, modern desktop & web music player. YouTube Music catalog, 60 FPS synced lyrics, 7 built-in themes, FIFO Priority Queue, Ctrl+K Command Palette, Discord RPC, and local-first listening stats.',
-        'hero.dlExe': '⬇ Download for Windows (.exe)', 'hero.dlMsi': '.msi Installer', 'hero.source': 'View on GitHub',
-        'hero.m1': '~2.5 MB Installer', 'hero.m2': 'No Electron · Low CPU/RAM', 'hero.m3': 'Spotify & CSV Import', 'hero.m4': 'MIT Open Source',
-        'screens.eyebrow': 'App Preview', 'screens.title': 'Built for people who actually listen to music',
-        'screens.sub': 'Switch between views below, or click any screenshot to zoom in.',
-        'feat.eyebrow': 'Everything missing from other players', 'feat.title': 'Power-user features without eating 1.5 GB RAM', 'feat.sub': 'Built from scratch with Tauri (Rust) + React + IndexedDB.',
-        'f1.t': 'Featherweight', 'f1.d': 'Native Rust Tauri shell, virtualized track lists for thousands of songs, IndexedDB storage, and automatic pause when minimized.',
-        'f2.t': 'Priority Queue (FIFO)', 'f2.d': 'Manually queued tracks play in FIFO order before the rest of your playlist. Includes queue history, save-as-playlist, and autoplay radio.',
-        'f3.t': '60 FPS Lyrics + Offset', 'f3.d': 'Synced lyrics from LRCLIB (line & word-by-word), click-to-seek, and per-track ±0.5s sync offset adjustment.',
-        'f4.t': 'Ctrl+K Command Palette', 'f4.d': 'One modal to search your library, live catalog, and quick commands. Shift+Enter: play next, Alt+Enter: add to queue.',
-        'f5.t': 'Multi-select & Drag & Drop', 'f5.d': 'Select multiple tracks (Ctrl/Shift+Click), reorder playlists, drop songs directly onto Sidebar playlists, pin and filter.',
-        'f6.t': 'Desktop Superpowers', 'f6.d': 'Always-on-top Mini-Player, global hotkeys (Ctrl+Alt+Space/→/←/L), Discord Rich Presence, Last.fm & ListenBrainz scrobbling.',
-        'dl.eyebrow': 'Ready to listen?', 'dl.title': 'Download Larpify for free',
-        'dl.sub': 'Works out of the box with no account or API keys required. Optionally connect Supabase for cross-device sync or import playlists from Spotify.',
-        'dl.all': 'All releases',
-        'footer.note': 'Playback via the official embedded YouTube player. Lyrics by LRCLIB.',
+        'nav.demo': 'Demo', 'nav.features': 'Features', 'nav.themes': 'Themes', 'nav.download': 'Download', 'nav.get': 'Download',
+        'hero.pill': 'New: Larpify Wrapped',
+        'hero.sub': 'A lightning-fast music player built with Rust + Tauri. YouTube Music catalog, live lyrics, 11 themes, Ctrl+K palette, Discord RPC, FLAC files and private stats — no Electron, no account required.',
+        'hero.dl': 'Download for Windows', 'hero.watch': '▶ Watch the demo', 'hero.m1': '~2.5 MB installer', 'hero.m2': 'Zero Electron', 'hero.m3': 'No account or API keys', 'hero.m4': 'Open Source',
+        'fl.lyr': 'Live lyrics', 'fl.pal': 'Everything in one window', 'fl.wr': 'Your month in music',
+        'st.size': 'installer', 'st.themes': 'color themes', 'st.layouts': 'interface layouts', 'st.fps': 'smooth lyrics', 'st.el': 'lines of Electron',
+        'f.eyebrow': 'Features', 'f.title': 'Everything other apps were missing', 'f.sub': 'Power-user features in an app smaller than a single phone photo.',
+        'c.lyr.t': 'Lyrics synced at 60 FPS', 'c.lyr.p': 'Line-by-line and word-by-word from LRCLIB. Click a line to seek. A ±0.5 s offset saved per track.',
+        'c.pal.p': 'One window for your library, the live catalog and commands.',
+        'c.light.t': 'Light as a feather', 'c.light.p': 'Native Tauri shell in Rust, virtualized lists, IndexedDB and paused animations when minimized.',
+        'c.rpc.t': 'Discord Rich Presence', 'c.rpc.p': 'Artwork, artist, progress bar and buttons — friends see what you play. Plus Last.fm and ListenBrainz scrobbling.', 'c.rpc.l': 'LISTENING TO LARPIFY',
+        'c.stats.t': 'Private stats', 'c.stats.p': 'Listening time, top artists and tracks, saved weeks — all computed locally, nothing leaves your computer.',
+        'c.flac.t': 'Lossless local files', 'c.flac.p': 'Your own collection next to the online catalog — with full lossless playback.',
+        'c.q.t': 'Priority Queue', 'c.q.p': 'Manually added tracks play before the rest of the playlist (FIFO). Queue history, save as playlist, "radio" autoplay.',
+        'c.desk.t': 'Desktop superpowers', 'c.desk.p': 'Always-on-top mini player, global shortcuts, Spotify & CSV import, automatic updates.',
+        's.eyebrow': 'Preview', 's.title': 'Designed for people who really listen',
+        'w.eyebrow': 'New in v0.2.5', 'w.p': 'Every month and every year you get a full-screen story about your music — with animations that hit hard.',
+        'w.l1': 'Minutes count-up, top artist and top track on vinyl', 'w.l2': '24h listening clock and your listening style', 'w.l3': 'Summary card with confetti and playlist saving', 'w.l4': 'Tap = next, hold = pause — just like Instagram',
+        'w.s1': 'Minutes of music', 'w.s1b': "that's 208 hours", 'w.s2': 'Your #1 artist', 'w.s3': 'Your #1 song', 'w.s4': 'Your listening style', 'w.s4b': 'Night Owl',
+        't.eyebrow': 'Personalization', 't.title': '11 themes. 5 layouts. Your rules.', 't.sub': 'Click a theme — this page changes color with it.',
+        'd.eyebrow': 'Ready to listen?', 'd.title': 'Get Larpify for free', 'd.p': 'Works right away — no account, no API keys. Optionally connect Supabase for sync or import playlists from Spotify.',
+        'd.exe': '⬇ Download installer (.exe)', 'd.msi': '.msi installer', 'd.all': 'All releases',
+        'foot.note': 'Larpify does not store audio files. Playback via the official embedded YouTube player.', 'foot.rel': 'Releases',
       },
     };
+    const SHOTS = [
+      { img: 'media/home.jpg', pl: ['Ekran główny', 'Szybki wybór, rekomendacje na podstawie tego, czego słuchasz, i ulubieni wykonawcy.'], en: ['Home', 'Quick picks, recommendations based on what you play and your favorite artists.'] },
+      { img: 'media/lyrics.jpg', pl: ['Teksty i pełny ekran', 'Kinowy tryb pełnoekranowy z tekstem, który płynie razem z muzyką.'], en: ['Lyrics & fullscreen', 'A cinematic fullscreen mode with lyrics that flow with the music.'] },
+      { img: 'media/command-palette.jpg', pl: ['Paleta Ctrl+K', 'Szukaj w bibliotece i katalogu, odpalaj komendy — bez odrywania rąk od klawiatury.'], en: ['Ctrl+K palette', 'Search your library and the catalog, run commands — hands never leave the keyboard.'] },
+      { img: 'media/artist.jpg', pl: ['Strony wykonawców', 'Popularne utwory, pełna dyskografia, albumy i single.'], en: ['Artist pages', 'Popular tracks, full discography, albums and singles.'] },
+      { img: 'media/cosmos-theme.jpg', pl: ['Motyw Cosmos', 'Jeden z 11 motywów — każdy zmienia akcenty, tła i logo.'], en: ['Cosmos theme', 'One of 11 themes — each changes accents, backgrounds and the logo.'] },
+      { img: 'media/stats.jpg', pl: ['Statystyki', 'Czas słuchania, top artyści, zapisane tygodnie — w 100% lokalnie.'], en: ['Stats', 'Listening time, top artists, saved weeks — 100% local.'] },
+      { img: 'media/wrapped.jpg', pl: ['Larpify Wrapped', 'Twój miesiąc i rok w muzyce jako animowane story.'], en: ['Larpify Wrapped', 'Your month and year in music as an animated story.'] },
+    ];
+    const THEMES = [['Larpify', '#b5ff65', '#7b3fe4'], ['Cosmos', '#a98bff', '#3d2b8a'], ['Velvet', '#f0628a', '#6b2bb5'], ['Nord', '#88c0d0', '#2e3a5a'], ['Comfy', '#7aa2ff', '#1f2c5c'], ['Emerald', '#2ee37a', '#0b5c4a'],
+      ['Bloom', '#d7b4ff', '#7a3fb0'], ['Crimson', '#ff3355', '#5c0a1a'], ['Sunset', '#ff9e43', '#a3264f'], ['Cyber', '#00f0ff', '#5b2bd6'], ['Sakura', '#ff8fb8', '#7a3a6b']];
+    const LAYOUTS = [['Classic', [[4, 4, 22, 84], [30, 4, 46, 84], [80, 4, 16, 84], [4, 90, 92, 6, 'a']]], ['Floating', [[8, 10, 20, 70], [32, 10, 60, 70], [20, 84, 60, 9, 'a']]],
+      ['Top bar', [[4, 4, 92, 10, 'a'], [4, 18, 66, 72], [74, 18, 22, 72]]], ['Compact', [[4, 4, 10, 88], [18, 4, 78, 80], [18, 88, 78, 6, 'a']]], ['Focus', [[20, 10, 60, 62], [30, 78, 40, 10, 'a']]]];
+    const MARQ = { pl: ['Teksty 60 FPS', 'Discord Rich Presence', 'Larpify Wrapped', 'Paleta Ctrl+K', 'FLAC 24-bit', 'Priority Queue', 'Mini-player', 'Import ze Spotify', 'Last.fm', 'Statystyki local-first', '11 motywów', 'Rust + Tauri'],
+                   en: ['60 FPS lyrics', 'Discord Rich Presence', 'Larpify Wrapped', 'Ctrl+K palette', 'FLAC 24-bit', 'Priority Queue', 'Mini player', 'Spotify import', 'Last.fm', 'Local-first stats', '11 themes', 'Rust + Tauri'] };
 
-    let lang = 'pl';
-    let activeSlide = 0;
+    let lang = localStorage.getItem('larpify-site-lang') || ((navigator.language || 'pl').toLowerCase().startsWith('pl') ? 'pl' : 'en');
+    const PL = {};
+    document.querySelectorAll('[data-i18n]').forEach((el) => (PL[el.dataset.i18n] = el.innerHTML));
 
-    const tabsEl = document.getElementById('galleryTabs');
-    const thumbsEl = document.getElementById('galleryThumbs');
-    const stageImg = document.getElementById('stageImg');
-    const stageTitle = document.getElementById('stageTitle');
-    const stageDesc = document.getElementById('stageDesc');
-    const lightbox = document.getElementById('lightbox');
-    const lightboxImg = document.getElementById('lightboxImg');
-    const langBtn = document.getElementById('langToggle');
-
-    function renderGallery() {
-      tabsEl.innerHTML = '';
-      thumbsEl.innerHTML = '';
-      SLIDES.forEach((s, i) => {
-        const meta = s[lang];
-        const tab = document.createElement('button');
-        tab.className = 'tab-btn' + (i === activeSlide ? ' active' : '');
-        tab.textContent = meta.tab;
-        tab.onclick = () => { activeSlide = i; renderGallery(); };
-        tabsEl.appendChild(tab);
-
-        const th = document.createElement('button');
-        th.className = 'thumb' + (i === activeSlide ? ' active' : '');
-        th.innerHTML = `<img src="${s.src}" alt="${meta.tab}" loading="lazy" />`;
-        th.onclick = () => { activeSlide = i; renderGallery(); };
-        thumbsEl.appendChild(th);
-      });
-      const cur = SLIDES[activeSlide];
-      stageImg.src = cur.src;
-      stageImg.alt = cur[lang].title;
-      stageTitle.textContent = cur[lang].title;
-      stageDesc.textContent = cur[lang].desc;
+    function heroTitle() {
+      const h = document.getElementById('heroTitle');
+      const lines = h.dataset[lang].split('|');
+      let i = 0;
+      h.innerHTML = lines.map((ln, li) => `<span class="line line${li + 1}">` + ln.split(' ').map((w) => '<span style="white-space:nowrap;display:inline-block">' + [...w].map((c) => `<span class="ch" style="--i:${i++}">${c}</span>`).join('') + '</span>').join(' ') + '</span>').join('');
     }
-
     function applyLang() {
       document.documentElement.lang = lang;
-      langBtn.textContent = lang === 'pl' ? 'EN' : 'PL';
-      const dict = I18N[lang];
-      document.querySelectorAll('[data-i18n]').forEach((el) => {
-        const k = el.getAttribute('data-i18n');
-        if (dict[k]) el.textContent = dict[k];
-      });
-      document.querySelectorAll('[data-i18n-html]').forEach((el) => {
-        const k = el.getAttribute('data-i18n-html');
-        if (dict[k]) el.innerHTML = dict[k];
-      });
-      renderGallery();
+      document.querySelectorAll('[data-i18n]').forEach((el) => { const k = el.dataset.i18n; el.innerHTML = lang === 'pl' ? PL[k] : (I18N.en[k] ?? PL[k]); });
+      document.getElementById('langToggle').textContent = lang === 'pl' ? 'EN' : 'PL';
+      heroTitle();
+      const words = MARQ[lang];
+      document.getElementById('marq').innerHTML = [...words, ...words].map((w) => `<span>${w}</span>`).join('');
+      renderShows(cur, false);
+      if (release) applyRelease(release);
+    }
+    document.getElementById('langToggle').addEventListener('click', () => { lang = lang === 'pl' ? 'en' : 'pl'; localStorage.setItem('larpify-site-lang', lang); applyLang(); });
+
+    // Showcase
+    const tabs = document.getElementById('tabs'), screen = document.getElementById('screen'), caption = document.getElementById('caption'), shows = document.getElementById('shows');
+    SHOTS.forEach((s, i) => {
+      const im = new Image(); im.src = s.img; im.alt = s.pl[0]; im.loading = 'lazy'; im.addEventListener('click', () => openLb(s.img)); screen.appendChild(im);
+      const b = document.createElement('button'); b.className = 'tab'; b.type = 'button'; b.innerHTML = `<span></span><i class="pg"></i>`;
+      b.addEventListener('click', () => renderShows(i, true)); b.querySelector('.pg').addEventListener('animationend', () => renderShows((cur + 1) % SHOTS.length, false));
+      tabs.appendChild(b);
+    });
+    let cur = 0;
+    function renderShows(i, user) {
+      cur = i;
+      [...tabs.children].forEach((b, k) => { b.querySelector('span').textContent = SHOTS[k][lang][0]; b.classList.toggle('on', k === i); const pg = b.querySelector('.pg'); pg.style.animation = 'none'; pg.offsetWidth; pg.style.animation = ''; });
+      [...screen.children].forEach((im, k) => im.classList.toggle('on', k === i));
+      caption.innerHTML = `<b>${SHOTS[i][lang][0]}</b><span>${SHOTS[i][lang][1]}</span>`;
+    }
+    shows.addEventListener('mouseenter', () => shows.classList.add('paused'));
+    shows.addEventListener('mouseleave', () => shows.classList.remove('paused'));
+    const lb = document.getElementById('lb');
+    function openLb(src) { lb.querySelector('img').src = src; lb.classList.add('on'); }
+    lb.addEventListener('click', () => lb.classList.remove('on'));
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') lb.classList.remove('on'); });
+
+    // Themes
+    const root = document.documentElement;
+    const themeList = document.getElementById('themeList');
+    let themeAuto = true, themeIdx = 0;
+    function setTheme(i) {
+      themeIdx = i;
+      const [, a, b] = THEMES[i];
+      root.style.setProperty('--accent', a); root.style.setProperty('--accent-2', b);
+      [...themeList.children].forEach((el, k) => el.classList.toggle('on', k === i));
+    }
+    THEMES.forEach(([n, c], i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'theme'; b.style.setProperty('--c', c); b.innerHTML = `<i></i>${n}`;
+      b.addEventListener('click', () => { themeAuto = false; setTheme(i); });
+      themeList.appendChild(b);
+    });
+    themeList.children[0].classList.add('on');
+    const themesSec = document.getElementById('themes');
+    let themeTimer = null;
+    new IntersectionObserver(([e]) => {
+      clearInterval(themeTimer);
+      if (e.isIntersecting && themeAuto) themeTimer = setInterval(() => themeAuto ? setTheme((themeIdx + 1) % THEMES.length) : clearInterval(themeTimer), 1600);
+      else if (!e.isIntersecting && themeAuto) setTheme(0);
+    }, { threshold: 0.45 }).observe(themesSec);
+    document.getElementById('layoutList').innerHTML = LAYOUTS.map(([n, rects]) => `<div class="lay"><div class="m">${rects.map(([x, y, w, h, a]) => `<i class="${a || ''}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></i>`).join('')}</div>${n}</div>`).join('');
+
+    // Reveal + counters
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('in');
+      e.target.querySelectorAll('[data-count]').forEach(countUp);
+      io.unobserve(e.target);
+    }), { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+    function countUp(el) {
+      const to = parseFloat(el.dataset.count), dec = +(el.dataset.dec || 0), t0 = performance.now(), D = 1600;
+      const f = (now) => { const p = Math.min(1, (now - t0) / D), v = to * (1 - Math.pow(1 - p, 4)); el.textContent = v.toFixed(dec).replace('.', lang === 'pl' ? ',' : '.'); if (p < 1) requestAnimationFrame(f); };
+      requestAnimationFrame(f);
     }
 
-    langBtn.onclick = () => { lang = lang === 'pl' ? 'en' : 'pl'; applyLang(); };
-    stageImg.onclick = () => { lightboxImg.src = stageImg.src; lightbox.classList.add('open'); };
-    lightbox.onclick = () => lightbox.classList.remove('open');
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') lightbox.classList.remove('open'); });
+    // Pointer effects
+    addEventListener('pointermove', (e) => { root.style.setProperty('--mx', e.clientX + 'px'); root.style.setProperty('--my', e.clientY + 'px'); }, { passive: true });
+    document.querySelectorAll('.card').forEach((c) => c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--x', e.clientX - r.left + 'px'); c.style.setProperty('--y', e.clientY - r.top + 'px'); }));
+    document.querySelectorAll('.magnetic').forEach((b) => {
+      b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.18}px, ${(e.clientY - r.top - r.height / 2) * 0.3}px)`; });
+      b.addEventListener('pointerleave', () => (b.style.transform = ''));
+    });
+
+    // Scroll: nav + window flatten
+    const nav = document.getElementById('nav'), win = document.getElementById('window');
+    function onScroll() {
+      nav.classList.toggle('scrolled', scrollY > 20);
+      const r = win.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, 1 - (r.top - innerHeight * 0.18) / (innerHeight * 0.6)));
+      win.style.setProperty('--p', p.toFixed(3));
+    }
+    addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+    // Latest release → version + direct installer links
+    let release = null;
+    function fmtMB(b) { return (b / 1048576).toFixed(1).replace('.', lang === 'pl' ? ',' : '.') + ' MB'; }
+    function applyRelease(r) {
+      const v = r.tag_name;
+      document.getElementById('verTag').textContent = v;
+      document.getElementById('verBar').textContent = v;
+      const exe = r.assets.find((a) => /-setup\.exe$/i.test(a.name)), msi = r.assets.find((a) => /\.msi$/i.test(a.name));
+      if (exe) document.querySelectorAll('.dl-exe').forEach((a) => (a.href = exe.browser_download_url));
+      if (msi) document.querySelectorAll('.dl-msi').forEach((a) => (a.href = msi.browser_download_url));
+      if (exe) {
+        document.getElementById('sizeMeta').textContent = (lang === 'pl' ? 'Instalator ' : 'Installer ') + fmtMB(exe.size);
+        document.getElementById('dlInfo').textContent = `${v} · ${fmtMB(exe.size)} · Windows 10/11 x64`;
+      }
+    }
+    fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then((r) => r.ok ? r.json() : null).then((r) => { if (r && r.assets) { release = r; applyRelease(r); } }).catch(() => {});
+    fetch(`https://api.github.com/repos/${REPO}`).then((r) => r.ok ? r.json() : null).then((r) => { if (r && r.stargazers_count > 0) document.getElementById('stars').textContent = `★ ${r.stargazers_count}`; }).catch(() => {});
+
+    // Pause hero video when off-screen
+    const vid = document.getElementById('vid');
+    new IntersectionObserver(([e]) => { if (e.isIntersecting) vid.play().catch(() => {}); else vid.pause(); }, { threshold: 0.2 }).observe(vid);
 
     applyLang();
   </script>
