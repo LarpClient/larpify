@@ -22,6 +22,8 @@ export interface SettingsState {
   visualizer: boolean;
   /** Tint the top of pages with the dominant colour of the current cover */
   artworkGradient: boolean;
+  /** Show compact synced lyrics card inside the right-hand Now Playing panel */
+  nowPlayingLyrics: boolean;
   reduceMotion: boolean;
   closeToTray: boolean;
   skipSplash: boolean;
@@ -63,6 +65,7 @@ export const useSettings = create<SettingsState>()(
       shuffleMode: 'smart',
       visualizer: true,
       artworkGradient: true,
+      nowPlayingLyrics: true,
       reduceMotion: false,
       closeToTray: true,
       skipSplash: false,

@@ -256,6 +256,7 @@ export default function SettingsPage() {
           </div>
         </Row>
         <Row label={t('settings.artworkGradient')} hint={t('settings.artworkGradientHint')}><Toggle checked={s.artworkGradient} onChange={(v) => s.set({ artworkGradient: v })} label={t('settings.artworkGradient')} /></Row>
+        <Row label={t('settings.nowPlayingLyrics')} hint={t('settings.nowPlayingLyricsHint')}><Toggle checked={s.nowPlayingLyrics} onChange={(v) => s.set({ nowPlayingLyrics: v })} label={t('settings.nowPlayingLyrics')} /></Row>
         <Row label={t('settings.visualizer')}><Toggle checked={s.visualizer} onChange={(v) => s.set({ visualizer: v })} label={t('settings.visualizer')} /></Row>
         <Row label={t('settings.reduceMotion')}><Toggle checked={s.reduceMotion} onChange={(v) => s.set({ reduceMotion: v })} label={t('settings.reduceMotion')} /></Row>
         <Row label={t('settings.skipSplash')} hint={t('settings.skipSplashHint')}><Toggle checked={s.skipSplash} onChange={(v) => s.set({ skipSplash: v })} label={t('settings.skipSplash')} /></Row>

@@ -443,6 +443,8 @@ export const en = {
   'settings.mediaButtonUnbound': 'Not bound',
   'settings.mediaButtonPreset': 'Media Play/Pause',
   'settings.mediaButtonClear': 'Clear',
+  'settings.nowPlayingLyrics': 'Lyrics in Now Playing panel',
+  'settings.nowPlayingLyricsHint': 'Show a compact synced lyrics card right under the cover art in the right-hand Now Playing panel.',
 } as const;
 
 export type MessageKey = keyof typeof en;

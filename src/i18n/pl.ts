@@ -445,4 +445,6 @@ export const pl: Record<MessageKey, string> = {
   'settings.mediaButtonUnbound': 'Nie przypisano',
   'settings.mediaButtonPreset': 'Media Play/Pause',
   'settings.mediaButtonClear': 'Wyczyść',
+  'settings.nowPlayingLyrics': 'Tekst w panelu „Teraz odtwarzane”',
+  'settings.nowPlayingLyricsHint': 'Pokazuje kompaktową kartę z zsynchronizowanym tekstem utworu pod okładką w prawym panelu.',
 };

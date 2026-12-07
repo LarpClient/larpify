@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { Spinner } from './States';
 
 /** Synced lyrics with karaoke-style 60 FPS word highlighting and per-track sync offset. */
-export function LyricsView({ track, large = false }: { track: Track | undefined; large?: boolean }) {
+export function LyricsView({ track, large = false, compact = false }: { track: Track | undefined; large?: boolean; compact?: boolean }) {
   const t = useT();
   const { data, loading } = useAsync(async () => {
     if (!track) return null;
@@ -95,14 +95,14 @@ export function LyricsView({ track, large = false }: { track: Track | undefined;
     return <div className="flex h-full items-center justify-center text-[var(--fg-muted)]">{t('lyrics.instrumental')}</div>;
   }
 
-  const textSize = large ? 'text-2xl sm:text-3xl lg:text-4xl' : 'text-xl';
+  const textSize = large ? 'text-2xl sm:text-3xl lg:text-4xl' : compact ? 'text-base' : 'text-xl';
   return (
     <div className="flex h-full flex-col">
       <div
         ref={containerRef}
         onWheel={() => (userScrolled.current = Date.now())}
         onTouchMove={() => (userScrolled.current = Date.now())}
-        className="scroll-area relative flex-1 px-4 py-[30%]"
+        className={cn('scroll-area relative flex-1', compact ? 'px-3.5 py-6' : 'px-4 py-[30%]')}
         style={{ maskImage: 'linear-gradient(transparent, black 12%, black 80%, transparent)' }}
       >
         {lines ? (
@@ -115,7 +115,8 @@ export function LyricsView({ track, large = false }: { track: Track | undefined;
                 ref={(el) => { lineRefs.current[i] = el; }}
                 onClick={() => seek(Math.max(0, l.time - offset))}
                 className={cn(
-                  'lyric-line mb-4 cursor-pointer font-display font-bold leading-snug',
+                  'lyric-line cursor-pointer font-display font-bold leading-snug',
+                  compact ? 'mb-2.5' : 'mb-4',
                   textSize,
                   isActive ? 'text-[var(--fg)] scale-[1.02]' : past ? 'text-[var(--fg-subtle)] opacity-70' : 'text-[var(--fg-muted)] opacity-50 hover:opacity-80',
                   !isActive && large && 'blur-[0.5px]',
@@ -132,9 +133,10 @@ export function LyricsView({ track, large = false }: { track: Track | undefined;
             );
           })
         ) : (
-          <pre className={cn('whitespace-pre-wrap font-sans font-semibold leading-relaxed text-[var(--fg-muted)]', large ? 'text-2xl' : 'text-lg')}>{data.plain}</pre>
+          <pre className={cn('whitespace-pre-wrap font-sans font-semibold leading-relaxed text-[var(--fg-muted)]', large ? 'text-2xl' : compact ? 'text-sm' : 'text-lg')}>{data.plain}</pre>
         )}
       </div>
+      {!compact && (
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2 text-[11px] text-[var(--fg-subtle)]">
         <span>{lines ? (data.wordSynced ? t('lyrics.wordSynced') : t('lyrics.lineSynced')) : t('lyrics.unsynced')}</span>
         {lines && (
@@ -167,6 +169,7 @@ export function LyricsView({ track, large = false }: { track: Track | undefined;
         )}
         <span>{t('lyrics.source', { source: data.source })}</span>
       </div>
+      )}
     </div>
   );
 }

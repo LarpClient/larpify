@@ -30,6 +30,8 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
   const showRightVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider && !videoDockedLeft;
   const color = useDominantColor(panel === 'nowPlaying' ? track?.artwork : undefined);
   const artworkGradient = useSettings((s) => s.artworkGradient);
+  const nowPlayingLyrics = useSettings((s) => s.nowPlayingLyrics);
+  const setSettings = useSettings((s) => s.set);
   const tabs: Array<{ id: Exclude<Panel, null>; label: string; icon: typeof ListMusic }> = [
     { id: 'nowPlaying', label: t('queue.nowPlaying'), icon: Disc3 },
     { id: 'queue', label: t('common.queue'), icon: ListMusic },
@@ -76,6 +78,36 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
                     <div className="mt-1 truncate text-sm text-[var(--fg-subtle)]">{track.album.name}</div>
                   ) : null}
                 </div>
+                {nowPlayingLyrics && (
+                  <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60">
+                    <div className="flex items-center justify-between border-b border-[var(--border)] px-3.5 py-2">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--fg-muted)]">
+                        <MicVocal className="h-3.5 w-3.5" /> {t('common.lyrics')}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setPanel('lyrics')}
+                          className="rounded-md px-2 py-0.5 text-[11px] font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]"
+                        >
+                          {t('common.seeAll')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSettings({ nowPlayingLyrics: false })}
+                          aria-label={t('common.close')}
+                          title={t('common.close')}
+                          className="btn-ghost p-1 text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="h-[260px]">
+                      <LyricsView track={track} compact />
+                    </div>
+                  </div>
+                )}
                 {showRightVideo && (
                   <div>
                     <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('player.video')}</div>
