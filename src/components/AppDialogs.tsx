@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Modal } from './Modal';
 import { useUi } from '@/stores/ui';
 import { useLibrary } from '@/stores/library';
+import { useSettings } from '@/stores/settings';
 import { useT, type MessageKey } from '@/i18n';
 import { parseMusicLink } from '@/lib/ytLinks';
 
@@ -46,6 +47,53 @@ export function NewPlaylistDialog() {
           <button type="submit" className="btn-accent px-5 py-2">{t('playlist.create')}</button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+/** Confirms deleting a user playlist triggered from a context menu (Sidebar / Library). */
+export function DeletePlaylistDialog() {
+  const t = useT();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const target = useUi((s) => s.deletePlaylistTarget);
+  const setTarget = useUi((s) => s.confirmDeletePlaylist);
+
+  const handleConfirm = () => {
+    if (!target) return;
+    useLibrary.getState().deletePlaylist(target.id);
+    const pinned = useSettings.getState().pinnedPlaylistIds;
+    if (pinned.includes(target.id)) {
+      useSettings.getState().set({ pinnedPlaylistIds: pinned.filter((x) => x !== target.id) });
+    }
+    setTarget(null);
+    useUi.getState().toast(t('playlist.deleted'), 'info');
+    if (location.pathname === `/playlist/${target.id}`) {
+      navigate('/library');
+    }
+  };
+
+  return (
+    <Modal open={!!target} onClose={() => setTarget(null)} title={t('common.delete')}>
+      {target && (
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--fg-muted)]">
+            {t('playlist.deleteConfirm', { name: target.name })}
+          </p>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setTarget(null)} className="btn-ghost px-4 py-2">
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              className="rounded-full bg-red-500 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-600"
+            >
+              {t('common.delete')}
+            </button>
+          </div>
+        </div>
+      )}
     </Modal>
   );
 }

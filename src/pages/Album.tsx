@@ -51,7 +51,7 @@ export default function AlbumPage() {
             {data.artists.map((a, i) => (
               <span key={i} className="font-semibold text-white">
                 {i > 0 && ', '}
-                {a.id ? <Link to={`/artist/${a.id}`} className="hover:underline">{a.name}</Link> : a.name}
+                {a.id ? <Link to={`/artist/${a.id}`} state={{ name: a.name }} className="hover:underline">{a.name}</Link> : a.name}
               </span>
             ))}
             {data.year && <span>• {data.year}</span>}

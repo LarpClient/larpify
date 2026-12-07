@@ -470,4 +470,13 @@ export const pl: Record<MessageKey, string> = {
   'playlist.exportCopyText': 'Kopiuj jako tekst',
   'playlist.uploadCover': 'Wybierz z dysku',
   'playlist.removeCover': 'Usuń okładkę',
+  'artist.liked': 'Polubione',
+  'artist.likedBy': 'Wykonawca: {name}',
+  'artist.likedSongsOne': '{n} utwór',
+  'artist.likedSongsFew': '{n} utwory',
+  'artist.likedSongsMany': '{n} utworów',
+  'artist.likedReleasesOne': '{n} wydanie',
+  'artist.likedReleasesFew': '{n} wydania',
+  'artist.likedReleasesMany': '{n} wydań',
+  'artist.likedSavedReleases': 'Zapisane wydania',
 };

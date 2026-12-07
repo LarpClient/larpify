@@ -56,6 +56,27 @@ function mapPlaylist(p: any): RemotePlaylist {
 }
 
 /**
+ * Keeps only tracks actually credited to `artistId`, deduplicating by Spotify track ID
+ * and normalized track title so unrelated search hits (e.g. songs merely containing the
+ * artist's name in the title) never pollute an artist's Popular list.
+ */
+export function filterSpotifyArtistTracks(tracks: Track[], artistId: string, existing: Track[] = []): Track[] {
+  const seenIds = new Set<string>(existing.map((t) => t.externalId));
+  const seenTitles = new Set<string>(existing.map((t) => t.title.trim().toLowerCase()));
+  const out: Track[] = [];
+  for (const tr of tracks) {
+    if (!tr.artists.some((a) => a.id === artistId)) continue;
+    if (seenIds.has(tr.externalId)) continue;
+    const titleKey = tr.title.trim().toLowerCase();
+    if (seenTitles.has(titleKey)) continue;
+    seenIds.add(tr.externalId);
+    seenTitles.add(titleKey);
+    out.push(tr);
+  }
+  return out;
+}
+
+/**
  * Experimental Spotify Web API catalog provider paired with SpotifyEngine (Web Playback SDK).
  */
 export class SpotifyProvider implements MusicProvider {
@@ -143,21 +164,55 @@ export class SpotifyProvider implements MusicProvider {
   async getArtist(id: string): Promise<ArtistPage> {
     const [artistData, topData, albumsData] = await Promise.all([
       this.api<any>(`/artists/${encodeURIComponent(id)}`),
-      this.api<any>(`/artists/${encodeURIComponent(id)}/top-tracks`).catch(() => ({ tracks: [] })),
+      this.api<any>(`/artists/${encodeURIComponent(id)}/top-tracks?market=from_token`)
+        .catch(() => this.api<any>(`/artists/${encodeURIComponent(id)}/top-tracks`))
+        .catch(() => ({ tracks: [] })),
       this.api<any>(`/artists/${encodeURIComponent(id)}/albums?include_groups=album,single&limit=10`).catch(() => ({ items: [] })),
     ]);
     const artist = mapArtist(artistData);
-    let topTracks = (topData.tracks ?? []).map((t: any) => mapTrack(t)).filter(Boolean) as Track[];
-    if (!topTracks.length && artist.name) {
-      const res = await this.search(artist.name, 'tracks').catch(() => ({ tracks: [] }));
-      topTracks = res.tracks;
+    const allAlbums: Album[] = (albumsData.items ?? []).filter(Boolean).map(mapAlbum);
+
+    const rawTop = (topData.tracks ?? []).map((t: any) => mapTrack(t)).filter(Boolean) as Track[];
+    const topTracks = filterSpotifyArtistTracks(rawTop, artist.id);
+
+    // Spotify Dev Mode restricts /artists/{id}/top-tracks; fall back to fielded artist search
+    // strictly verified against `artist.id` so unrelated tracks never leak onto the artist page.
+    if (topTracks.length < 10 && artist.name) {
+      const safeName = artist.name.replace(/"/g, '').trim();
+      if (safeName) {
+        const q = `artist:"${safeName}"`;
+        for (const offset of [0, 10]) {
+          if (topTracks.length >= 10) break;
+          const data = await this.api<any>(
+            `/search?q=${encodeURIComponent(q)}&type=track&limit=10&offset=${offset}`,
+          ).catch(() => null);
+          const raw = (data?.tracks?.items ?? []).map((t: any) => mapTrack(t)).filter(Boolean) as Track[];
+          topTracks.push(...filterSpotifyArtistTracks(raw, artist.id, topTracks));
+          if (raw.length < 10) break;
+        }
+      }
     }
-    const allAlbums = (albumsData.items ?? []).map(mapAlbum);
+
+    // If search returned fewer than 10 verified tracks (e.g. punctuated names like "Sticky M.A."),
+    // fill remaining slots directly from the artist's own albums and singles.
+    if (topTracks.length < 10 && allAlbums.length > 0) {
+      const releases = [
+        ...allAlbums.filter((a) => a.kind === 'album'),
+        ...allAlbums.filter((a) => a.kind !== 'album'),
+      ].slice(0, 4);
+      const loaded = await Promise.all(releases.map((alb) => this.getAlbum(alb.id).catch(() => null)));
+      for (const alb of loaded) {
+        if (!alb?.tracks?.length) continue;
+        topTracks.push(...filterSpotifyArtistTracks(alb.tracks, artist.id, topTracks));
+        if (topTracks.length >= 10) break;
+      }
+    }
+
     return {
       artist,
-      topTracks,
-      albums: allAlbums.filter((a: Album) => a.kind === 'album'),
-      singles: allAlbums.filter((a: Album) => a.kind !== 'album'),
+      topTracks: topTracks.slice(0, 10),
+      albums: allAlbums.filter((a) => a.kind === 'album'),
+      singles: allAlbums.filter((a) => a.kind !== 'album'),
       related: [],
       playlists: [],
     };

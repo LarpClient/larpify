@@ -264,5 +264,9 @@ function TopResult({ media }: { media: MediaItem }) {
       </button>
     </div>
   );
-  return href ? <Link to={href}>{inner}</Link> : <div onDoubleClick={async () => playTracks(await resolveTracks(media), 0)}>{inner}</div>;
+  return href ? (
+    <Link to={href} state={media.type === 'artist' ? { name: media.item.name } : undefined}>
+      {inner}
+    </Link>
+  ) : <div onDoubleClick={async () => playTracks(await resolveTracks(media), 0)}>{inner}</div>;
 }

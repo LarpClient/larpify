@@ -57,12 +57,20 @@ export function startDesktopIntegration(): () => void {
     let lastRpcKey = '';
     let lastSyncedPos = -1;
     let lastSyncedAt = 0;
+    let lastAudioBrandKey = '';
 
     const pushPresence = (force = false) => {
       const s = usePlayer.getState();
       const clock = useClock.getState();
       const tr = s.queue[s.index];
       const playing = s.status === 'playing';
+      if (playing && tr) {
+        const brandKey = `${tr.id}|${tr.source.kind}`;
+        if (brandKey !== lastAudioBrandKey) {
+          lastAudioBrandKey = brandKey;
+          void invoke('brand_audio_session').catch(() => {});
+        }
+      }
       const tip = tr ? `${playing ? '▶' : '❚❚'} ${tr.title} — ${artistNames(tr.artists)}` : 'Larpify';
       if (tip !== lastTip) {
         lastTip = tip;

@@ -21,8 +21,10 @@ interface UiState {
   playlistPickerFor: import('@/core/types').Track[] | null;
   localEditorFor: import('@/core/types').Track[] | null;
   newPlaylistOpen: boolean;
+  deletePlaylistTarget: { id: string; name: string } | null;
   shortcutsOpen: boolean;
   setNewPlaylistOpen: (v: boolean) => void;
+  confirmDeletePlaylist: (target: { id: string; name: string } | null) => void;
   newPlaylistDraft: { tracks: import('@/core/types').Track[]; name?: string } | null;
   openNewPlaylist: (draft?: { tracks: import('@/core/types').Track[]; name?: string }) => void;
   setShortcutsOpen: (v: boolean) => void;
@@ -53,8 +55,10 @@ export const useUi = create<UiState>()((set, get) => ({
   playlistPickerFor: null,
   localEditorFor: null,
   newPlaylistOpen: false,
+  deletePlaylistTarget: null,
   shortcutsOpen: false,
   setNewPlaylistOpen: (v) => set(v ? { newPlaylistOpen: true } : { newPlaylistOpen: false, newPlaylistDraft: null }),
+  confirmDeletePlaylist: (deletePlaylistTarget) => set({ deletePlaylistTarget }),
   newPlaylistDraft: null,
   openNewPlaylist: (draft) => set({ newPlaylistOpen: true, newPlaylistDraft: draft ?? null }),
   setShortcutsOpen: (v) => set({ shortcutsOpen: v }),

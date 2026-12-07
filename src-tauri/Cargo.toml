@@ -1,6 +1,6 @@
 [package]
 name = "larpify"
-version = "1.0.0"
+version = "1.1.0"
 description = "Larpify — Your music. Your rules."
 authors = ["Larpify"]
 license = "MIT"
@@ -23,6 +23,15 @@ tauri-plugin-log = "2"
 rfd = "0.15"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli"] }
 tokio = { version = "1", features = ["time"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Media_Audio",
+  "Win32_System_Com",
+  "Win32_System_Diagnostics_ToolHelp",
+] }
 
 [profile.release]
 codegen-units = 1

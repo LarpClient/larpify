@@ -4,6 +4,7 @@
 //! always goes through the official YouTube IFrame player — media hosts such
 //! as googlevideo.com are deliberately not allowed.
 
+mod audio_session;
 mod discord;
 mod hotkeys;
 mod local_files;
@@ -137,6 +138,11 @@ fn set_global_hotkey(action: String, mods: u32, vk: u32) {
 #[tauri::command]
 fn set_multitap_hotkey(mods: u32, vk: u32) {
     hotkeys::set_multitap_hotkey(mods, vk);
+}
+
+#[tauri::command]
+fn brand_audio_session() {
+    audio_session::trigger();
 }
 
 #[cfg(windows)]
@@ -626,6 +632,7 @@ pub fn run() {
             set_global_shortcuts,
             set_global_hotkey,
             set_multitap_hotkey,
+            brand_audio_session,
             get_autostart,
             set_autostart,
             set_discord_presence,
@@ -646,6 +653,7 @@ pub fn run() {
                 )?;
             }
             build_tray(app)?;
+            audio_session::start();
             hotkeys::start(app.handle().clone());
             single_instance::watch(show_event, app.handle().clone());
             Ok(())

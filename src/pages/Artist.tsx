@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, Heart, Pause, Play, SearchX } from 'lucide-react';
 import { ProviderError } from '@/providers/types';
 import { useLocation, useParams } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -7,11 +8,22 @@ import { getProvider } from '@/providers/registry';
 import { useSettings } from '@/stores/settings';
 import { useAsync, useDominantColor } from '@/lib/hooks';
 import { TrackList } from '@/components/TrackRow';
+import { TrackListControls } from '@/components/TrackListControls';
 import { PlayButtons } from '@/components/Hero';
+import { Artwork } from '@/components/Artwork';
 import { MediaCard, Shelf } from '@/components/MediaCard';
-import { ErrorState, ListSkeleton, Skeleton, Spinner } from '@/components/States';
+import { EmptyState, ErrorState, ListSkeleton, Skeleton, Spinner } from '@/components/States';
 import { useLibrary } from '@/stores/library';
-import { artworkUrl } from '@/lib/utils';
+import { usePlayer } from '@/player/store';
+import { artworkUrl, cn } from '@/lib/utils';
+import {
+  filterArtistLikedTracks,
+  filterArtistSavedAlbums,
+  filterArtistTracks,
+  normalizeArtistName,
+  pluralCategory,
+} from '@/lib/artistLibrary';
+import { filterAndSort, type TrackSort } from '@/lib/listFilter';
 import type { MediaItem } from '@/core/types';
 
 const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
@@ -27,7 +39,10 @@ export default function ArtistPage() {
     if (provider.id === 'spotify' && !SPOTIFY_ID.test(id)) {
       if (hintName) {
         const found = await provider.search(hintName, 'artists').catch(() => null);
-        const match = found?.artists[0];
+        const wanted = normalizeArtistName(hintName);
+        const match =
+          found?.artists.find((a) => normalizeArtistName(a.name) === wanted) ??
+          found?.artists[0];
         if (match?.id) return provider.getArtist!(match.id);
       }
       const s = useSettings.getState();
@@ -40,25 +55,52 @@ export default function ArtistPage() {
     }
     return provider.getArtist!(id);
   }, [id, hintName, provider], !!provider.getArtist);
-  const following = useLibrary((s) => s.artists.some((a) => a.artist.id === id));
+  const resolvedId = data?.artist.id;
+  const resolvedName = data?.artist.name;
+  const following = useLibrary((s) =>
+    s.artists.some((a) => a.artist.id === id || (resolvedId ? a.artist.id === resolvedId : false)),
+  );
   const localTracks = useLibrary((s) => s.localTracks);
+  const liked = useLibrary((s) => s.liked);
+  const savedAlbums = useLibrary((s) => s.albums);
   const toggleArtist = useLibrary((s) => s.toggleArtist);
+  const playTracks = usePlayer((s) => s.playTracks);
+  const togglePlay = usePlayer((s) => s.togglePlay);
+  const likedContextLabel = resolvedName ? `${resolvedName} · ${t('nav.liked')}` : '';
+  const isLikedContext = usePlayer((s) => Boolean(likedContextLabel) && s.contextLabel === likedContextLabel && s.index >= 0);
+  const playing = usePlayer((s) => s.status === 'playing');
   const color = useDominantColor(data?.artist.artwork);
   const [showAll, setShowAll] = useState(false);
+  const [showLiked, setShowLiked] = useState(false);
+  const [likedQuery, setLikedQuery] = useState('');
+  const [likedSort, setLikedSort] = useState<TrackSort>('custom');
   const [disco, setDisco] = useState<MediaItem[] | null>(null);
   const [discoLoading, setDiscoLoading] = useState(false);
 
-  const artistLocalTracks = useMemo(() => {
-    const artistName = data?.artist.name?.trim().toLowerCase();
-    const resolvedId = data?.artist.id;
-    return localTracks.filter((tr) =>
-      tr.artists.some(
-        (a) =>
-          (a.id && (a.id === id || (resolvedId && a.id === resolvedId))) ||
-          (artistName && a.name.trim().toLowerCase() === artistName),
-      ),
-    );
-  }, [localTracks, id, data?.artist.id, data?.artist.name]);
+  const artistMatcher = useMemo(
+    () => ({ routeId: id, resolvedId, name: resolvedName }),
+    [id, resolvedId, resolvedName],
+  );
+
+  const artistLocalTracks = useMemo(
+    () => filterArtistTracks(localTracks, artistMatcher),
+    [localTracks, artistMatcher],
+  );
+
+  const artistLikedTracks = useMemo(
+    () => filterArtistLikedTracks(liked, artistMatcher),
+    [liked, artistMatcher],
+  );
+
+  const artistSavedAlbums = useMemo(
+    () => filterArtistSavedAlbums(savedAlbums, artistMatcher),
+    [savedAlbums, artistMatcher],
+  );
+
+  const likedView = useMemo(
+    () => (showLiked ? filterAndSort(artistLikedTracks, likedQuery, likedSort) : []),
+    [showLiked, artistLikedTracks, likedQuery, likedSort],
+  );
 
   if (!provider.getArtist) return <ErrorState error={new ProviderError('unsupported', 'unsupported')} />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
@@ -74,6 +116,15 @@ export default function ArtistPage() {
       setDiscoLoading(false);
     }
   };
+
+  const likedSummary = [
+    artistLikedTracks.length > 0
+      ? t(`artist.likedSongs${pluralCategory(artistLikedTracks.length)}`, { n: artistLikedTracks.length })
+      : null,
+    artistSavedAlbums.length > 0
+      ? t(`artist.likedReleases${pluralCategory(artistSavedAlbums.length)}`, { n: artistSavedAlbums.length })
+      : null,
+  ].filter(Boolean).join(' · ');
 
   return (
     <div className="pb-10">
@@ -100,6 +151,103 @@ export default function ArtistPage() {
             <TrackList tracks={showAll ? data.topTracks : data.topTracks.slice(0, 5)} contextLabel={data.artist.name} showAlbum={false} />
             {data.topTracks.length > 5 && (
               <button onClick={() => setShowAll((v) => !v)} className="btn-ghost mt-2 px-3 py-1.5 text-sm font-semibold">{showAll ? '−' : t('common.seeAll')}</button>
+            )}
+          </section>
+        )}
+        {(artistLikedTracks.length > 0 || artistSavedAlbums.length > 0) && (
+          <section>
+            <h2 className="mb-3 font-display text-2xl font-bold">{t('artist.liked')}</h2>
+            <div
+              className={cn(
+                'group inline-flex max-w-full items-center gap-2 rounded-xl pr-3 transition-colors hover:bg-[var(--surface-hover)]',
+                showLiked ? 'bg-[var(--surface-2)]/80 ring-1 ring-[var(--border)]' : 'bg-transparent',
+              )}
+            >
+              <button
+                type="button"
+                aria-expanded={showLiked}
+                onClick={() => setShowLiked((v) => !v)}
+                className="flex min-w-0 items-center gap-4 rounded-xl px-2 py-2 text-left sm:pr-4"
+              >
+                <div className="relative h-16 w-16 shrink-0">
+                  <Artwork
+                    src={data.artist.artwork}
+                    alt={data.artist.name}
+                    size={256}
+                    kind="artist"
+                    rounded="rounded-full"
+                    className="h-16 w-16 shadow-md"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm ring-2 ring-[var(--bg)]"
+                  >
+                    <Heart className="h-3.5 w-3.5" fill="currentColor" strokeWidth={2.2} />
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-base font-bold text-[var(--fg)] group-hover:underline">
+                    {likedSummary}
+                  </div>
+                  <div className="truncate text-sm text-[var(--fg-muted)]">
+                    {t('artist.likedBy', { name: data.artist.name })}
+                  </div>
+                </div>
+                <span className="ml-1 shrink-0 text-[var(--fg-muted)]">
+                  {showLiked ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                </span>
+              </button>
+              {artistLikedTracks.length > 0 && (
+                <button
+                  type="button"
+                  aria-label={isLikedContext && playing ? t('common.pause') : t('common.play')}
+                  onClick={() =>
+                    isLikedContext ? togglePlay() : playTracks(artistLikedTracks, 0, likedContextLabel)
+                  }
+                  className="btn-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md transition-transform hover:scale-105 active:scale-95"
+                >
+                  {isLikedContext && playing ? (
+                    <Pause className="h-4 w-4" fill="currentColor" />
+                  ) : (
+                    <Play className="h-4 w-4 translate-x-[1px]" fill="currentColor" />
+                  )}
+                </button>
+              )}
+            </div>
+            {showLiked && (
+              <div className="mt-4 space-y-6 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]/35 p-3 sm:p-4">
+                {artistLikedTracks.length > 0 && (
+                  <div>
+                    {artistLikedTracks.length > 6 && (
+                      <TrackListControls
+                        query={likedQuery}
+                        onQuery={setLikedQuery}
+                        sort={likedSort}
+                        onSort={setLikedSort}
+                        count={likedView.length}
+                        total={artistLikedTracks.length}
+                      />
+                    )}
+                    {likedView.length > 0 ? (
+                      <TrackList tracks={likedView.map((v) => v.track)} contextLabel={likedContextLabel} />
+                    ) : (
+                      <EmptyState icon={SearchX} text={t('list.noMatch', { q: likedQuery })} />
+                    )}
+                  </div>
+                )}
+                {artistSavedAlbums.length > 0 && (
+                  <div>
+                    <h3 className="mb-2 px-1 text-sm font-semibold text-[var(--fg-muted)]">
+                      {t('artist.likedSavedReleases')}
+                    </h3>
+                    <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+                      {artistSavedAlbums.map((item) => (
+                        <MediaCard key={item.id} media={{ type: 'album', item }} className="!w-full" />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
           </section>
         )}

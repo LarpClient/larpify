@@ -15,7 +15,7 @@ import { useSettings } from '@/stores/settings';
 export function mediaHref(m: MediaItem): string | null {
   switch (m.type) {
     case 'album': return `/album/${m.item.id}`;
-    case 'artist': return m.item.provider === 'ytmusic' ? `/artist/${m.item.id}` : null;
+    case 'artist': return m.item.provider === 'ytmusic' || m.item.provider === 'spotify' ? `/artist/${m.item.id}` : null;
     case 'playlist': return `/remote-playlist/${m.item.provider}/${m.item.id}`;
     default: return null;
   }
@@ -86,7 +86,11 @@ export const MediaCard = memo(function MediaCard({ media, className }: { media: 
       </div>
     </div>
   );
-  return href ? <Link to={href} className="block shrink-0">{body}</Link> : body;
+  return href ? (
+    <Link to={href} state={media.type === 'artist' ? { name: media.item.name } : undefined} className="block shrink-0">
+      {body}
+    </Link>
+  ) : body;
 });
 
 export const Shelf = memo(function Shelf({ title, items, action }: { title: string; items: MediaItem[]; action?: React.ReactNode }) {

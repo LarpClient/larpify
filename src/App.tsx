@@ -34,7 +34,7 @@ import { Starfield } from '@/theme/Starfield';
 import { ArtBackdrop, DynamicAccent } from '@/theme/DynamicTheme';
 import { ArtworkGlow } from '@/components/ArtworkGlow';
 import { TitleBar } from '@/components/TitleBar';
-import { NewPlaylistDialog, ShortcutsDialog, ShortcutRouterBridge } from '@/components/AppDialogs';
+import { NewPlaylistDialog, DeletePlaylistDialog, ShortcutsDialog, ShortcutRouterBridge } from '@/components/AppDialogs';
 import { MiniPlayerWindow } from '@/components/MiniPlayerWindow';
 import { UpdateDialog } from '@/components/UpdateDialog';
 
@@ -250,6 +250,7 @@ export default function App() {
               </div>
             )}
             <NewPlaylistDialog />
+            <DeletePlaylistDialog />
             <ShortcutsDialog />
             <ShortcutRouterBridge />
             <MenuHost />

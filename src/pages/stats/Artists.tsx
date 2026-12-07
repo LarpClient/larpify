@@ -55,7 +55,7 @@ export function ArtistsTab({ history, range, weekKey, lang }: { history: History
                         </li>
                       ))}
                     </ol>
-                    {a.artist.id && <Link to={`/artist/${a.artist.id}`} className="mt-1 inline-block px-2 text-xs font-semibold hover:underline">{t('st.openArtist')} →</Link>}
+                    {a.artist.id && <Link to={`/artist/${a.artist.id}`} state={{ name: a.artist.name }} className="mt-1 inline-block px-2 text-xs font-semibold hover:underline">{t('st.openArtist')} →</Link>}
                   </div>
                 )}
               </div>

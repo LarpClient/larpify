@@ -7,6 +7,7 @@ import { useLibrary } from '@/stores/library';
 import { MediaCard } from '@/components/MediaCard';
 import { Artwork } from '@/components/Artwork';
 import { EmptyState } from '@/components/States';
+import { openPlaylistContextMenu } from '@/components/PlaylistMenu';
 
 type Tab = 'playlists' | 'albums' | 'artists';
 
@@ -44,7 +45,12 @@ export default function LibraryPage() {
               <div className="text-sm text-[var(--fg-muted)]">{t('common.songs', { n: liked.length })}</div>
             </Link>
             {playlists.map((p) => (
-              <Link key={p.id} to={`/playlist/${p.id}`} className="rounded-xl p-2.5 hover:bg-[var(--surface-hover)]">
+              <Link
+                key={p.id}
+                to={`/playlist/${p.id}`}
+                onContextMenu={(e) => openPlaylistContextMenu(e, p, t)}
+                className="rounded-xl p-2.5 hover:bg-[var(--surface-hover)]"
+              >
                 <Artwork src={p.coverUrl ?? p.tracks[0]?.artwork} kind="playlist" size={400} className="aspect-square w-full" />
                 <div className="mt-2.5 truncate font-semibold">{p.name}</div>
                 <div className="text-sm text-[var(--fg-muted)]">{t('common.songs', { n: p.tracks.length })}</div>

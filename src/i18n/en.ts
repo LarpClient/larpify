@@ -468,6 +468,15 @@ export const en = {
   'playlist.exportCopyText': 'Copy as text',
   'playlist.uploadCover': 'Choose image',
   'playlist.removeCover': 'Remove cover',
+  'artist.liked': 'Liked Songs',
+  'artist.likedBy': 'By {name}',
+  'artist.likedSongsOne': '{n} song',
+  'artist.likedSongsFew': '{n} songs',
+  'artist.likedSongsMany': '{n} songs',
+  'artist.likedReleasesOne': '{n} release',
+  'artist.likedReleasesFew': '{n} releases',
+  'artist.likedReleasesMany': '{n} releases',
+  'artist.likedSavedReleases': 'Saved releases',
 } as const;
 
 export type MessageKey = keyof typeof en;

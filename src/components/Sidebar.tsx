@@ -11,6 +11,7 @@ import { Artwork } from './Artwork';
 import { Equalizer } from './Equalizer';
 import { VideoSlot } from './VideoHost';
 import { TRACK_DRAG_MIME } from './TrackRow';
+import { openPlaylistContextMenu } from './PlaylistMenu';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/lib/hooks';
 import { useUi } from '@/stores/ui';
@@ -194,6 +195,7 @@ function SidebarInner() {
             return (
               <div
                 key={p.id}
+                onContextMenu={(e) => openPlaylistContextMenu(e, p, t)}
                 onDragOver={(e) => {
                   if (e.dataTransfer.types.includes(TRACK_DRAG_MIME)) {
                     e.preventDefault();
