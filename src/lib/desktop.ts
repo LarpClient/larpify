@@ -36,7 +36,7 @@ export function startDesktopIntegration(): () => void {
     syncMultiTap(initSettings.globalShortcuts, initSettings.mediaButtonKey);
 
     const multiTap = createMultiTapHandler({
-      delayMs: 300,
+      delayMs: 420,
       onSingle: () => usePlayer.getState().togglePlay(),
       onDouble: () => usePlayer.getState().next(true),
       onTriple: () => usePlayer.getState().prev(),
@@ -165,9 +165,9 @@ export function startDesktopIntegration(): () => void {
 
     const handleAction = (action: string) => {
       const p = usePlayer.getState();
-      if (action === 'toggle') p.togglePlay();
-      else if (action === 'next') p.next(true);
-      else if (action === 'prev') p.prev();
+      if (action === 'toggle') { multiTap.reset(); p.togglePlay(); }
+      else if (action === 'next') { multiTap.reset(); p.next(true); }
+      else if (action === 'prev') { multiTap.reset(); p.prev(); }
       else if (action === 'multitap') multiTap.tap();
       else if (action === 'like') {
         const cur = p.current();
