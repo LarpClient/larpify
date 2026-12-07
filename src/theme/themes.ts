@@ -2,6 +2,8 @@
  * Larpify colour themes. Each theme is a set of CSS custom properties applied
  * to <html>. Palettes are original, inspired by popular community styles
  * (space, sleek, nord, comfy, vivid sidebar, bloom) — no assets are copied.
+ * The 'community' group uses the colour palettes of popular Spicetify themes; their look
+ * (shapes, spacing, chrome) is recreated in index.css under html[data-theme="…"]. No assets are copied.
  */
 export type ThemeId =
   | 'larpify'
@@ -14,7 +16,19 @@ export type ThemeId =
   | 'crimson'
   | 'sunset'
   | 'cyber'
-  | 'sakura';
+  | 'sakura'
+  | 'fluent'
+  | 'bloom-neon'
+  | 'lucid'
+  | 'spotify-dark'
+  | 'neko'
+  | 'dracula'
+  | 'blossom'
+  | 'catppuccin'
+  | 'rose-pine'
+  | 'everforest';
+
+export type ThemeGroup = 'larpify' | 'community';
 
 export interface ThemeTokens {
   accent: string;
@@ -43,6 +57,14 @@ export interface ThemeTokens {
 export interface ThemeDef {
   id: ThemeId;
   name: string;
+  /** 'community' = based on popular Spicetify themes (palette + look in index.css; no assets copied) */
+  group?: ThemeGroup;
+  /** Where the palette comes from, shown in the picker */
+  credit?: string;
+  /** Accent and tints follow the dominant colour of the current artwork (via --dyn) */
+  dynamic?: boolean;
+  /** Blurred artwork of the current track behind the translucent panels */
+  artBackdrop?: boolean;
   description: { pl: string; en: string };
   /** Animated starfield behind the app */
   starfield?: boolean;
@@ -184,6 +206,166 @@ export const THEMES: ThemeDef[] = [
       border: 'rgb(255 180 210 / 0.1)', fg: '#fcf2f6', fgMuted: '#bca3ae', fgSubtle: '#7a636e', glass: 'rgb(27 21 25 / 0.8)',
       liked: ['#ffc4db', '#ff7aa8', '#4a172b'],
       sidebar: '#221920', sidebarFg: '#fcf2f6', sidebarFgMuted: 'rgb(252 242 246 / 0.66)',
+    },
+  },
+  // ── Community palettes (based on Spicetify themes; colours only) ─────────
+  {
+    id: 'fluent',
+    name: 'Fluent',
+    group: 'community',
+    credit: 'williamckha/spicetify-fluent',
+    description: { pl: 'Wygląd Windows 11: płaski panel boczny, zaokrąglone okna i niebieski wskaźnik. Jasny i ciemny.', en: 'Windows 11 look: flush sidebar, rounded panes and a blue indicator. Light and dark.' },
+    dark: {
+      accent: '#00befd', accentStrong: '#60d6ff', accentFg: '#001a24', logoAccent: '#00befd', logoCut: '#202020',
+      bg: '#202020', bgElev: '#2b2b2b', surface: '#272727', surface2: '#323232', surfaceHover: '#3a3a3a',
+      border: 'rgb(255 255 255 / 0.06)', fg: '#ffffff', fgMuted: '#b4b4b4', fgSubtle: '#7a7a7a', glass: 'rgb(32 32 32 / 0.82)',
+      liked: ['#60d6ff', '#0078d4', '#002b4d'],
+    },
+    light: {
+      accent: '#006bba', accentStrong: '#005a9e', accentFg: '#ffffff', logoAccent: '#006bba', logoCut: '#f9f9f9',
+      bg: '#f3f3f3', bgElev: '#ffffff', surface: '#f9f9f9', surface2: '#eeeeee', surfaceHover: '#e5e5e5',
+      border: 'rgb(0 0 0 / 0.07)', fg: '#1b1b1b', fgMuted: '#5f5f5f', fgSubtle: '#8a8a8a', glass: 'rgb(249 249 249 / 0.85)',
+      liked: ['#60d6ff', '#006bba', '#002b4d'],
+    },
+  },
+  {
+    id: 'bloom-neon',
+    name: 'Bloom Neon',
+    group: 'community',
+    credit: 'nimsandu/spicetify-bloom',
+    description: { pl: 'Akryl w stylu Fluent z obrysowanymi panelami i świecącym miętowym neonem. Jasny i ciemny.', en: 'Fluent-style acrylic with outlined panels and a glowing mint neon. Light and dark.' },
+    dark: {
+      accent: '#00ffa1', accentStrong: '#66ffc4', accentFg: '#00281a', logoAccent: '#00ffa1', logoCut: '#121316',
+      bg: '#121316', bgElev: '#202330', surface: '#16161d', surface2: '#22222a', surfaceHover: '#30303a',
+      border: 'rgb(255 255 255 / 0.06)', fg: '#ffffff', fgMuted: '#a5a5ad', fgSubtle: '#6c6c75', glass: 'rgb(20 20 26 / 0.84)',
+      liked: ['#66ffc4', '#00c47c', '#00331f'],
+    },
+    light: {
+      accent: '#006bba', accentStrong: '#005a9e', accentFg: '#ffffff', logoAccent: '#006bba', logoCut: '#f9f9f9',
+      bg: '#f3f3f3', bgElev: '#ffffff', surface: '#f9f9f9', surface2: '#ececec', surfaceHover: '#e6e6e6',
+      border: 'rgb(0 0 0 / 0.07)', fg: '#1b1b1b', fgMuted: '#6d6d6d', fgSubtle: '#9a9a9a', glass: 'rgb(249 249 249 / 0.85)',
+      liked: ['#66ffc4', '#00a86b', '#00331f'],
+    },
+  },
+  {
+    id: 'lucid',
+    name: 'Lucid',
+    group: 'community',
+    credit: 'sanoojes/spicetify-lucid',
+    dynamic: true,
+    artBackdrop: true,
+    description: { pl: 'Szklane panele nad rozmytą okładką, pływający odtwarzacz, a kolory same dopasowują się do utworu.', en: 'Frosted glass over the blurred cover, a floating player, and colours that follow the track.' },
+    dark: {
+      accent: 'var(--dyn, #8ab4f8)', accentStrong: 'color-mix(in srgb, var(--dyn, #8ab4f8) 65%, white)', accentFg: 'var(--dyn-fg, #0b0d12)',
+      logoAccent: 'var(--dyn, #8ab4f8)', logoCut: '#0b0c10',
+      bg: 'color-mix(in srgb, var(--dyn, #8ab4f8) 6%, #08090c)', bgElev: 'color-mix(in srgb, var(--dyn, #8ab4f8) 10%, rgb(18 19 24 / 0.92))',
+      surface: 'color-mix(in srgb, var(--dyn, #8ab4f8) 8%, rgb(16 17 22 / 0.58))', surface2: 'color-mix(in srgb, var(--dyn, #8ab4f8) 14%, rgb(40 42 50 / 0.55))',
+      surfaceHover: 'color-mix(in srgb, var(--dyn, #8ab4f8) 22%, rgb(60 62 72 / 0.5))', border: 'color-mix(in srgb, var(--dyn, #8ab4f8) 16%, transparent)',
+      fg: '#f3f4f8', fgMuted: '#b4b7c3', fgSubtle: '#777b88', glass: 'color-mix(in srgb, var(--dyn, #8ab4f8) 8%, rgb(14 15 20 / 0.78))',
+      liked: ['color-mix(in srgb, var(--dyn, #8ab4f8) 70%, white)', 'var(--dyn, #8ab4f8)', 'color-mix(in srgb, var(--dyn, #8ab4f8) 30%, black)'],
+    },
+  },
+  {
+    id: 'spotify-dark',
+    name: 'Spotify Dark',
+    group: 'community',
+    credit: 'SyndiShanX/Spotify-Dark',
+    description: { pl: 'Kształt znanego klienta: czarne tło, karty z hoverem i biały przycisk play; niebieski akcent.', en: 'The familiar client shape: black chrome, hover cards and a white play button; blue accent.' },
+    dark: {
+      accent: '#35afea', accentStrong: '#6cc6f1', accentFg: '#00131c', logoAccent: '#35afea', logoCut: '#000000',
+      bg: '#000000', bgElev: '#181818', surface: '#121212', surface2: '#242424', surfaceHover: '#2a2a2a',
+      border: 'rgb(255 255 255 / 0.07)', fg: '#ffffff', fgMuted: '#b3b3b3', fgSubtle: '#727272', glass: 'rgb(18 18 18 / 0.85)',
+      liked: ['#6cc6f1', '#1e7fb8', '#062a40'],
+    },
+  },
+  {
+    id: 'neko',
+    name: 'Neko',
+    group: 'community',
+    credit: 'Adrien5902/SpicetifyCat',
+    description: { pl: 'Miękkie, bąbelkowe kształty, pływający odtwarzacz-pigułka i kocie łapki w tle.', en: 'Soft bubbly shapes, a floating pill player and little paw prints.' },
+    dark: {
+      accent: '#b693ce', accentStrong: '#eda1db', accentFg: '#1c1324', logoAccent: '#b693ce', logoCut: '#1a1620',
+      bg: '#120f16', bgElev: '#1e1925', surface: '#1a1620', surface2: '#251f2d', surfaceHover: '#2f2839',
+      border: 'rgb(214 190 235 / 0.09)', fg: '#f3eef8', fgMuted: '#b3a8bf', fgSubtle: '#786d85', glass: 'rgb(26 22 32 / 0.82)',
+      liked: ['#eda1db', '#b693ce', '#3a2350'],
+    },
+  },
+  {
+    id: 'dracula',
+    name: 'Dracula',
+    group: 'community',
+    credit: 'm0squdev/spicetify-dracula-theme',
+    description: { pl: 'Ostre, obrysowane panele i fioletowo-różowy podpis Draculi.', en: 'Crisp outlined panels and the Dracula purple-to-pink signature.' },
+    dark: {
+      accent: '#bd93f9', accentStrong: '#ff79c6', accentFg: '#1e1530', logoAccent: '#bd93f9', logoCut: '#282a36',
+      bg: '#21222c', bgElev: '#2c2e3b', surface: '#282a36', surface2: '#343746', surfaceHover: '#44475a',
+      border: 'rgb(98 114 164 / 0.25)', fg: '#f8f8f2', fgMuted: '#b3b3c3', fgSubtle: '#6272a4', glass: 'rgb(40 42 54 / 0.85)',
+      liked: ['#ff79c6', '#bd93f9', '#2a2340'],
+    },
+  },
+  {
+    id: 'blossom',
+    name: 'Blossom',
+    group: 'community',
+    credit: 'spicetify/spicetify-themes · Blossom',
+    description: { pl: 'Spokojne, pływające panele z równymi odstępami i osobnym odtwarzaczem.', en: 'Calm floating panels with even gaps and a separate player.' },
+    dark: {
+      accent: '#6d80a3', accentStrong: '#8da0c4', accentFg: '#0e1117', logoAccent: '#8da0c4', logoCut: '#1e2226',
+      bg: '#1a1d21', bgElev: '#282e33', surface: '#1e2226', surface2: '#282e33', surfaceHover: '#323a41',
+      border: 'rgb(255 255 255 / 0.06)', fg: '#ffffff', fgMuted: '#aaaaaa', fgSubtle: '#6f767d', glass: 'rgb(30 34 38 / 0.85)',
+      liked: ['#8da0c4', '#4d5c78', '#1e2226'],
+    },
+  },
+  {
+    id: 'catppuccin',
+    name: 'Catppuccin',
+    group: 'community',
+    credit: 'Comfy-Themes/Spicetify · Catppuccin',
+    description: { pl: 'Styl Comfy: duże zaokrąglenia i pływające panele. Mocha w ciemnym, Latte w jasnym.', en: 'Comfy style: big rounded corners and floating panels. Mocha dark, Latte light.' },
+    dark: {
+      accent: '#89b4fa', accentStrong: '#74c7ec', accentFg: '#11111b', logoAccent: '#89b4fa', logoCut: '#1e1e2e',
+      bg: '#11111b', bgElev: '#181825', surface: '#1e1e2e', surface2: '#313244', surfaceHover: '#45475a',
+      border: 'rgb(205 214 244 / 0.08)', fg: '#cdd6f4', fgMuted: '#bac2de', fgSubtle: '#7f849c', glass: 'rgb(30 30 46 / 0.85)',
+      liked: ['#f5c2e7', '#cba6f7', '#313244'],
+    },
+    light: {
+      accent: '#1e66f5', accentStrong: '#209fb5', accentFg: '#ffffff', logoAccent: '#1e66f5', logoCut: '#eff1f5',
+      bg: '#dce0e8', bgElev: '#e6e9ef', surface: '#eff1f5', surface2: '#e6e9ef', surfaceHover: '#ccd0da',
+      border: 'rgb(76 79 105 / 0.12)', fg: '#4c4f69', fgMuted: '#5c5f77', fgSubtle: '#8c8fa1', glass: 'rgb(239 241 245 / 0.85)',
+      liked: ['#ea76cb', '#8839ef', '#ccd0da'],
+    },
+  },
+  {
+    id: 'rose-pine',
+    name: 'Rosé Pine',
+    group: 'community',
+    credit: 'Comfy-Themes/Spicetify · Rosé Pine',
+    description: { pl: 'Styl Comfy z różanym akcentem; w jasnym trybie Dawn.', en: 'Comfy style with a rose accent; Dawn in light mode.' },
+    dark: {
+      accent: '#ebbcba', accentStrong: '#f6c177', accentFg: '#191724', logoAccent: '#ebbcba', logoCut: '#191724',
+      bg: '#191724', bgElev: '#26233a', surface: '#1f1d2e', surface2: '#26233a', surfaceHover: '#403d52',
+      border: 'rgb(224 222 244 / 0.08)', fg: '#e0def4', fgMuted: '#908caa', fgSubtle: '#6e6a86', glass: 'rgb(31 29 46 / 0.85)',
+      liked: ['#ebbcba', '#c4a7e7', '#26233a'],
+    },
+    light: {
+      accent: '#d7827e', accentStrong: '#b4637a', accentFg: '#fffaf3', logoAccent: '#d7827e', logoCut: '#fffaf3',
+      bg: '#f2e9e1', bgElev: '#fffaf3', surface: '#fffaf3', surface2: '#f2e9e1', surfaceHover: '#dfdad9',
+      border: 'rgb(87 82 121 / 0.1)', fg: '#575279', fgMuted: '#797593', fgSubtle: '#9893a5', glass: 'rgb(255 250 243 / 0.85)',
+      liked: ['#ea9d34', '#d7827e', '#dfdad9'],
+    },
+  },
+  {
+    id: 'everforest',
+    name: 'Everforest',
+    group: 'community',
+    credit: 'Comfy-Themes/Spicetify · Everforest',
+    description: { pl: 'Styl Comfy w leśnej zieleni i ciepłym piasku.', en: 'Comfy style in forest green and warm sand.' },
+    dark: {
+      accent: '#a7c080', accentStrong: '#c5d4a6', accentFg: '#1e2326', logoAccent: '#a7c080', logoCut: '#272e33',
+      bg: '#232a2e', bgElev: '#2d353b', surface: '#272e33', surface2: '#2e383c', surfaceHover: '#374145',
+      border: 'rgb(211 198 170 / 0.08)', fg: '#d3c6aa', fgMuted: '#9aa79d', fgSubtle: '#7a8478', glass: 'rgb(39 46 51 / 0.85)',
+      liked: ['#a7c080', '#83c092', '#2e383c'],
     },
   },
 ];

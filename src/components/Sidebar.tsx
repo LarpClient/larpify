@@ -17,7 +17,7 @@ import type { Track } from '@/core/types';
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+    'nav-link flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
     isActive ? 'bg-[var(--surface-hover)] text-[var(--fg)]' : 'text-[var(--fg-muted)] hover:text-[var(--fg)]',
   );
 
@@ -86,7 +86,7 @@ export function Sidebar() {
   ];
 
   return (
-    <nav className={cn('hidden shrink-0 flex-col gap-2 transition-[width] duration-200 md:flex', collapsed ? 'w-[74px]' : 'w-[260px]')} aria-label="Main">
+    <nav className={cn('sidebar hidden shrink-0 flex-col gap-2 transition-[width] duration-200 md:flex', collapsed ? 'w-[74px]' : 'w-[260px]')} aria-label="Main">
       <div className={cn('card sidebar-scope pb-3 pt-4', collapsed ? 'px-2' : 'px-3')}>
         <div className={cn('mb-3 flex items-center', collapsed ? 'flex-col gap-2' : 'justify-between px-2')}>
           <NavLink to="/" aria-label="Larpify">

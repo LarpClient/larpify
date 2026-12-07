@@ -25,7 +25,8 @@ export function TransportControls({ size = 'md' }: { size?: 'md' | 'lg' }) {
         aria-label={playing ? t('common.pause') : t('common.play')}
         onClick={s.togglePlay}
         disabled={s.index < 0}
-        className={cn('flex items-center justify-center rounded-full bg-[var(--fg)] text-[var(--bg)] transition-transform hover:scale-105 active:scale-95 disabled:opacity-40', big ? 'h-16 w-16' : 'h-10 w-10')}
+        data-playing={playing || undefined}
+        className={cn('play-main flex items-center justify-center rounded-full bg-[var(--fg)] text-[var(--bg)] transition-transform hover:scale-105 active:scale-95 disabled:opacity-40', big ? 'h-16 w-16' : 'h-10 w-10')}
       >
         {buffering && s.index >= 0 ? (
           <Loader2 className={cn('animate-spin', big ? 'h-7 w-7' : 'h-5 w-5')} />

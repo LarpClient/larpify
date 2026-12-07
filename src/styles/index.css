@@ -382,3 +382,135 @@ html[data-layout="focus"] .player-bar {
   .cozy-page, .cozy-row, .cozy-breathe, .cozy-swap, .cozy-icon-in, .heart-pop, .heart-burst { animation: none !important; }
   .group:hover .cozy-art img { transform: none; }
 }
+
+/* ═══ Community theme looks ════════════════════════════════════
+   Each Spicetify-based theme also changes shapes, spacing and chrome, not just
+   colours. Everything is scoped to html[data-theme="…"], so the Larpify themes
+   keep their original look. Hovers use color-mix with --fg so light variants work. */
+html[data-theme] { --t-hover: color-mix(in srgb, var(--fg) 7%, transparent); --t-line: color-mix(in srgb, var(--fg) 9%, transparent); }
+
+/* ── Fluent · Windows 11: flush sidebar on Mica, rounded content panes ── */
+html[data-theme="fluent"] body, html[data-theme="bloom-neon"] body { font-family: "Segoe UI Variable Text", "Segoe UI", var(--font-sans); }
+html[data-theme="fluent"] .app-shell { gap: 4px; padding: 0 8px 0 0; }
+html[data-theme="fluent"] .sidebar .card { background: transparent; border-color: transparent; border-radius: 0; box-shadow: none; }
+html[data-theme="fluent"] .main-view, html[data-theme="fluent"] .right-panel { border-radius: 8px; border-color: var(--t-line); box-shadow: 0 2px 8px rgb(0 0 0 / .18); }
+html[data-theme="fluent"] .nav-link, html[data-theme="bloom-neon"] .nav-link { position: relative; border-radius: 5px; }
+html[data-theme="fluent"] .nav-link:hover, html[data-theme="bloom-neon"] .nav-link:hover { background: var(--t-hover); }
+html[data-theme="fluent"] .nav-link[aria-current="page"], html[data-theme="bloom-neon"] .nav-link[aria-current="page"] { background: var(--t-hover); color: var(--fg); }
+html[data-theme="fluent"] .nav-link[aria-current="page"]::before, html[data-theme="bloom-neon"] .nav-link[aria-current="page"]::before {
+  content: ''; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 3px; background: var(--accent);
+}
+html[data-theme="fluent"] .player-bar { background: var(--bg); border-top: 1px solid var(--t-line); height: 80px; }
+html[data-theme="fluent"] .play-main { background: var(--accent); color: var(--accent-fg); }
+html[data-theme="fluent"] .track-row, html[data-theme="bloom-neon"] .track-row { border-radius: 5px; }
+html[data-theme="fluent"] .track-row:hover, html[data-theme="bloom-neon"] .track-row:hover { background: var(--t-hover); }
+html[data-theme="fluent"] .media-card { border-radius: 8px; background: var(--surface2); border: 1px solid var(--t-line); }
+html[data-theme="fluent"] .media-card:hover { background: var(--surface-hover); }
+html[data-theme="fluent"] .range, html[data-theme="bloom-neon"] .range { height: 4px; background: linear-gradient(to right, var(--accent) var(--pct), var(--t-line) var(--pct)); }
+
+/* ── Bloom Neon: Fluent-like acrylic with contour borders and a neon glow ── */
+html[data-theme="bloom-neon"] .app-shell { gap: 6px; padding: 6px; }
+html[data-theme="bloom-neon"] .card { border-radius: 10px; border-color: #34363d; }
+:root.light[data-theme="bloom-neon"] .card { border-color: #e5e5e5; }
+html[data-theme="bloom-neon"] .sidebar .card { background: var(--bg); }
+html[data-theme="bloom-neon"] .player-bar { background: var(--bg-elev); border-top: 1px solid #34363d; height: 80px; }
+:root.light[data-theme="bloom-neon"] .player-bar { border-top-color: #e5e5e5; }
+html[data-theme="bloom-neon"] .play-main { background: var(--accent); color: var(--accent-fg); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent); }
+html[data-theme="bloom-neon"] .nav-link[aria-current="page"] svg { color: var(--accent); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent)); }
+html[data-theme="bloom-neon"] .media-card { border-radius: 10px; }
+html[data-theme="bloom-neon"] .media-card:hover { background: var(--surface2); box-shadow: inset 0 0 0 1px #34363d; }
+
+/* ── Lucid: frosted glass over the blurred artwork, floating player ──
+   The blur sits on ::before so .card does not become the containing block of fixed children. */
+html[data-theme="lucid"] .app-shell { gap: 10px; padding: 10px; }
+html[data-theme="lucid"] .card { background: transparent; border-color: color-mix(in srgb, var(--dyn, #8ab4f8) 14%, rgb(255 255 255 / .06)); border-radius: 1.25rem; isolation: isolate; box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 20px 50px -30px rgb(0 0 0 / .8); }
+html[data-theme="lucid"] .card:not(.fixed):not(.absolute):not(.sticky) { position: relative; }
+html[data-theme="lucid"] .card::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--surface); backdrop-filter: blur(26px) saturate(1.5); -webkit-backdrop-filter: blur(26px) saturate(1.5); }
+html[data-theme="lucid"] .player-bar { margin: 0 10px 10px; height: 80px; border-radius: 1.25rem; border: 1px solid rgb(255 255 255 / .07); background: var(--surface); backdrop-filter: blur(28px) saturate(1.6); -webkit-backdrop-filter: blur(28px) saturate(1.6); }
+html[data-theme="lucid"] .nav-link { border-radius: 999px; }
+html[data-theme="lucid"] .nav-link:hover { background: var(--t-hover); }
+html[data-theme="lucid"] .nav-link[aria-current="page"] { background: color-mix(in srgb, var(--dyn, #8ab4f8) 22%, transparent); color: var(--fg); }
+html[data-theme="lucid"] .nav-link[aria-current="page"] svg { color: var(--dyn, #8ab4f8); }
+html[data-theme="lucid"] .play-main { background: var(--dyn, #8ab4f8); color: var(--dyn-fg, #0b0d12); box-shadow: 0 8px 24px -8px var(--dyn, #8ab4f8); }
+html[data-theme="lucid"] .track-row { border-radius: 14px; }
+html[data-theme="lucid"] .track-row:hover { background: var(--t-hover); }
+html[data-theme="lucid"] .media-card { border-radius: 1.1rem; }
+html[data-theme="lucid"] .media-card:hover { background: var(--t-hover); }
+html[data-theme="lucid"] .range { height: 5px; background: linear-gradient(to right, var(--dyn, #8ab4f8) var(--pct), rgb(255 255 255 / .14) var(--pct)); }
+
+/* ── Spotify Dark: the familiar desktop client shape ── */
+html[data-theme="spotify-dark"] .app-shell { gap: 8px; padding: 8px; }
+html[data-theme="spotify-dark"] .card { border: 0; border-radius: 8px; }
+html[data-theme="spotify-dark"] .player-bar { background: #000; height: 72px; }
+html[data-theme="spotify-dark"] .nav-link { font-weight: 700; color: #b3b3b3; }
+html[data-theme="spotify-dark"] .nav-link[aria-current="page"] { background: transparent; color: #fff; }
+html[data-theme="spotify-dark"] .nav-link:hover { color: #fff; background: transparent; }
+html[data-theme="spotify-dark"] .play-main { background: #fff; color: #000; }
+html[data-theme="spotify-dark"] .track-row { border-radius: 4px; }
+html[data-theme="spotify-dark"] .track-row:hover { background: rgb(255 255 255 / .1); }
+html[data-theme="spotify-dark"] .media-card { background: #181818; border-radius: 8px; padding: 12px; }
+html[data-theme="spotify-dark"] .media-card:hover { background: #282828; }
+html[data-theme="spotify-dark"] .range { background: linear-gradient(to right, #fff var(--pct), #4d4d4d var(--pct)); }
+html[data-theme="spotify-dark"] .range:hover { background: linear-gradient(to right, var(--accent) var(--pct), #4d4d4d var(--pct)); }
+
+/* ── Neko: soft, bubbly and playful, with tiny paw prints ── */
+html[data-theme="neko"] .app-shell { gap: 12px; padding: 12px; }
+html[data-theme="neko"] .card { border-radius: 1.6rem; border-color: color-mix(in srgb, var(--accent) 18%, transparent); }
+html[data-theme="neko"] .main-view {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23b693ce' fill-opacity='.06'%3E%3Cellipse cx='30' cy='38' rx='9' ry='8'/%3E%3Ccircle cx='19' cy='26' r='4'/%3E%3Ccircle cx='27' cy='20' r='4'/%3E%3Ccircle cx='36' cy='21' r='4'/%3E%3Ccircle cx='42' cy='28' r='4'/%3E%3Cellipse cx='88' cy='94' rx='9' ry='8'/%3E%3Ccircle cx='77' cy='82' r='4'/%3E%3Ccircle cx='85' cy='76' r='4'/%3E%3Ccircle cx='94' cy='77' r='4'/%3E%3Ccircle cx='100' cy='84' r='4'/%3E%3C/g%3E%3C/svg%3E");
+}
+html[data-theme="neko"] .player-bar { margin: 0 12px 12px; height: 78px; border-radius: 999px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); padding: 0 1.25rem; }
+html[data-theme="neko"] .nav-link { border-radius: 999px; }
+html[data-theme="neko"] .nav-link:hover { background: var(--t-hover); }
+html[data-theme="neko"] .nav-link[aria-current="page"] { background: var(--accent); color: var(--accent-fg); }
+html[data-theme="neko"] .play-main { background: linear-gradient(135deg, var(--accent), var(--accent-strong)); color: var(--accent-fg); }
+html[data-theme="neko"] .track-row { border-radius: 999px; }
+html[data-theme="neko"] .track-row:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+html[data-theme="neko"] .media-card { border-radius: 1.4rem; transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), background .2s; }
+html[data-theme="neko"] .media-card:hover { transform: translateY(-3px) rotate(-1.2deg); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+html[data-theme="neko"] .range { height: 6px; background: linear-gradient(to right, var(--accent), var(--accent-strong) var(--pct), var(--surface-hover) var(--pct)); }
+
+/* ── Dracula: crisp outlined panels and the purple→pink signature ── */
+html[data-theme="dracula"] .app-shell { gap: 6px; padding: 6px; }
+html[data-theme="dracula"] .card { border-radius: 6px; border: 1px solid #44475a; }
+html[data-theme="dracula"] .player-bar { border-top: 1px solid #44475a; background: #282a36; }
+html[data-theme="dracula"] .nav-link { border-radius: 4px; border-left: 3px solid transparent; }
+html[data-theme="dracula"] .nav-link:hover { background: #343746; }
+html[data-theme="dracula"] .nav-link[aria-current="page"] { background: #44475a; border-left-color: #ff79c6; color: #f8f8f2; }
+html[data-theme="dracula"] .nav-link[aria-current="page"] svg { color: #bd93f9; }
+html[data-theme="dracula"] .play-main { background: linear-gradient(135deg, #bd93f9, #ff79c6); color: #1e1530; }
+html[data-theme="dracula"] .track-row { border-radius: 4px; }
+html[data-theme="dracula"] .track-row:hover { background: #343746; }
+html[data-theme="dracula"] .media-card { border-radius: 6px; }
+html[data-theme="dracula"] .media-card:hover { background: #343746; box-shadow: inset 0 0 0 1px #6272a4; }
+html[data-theme="dracula"] .range { background: linear-gradient(to right, #bd93f9, #ff79c6 var(--pct), #44475a var(--pct)); }
+
+/* ── Blossom: calm floating panels with even gaps and a separate player ── */
+html[data-theme="blossom"] .app-shell { gap: 10px; padding: 10px; }
+html[data-theme="blossom"] .card { border: 0; border-radius: 12px; }
+html[data-theme="blossom"] .player-bar { margin: 0 10px 10px; border-radius: 12px; background: #282e33; }
+html[data-theme="blossom"] .nav-link { border-radius: 8px; }
+html[data-theme="blossom"] .nav-link:hover { background: #282e33; }
+html[data-theme="blossom"] .nav-link[aria-current="page"] { background: #4d5c78; color: #fff; }
+html[data-theme="blossom"] .play-main { background: #6d80a3; color: #fff; }
+html[data-theme="blossom"] .track-row { border-radius: 8px; }
+html[data-theme="blossom"] .track-row:hover { background: #282e33; }
+html[data-theme="blossom"] .media-card { background: #282e33; border-radius: 10px; }
+html[data-theme="blossom"] .media-card:hover { background: #323a41; }
+
+/* ── Comfy family (Catppuccin, Rosé Pine, Everforest): big soft corners, floating everything ── */
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .app-shell { gap: 12px; padding: 12px; }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .card { border-radius: 18px; border-color: transparent; box-shadow: 0 10px 30px -20px rgb(0 0 0 / .6); }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .player-bar { margin: 0 12px 12px; border-radius: 18px; background: var(--surface); height: 80px; box-shadow: 0 10px 30px -20px rgb(0 0 0 / .6); }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .nav-link { border-radius: 12px; }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .nav-link:hover { background: var(--t-hover); }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .nav-link[aria-current="page"] { background: var(--surface2); color: var(--accent); }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .play-main { background: var(--accent); color: var(--accent-fg); }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .track-row { border-radius: 12px; }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .track-row:hover { background: var(--t-hover); }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .media-card { border-radius: 16px; }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .media-card:hover { background: var(--surface2); }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .media-card img { border-radius: 12px; }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .range { height: 5px; background: linear-gradient(to right, var(--accent) var(--pct), var(--surface-hover) var(--pct)); }
+
+.reduce-motion[data-theme="lucid"] .card::before, .reduce-motion[data-theme="lucid"] .player-bar { backdrop-filter: none; -webkit-backdrop-filter: none; }

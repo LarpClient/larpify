@@ -75,7 +75,7 @@ export const TrackRow = memo(function TrackRow({
       style={index < 18 ? ({ '--i': index } as React.CSSProperties) : undefined}
       className={cn(
         index < 18 && 'cozy-row',
-        'group grid h-14 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] outline-none',
+        'track-row group grid h-14 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] outline-none',
         selected && 'bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]',
         showAlbum ? 'grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(0,4fr)_minmax(0,3fr)_auto]' : 'grid-cols-[2rem_minmax(0,1fr)_auto]',
       )}

@@ -30,6 +30,7 @@ import { registerShortcuts } from '@/lib/shortcuts';
 import { startDesktopIntegration } from '@/lib/desktop';
 import { applyTheme, getTheme } from '@/theme/themes';
 import { Starfield } from '@/theme/Starfield';
+import { ArtBackdrop, DynamicAccent } from '@/theme/DynamicTheme';
 import { TitleBar } from '@/components/TitleBar';
 import { NewPlaylistDialog, ShortcutsDialog, ShortcutRouterBridge } from '@/components/AppDialogs';
 import { CommandPalette } from '@/components/CommandPalette';
@@ -61,7 +62,8 @@ function useTheme() {
     const apply = () => {
       const wantDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
       const dark = applyTheme(getTheme(colorTheme), wantDark);
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || (dark ? '#07080a' : '#f4f5f1'));
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg && bg.startsWith('#') ? bg : (dark ? '#07080a' : '#f4f5f1'));
     };
     apply();
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -86,7 +88,7 @@ function Main() {
     ref.current?.scrollTo({ top: 0 });
   }, [location.pathname]);
   return (
-    <main ref={ref} className="card scroll-area relative min-w-0 flex-1 overflow-x-hidden">
+    <main ref={ref} className="main-view card scroll-area relative min-w-0 flex-1 overflow-x-hidden">
       <div key={location.pathname} className="cozy-page">
       <ErrorBoundary key={location.pathname}>
         <Suspense fallback={<div className="flex h-64 items-center justify-center"><Spinner /></div>}>
@@ -131,6 +133,8 @@ export default function App() {
   const reduceMotion = useSettings((s) => s.reduceMotion);
   const hasTrack = usePlayer((s) => s.index >= 0);
   const starfield = useSettings((s) => getTheme(s.colorTheme).starfield);
+  const dynamicTheme = useSettings((s) => getTheme(s.colorTheme).dynamic);
+  const artBackdrop = useSettings((s) => getTheme(s.colorTheme).artBackdrop);
   const layout = useSettings((s) => s.layout);
   const trayHidden = useUi((s) => s.trayHidden);
 
@@ -163,6 +167,8 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
+      {dynamicTheme && <DynamicAccent />}
+      {!trayHidden && artBackdrop && <ArtBackdrop />}
       {!trayHidden && starfield && <Starfield />}
       <Router>
         {!trayHidden && (
@@ -172,7 +178,7 @@ export default function App() {
               <OfflineBanner />
               {layout === 'topbar' && <PlayerBar />}
               <div
-                className={
+                className={'app-shell ' + (
                   layout === 'compact'
                     ? 'flex min-h-0 flex-1 gap-1.5 p-1.5'
                     : layout === 'floating'
@@ -180,7 +186,7 @@ export default function App() {
                       : layout === 'focus'
                         ? 'flex min-h-0 flex-1 flex-row-reverse gap-2 p-2'
                         : 'flex min-h-0 flex-1 gap-2 p-2'
-                }
+                )}
               >
                 <Sidebar />
                 <Main />

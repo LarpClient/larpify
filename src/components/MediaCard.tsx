@@ -63,7 +63,7 @@ export function MediaCard({ media, className }: { media: MediaItem; className?: 
     <motion.div
       whileHover={{ y: -2 }}
       transition={{ duration: 0.15 }}
-      className={cn('group relative w-40 shrink-0 rounded-xl p-2.5 transition-colors hover:bg-[var(--surface-hover)] sm:w-44', className)}
+      className={cn('media-card group relative w-40 shrink-0 rounded-xl p-2.5 transition-colors hover:bg-[var(--surface-hover)] sm:w-44', className)}
       onContextMenu={media.type === 'track' ? (e) => openMenuFromEvent(e, trackMenuItems(media.item, navigate)) : undefined}
       onClick={media.type === 'track' ? play : undefined}
     >

@@ -30,7 +30,7 @@ export function RightPanel() {
     { id: 'lyrics', label: t('common.lyrics'), icon: MicVocal },
   ];
   return (
-    <aside className="card hidden w-[380px] shrink-0 flex-col overflow-hidden lg:flex" aria-label={t('queue.nowPlaying')}>
+    <aside className="right-panel card hidden w-[380px] shrink-0 flex-col overflow-hidden lg:flex" aria-label={t('queue.nowPlaying')}>
       <div className="flex items-center gap-1 border-b border-[var(--border)] p-2">
         {tabs.map((tb) => (
           <button key={tb.id} onClick={() => setPanel(tb.id)} data-active={panel === tb.id} className="chip flex items-center gap-1.5 !px-3 !py-1.5 !text-xs">
