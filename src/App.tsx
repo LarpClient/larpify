@@ -131,7 +131,13 @@ export default function App() {
       const minDelay = new Promise((r) => setTimeout(r, 1400));
       void Promise.race([Promise.all([warm, minDelay]), new Promise((r) => setTimeout(r, 3500))]).then(() => setSplash(false));
     }
-    return () => { stopClock(); stopSync(); stopKeys(); stopDesktop(); };
+    const onVis = () => document.body.classList.toggle('app-hidden', document.hidden);
+    onVis();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      stopClock(); stopSync(); stopKeys(); stopDesktop();
+    };
   }, []);
 
   const Router = isTauri() ? HashRouter : BrowserRouter;

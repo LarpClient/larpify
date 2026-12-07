@@ -1,4 +1,5 @@
 import { TtlCache } from '@/lib/cache';
+import { artworkUrl } from '@/lib/utils';
 
 /** Extracts a vivid dominant colour from artwork for dynamic gradients. */
 const cache = new TtlCache<string>(30 * 60 * 1000, 120);
@@ -6,7 +7,8 @@ export const FALLBACK = '#2a3a1c';
 
 export function dominantColor(url: string | undefined): Promise<string> {
   if (!url) return Promise.resolve(FALLBACK);
-  return cache.wrap(url, () => new Promise<string>((resolve) => {
+  const thumb = artworkUrl(url, 64) ?? url;
+  return cache.wrap(thumb, () => new Promise<string>((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.referrerPolicy = 'no-referrer';
@@ -26,7 +28,7 @@ export function dominantColor(url: string | undefined): Promise<string> {
       }
     };
     img.onerror = () => resolve(hashColor(url));
-    img.src = url;
+    img.src = thumb;
   }));
 }
 

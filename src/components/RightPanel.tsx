@@ -44,7 +44,7 @@ export function RightPanel() {
           <div className="space-y-4 p-4" style={{ background: `linear-gradient(180deg, ${color}55, transparent 320px)` }}>
             {track ? (
               <>
-                <Artwork src={track.artwork} size={800} className="aspect-square w-full shadow-2xl" rounded="rounded-xl" eager />
+                <Artwork src={track.artwork} size={360} className="aspect-square w-full shadow-2xl" rounded="rounded-xl" eager />
                 <div>
                   <h2 className="font-display text-2xl font-bold leading-tight">{track.title}</h2>
                   <ArtistLinks track={track} className="text-[var(--fg-muted)]" />

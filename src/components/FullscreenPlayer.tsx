@@ -59,12 +59,9 @@ export function FullscreenPlayer() {
           role="dialog"
           aria-label={t('common.fullscreen')}
         >
-          {/* Ambient background */}
-          <div className="pointer-events-none absolute inset-0 transition-colors duration-1000" style={{ background: `radial-gradient(120% 80% at 20% 10%, ${color}cc, transparent 60%), radial-gradient(90% 70% at 90% 90%, ${color}66, transparent 70%)` }} />
-          {track?.artwork && (
-            <img src={track.artwork} alt="" referrerPolicy="no-referrer" className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-20 blur-3xl" />
-          )}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-black/70" />
+          {/* Ambient background (pure CSS gradients — avoids GPU-heavy full-screen blur-3xl bitmap) */}
+          <div className="pointer-events-none absolute inset-0 transition-colors duration-1000" style={{ background: `radial-gradient(120% 80% at 20% 10%, ${color}dd, transparent 60%), radial-gradient(90% 70% at 90% 90%, ${color}77, transparent 70%)` }} />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-black/75" />
           <Visualizer mode="wave" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 w-full opacity-40" />
 
           <header className="relative z-10 flex items-center justify-between p-4 text-white">
@@ -93,7 +90,7 @@ export function FullscreenPlayer() {
                     <VideoSlot priority={11} className="aspect-video w-full shadow-2xl" />
                   ) : (
                     <motion.div key={track?.id} initial={{ scale: 0.94, opacity: 0 }} animate={{ scale: playing ? 1 : 0.94, opacity: 1 }} transition={{ type: 'spring', stiffness: 120, damping: 18 }}>
-                      <Artwork src={track?.artwork} size={1200} className="aspect-square w-full shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]" rounded="rounded-2xl" eager />
+                      <Artwork src={track?.artwork} size={600} className="aspect-square w-full shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]" rounded="rounded-2xl" eager />
                     </motion.div>
                   )}
                 </div>

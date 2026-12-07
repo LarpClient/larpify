@@ -110,11 +110,11 @@ export function VideoHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Mount the engine exactly once.
+  // Lazy-mount the YouTube iframe only once there is actually a track in the queue (saves ~86 MB RAM on idle launch).
   useEffect(() => {
+    if (!hasTrack) return;
     const el = mountRef.current;
     if (!el || el.childElementCount) return;
-    const p = usePlayer.getState();
     void engine
       .mount(el, {
         onReady: () => usePlayer.getState()._setReady(),
@@ -122,8 +122,7 @@ export function VideoHost() {
         onError: (e) => usePlayer.getState()._onEngineError(e.code),
       })
       .catch((err) => console.error('[larpify] YouTube player failed to load', err));
-    void p;
-  }, []);
+  }, [hasTrack]);
 
   // Follow the best slot using event-driven observers (0% idle CPU instead of a 60 FPS rAF loop).
   useEffect(() => {

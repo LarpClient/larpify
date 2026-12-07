@@ -25,7 +25,8 @@
         "decorations": false,
         "shadow": true,
         "transparent": false,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,Translate --disk-cache-size=20971520 --media-cache-size=10485760 --js-flags=--max-old-space-size=192"
       }
     ],
     "security": {

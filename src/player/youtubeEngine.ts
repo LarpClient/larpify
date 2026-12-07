@@ -66,6 +66,8 @@ export class YouTubeEngine implements PlaybackEngine {
           playsinline: 1,
           rel: 0,
           modestbranding: 1,
+          iv_load_policy: 3,
+          vq: 'small',
           origin: window.location.origin,
           enablejsapi: 1,
         },
