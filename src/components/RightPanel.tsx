@@ -23,6 +23,7 @@ export function RightPanel() {
   const videoDockedLeft = dockVideo && !sidebarCollapsed && !isSpotifyProvider;
   const showRightVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider && !videoDockedLeft;
   const color = useDominantColor(track?.artwork);
+  const artworkGradient = useSettings((s) => s.artworkGradient);
   if (!panel) return null;
   const tabs: Array<{ id: Exclude<Panel, null>; label: string; icon: typeof ListMusic }> = [
     { id: 'nowPlaying', label: t('queue.nowPlaying'), icon: Disc3 },
@@ -43,7 +44,7 @@ export function RightPanel() {
         {panel === 'queue' && <QueueList />}
         {panel === 'lyrics' && <LyricsView track={track} />}
         {panel === 'nowPlaying' && (
-          <div className="space-y-4 p-4" style={{ background: `linear-gradient(180deg, ${color}55, transparent 320px)` }}>
+          <div className="space-y-4 p-4" style={artworkGradient ? { background: `linear-gradient(180deg, ${color}55, transparent 320px)` } : undefined}>
             {track ? (
               <>
                 <Artwork src={track.artwork} size={360} className="aspect-square w-full shadow-2xl" rounded="rounded-xl" eager />

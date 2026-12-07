@@ -19,6 +19,8 @@ export interface SettingsState {
   autoplay: boolean;
   shuffleMode: ShuffleMode;
   visualizer: boolean;
+  /** Tint the top of pages with the dominant colour of the current cover */
+  artworkGradient: boolean;
   reduceMotion: boolean;
   closeToTray: boolean;
   skipSplash: boolean;
@@ -57,6 +59,7 @@ export const useSettings = create<SettingsState>()(
       autoplay: true,
       shuffleMode: 'smart',
       visualizer: true,
+      artworkGradient: true,
       reduceMotion: false,
       closeToTray: true,
       skipSplash: false,

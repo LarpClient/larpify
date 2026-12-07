@@ -13,6 +13,7 @@ import { computeStats } from '@/services/stats';
 import { WeekCard } from '@/components/stats/WeekCard';
 import type { MediaItem, Track } from '@/core/types';
 import { artistNames } from '@/lib/utils';
+import { useArtworkGlowActive } from '@/components/ArtworkGlow';
 
 export default function Home() {
   const t = useT();
@@ -21,6 +22,7 @@ export default function Home() {
   const playlists = useLibrary((s) => s.playlists);
   const liked = useLibrary((s) => s.liked);
   const playTracks = usePlayer((s) => s.playTracks);
+  const artworkGlow = useArtworkGlowActive();
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t('greeting.morning') : hour < 18 ? t('greeting.afternoon') : t('greeting.evening');
@@ -48,7 +50,7 @@ export default function Home() {
 
   return (
     <div className="space-y-8 px-4 pb-10 pt-6 sm:px-6">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-[color-mix(in_srgb,var(--accent)_14%,transparent)] to-transparent" />
+      {!artworkGlow && <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-[color-mix(in_srgb,var(--accent)_14%,transparent)] to-transparent" />}
       <h1 className="relative font-display text-3xl font-bold tracking-tight sm:text-4xl">{greeting}</h1>
 
       {quick.length > 0 && (

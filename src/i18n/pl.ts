@@ -157,6 +157,8 @@ export const pl: Record<MessageKey, string> = {
   'settings.playback': 'Odtwarzanie',
   'settings.autoplay': 'Autoodtwarzanie podobnych utworów po końcu kolejki',
   'settings.visualizer': 'Animowana wizualizacja',
+  'settings.artworkGradient': 'Gradient z okładki',
+  'settings.artworkGradientHint': 'Barwi górę stron i panel „Teraz odtwarzane” kolorem okładki grającego utworu.',
   'settings.reduceMotion': 'Ogranicz animacje',
   'settings.source': 'Źródło muzyki',
   'settings.provider': 'Dostawca katalogu',

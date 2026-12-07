@@ -155,6 +155,8 @@ export const en = {
   'settings.playback': 'Playback',
   'settings.autoplay': 'Autoplay similar songs when the queue ends',
   'settings.visualizer': 'Animated visualizer',
+  'settings.artworkGradient': 'Gradient from the cover',
+  'settings.artworkGradientHint': 'Tints the top of pages and the Now Playing panel with the colour of the current cover.',
   'settings.reduceMotion': 'Reduce motion',
   'settings.source': 'Music source',
   'settings.provider': 'Catalog provider',

@@ -31,6 +31,7 @@ import { startDesktopIntegration } from '@/lib/desktop';
 import { applyTheme, getTheme } from '@/theme/themes';
 import { Starfield } from '@/theme/Starfield';
 import { ArtBackdrop, DynamicAccent } from '@/theme/DynamicTheme';
+import { ArtworkGlow } from '@/components/ArtworkGlow';
 import { TitleBar } from '@/components/TitleBar';
 import { NewPlaylistDialog, ShortcutsDialog, ShortcutRouterBridge } from '@/components/AppDialogs';
 import { CommandPalette } from '@/components/CommandPalette';
@@ -89,7 +90,8 @@ function Main() {
   }, [location.pathname]);
   return (
     <main ref={ref} className="main-view card scroll-area relative min-w-0 flex-1 overflow-x-hidden">
-      <div key={location.pathname} className="cozy-page">
+      <ArtworkGlow />
+      <div key={location.pathname} className="cozy-page relative">
       <ErrorBoundary key={location.pathname}>
         <Suspense fallback={<div className="flex h-64 items-center justify-center"><Spinner /></div>}>
           <Routes>

@@ -514,3 +514,12 @@ html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everfo
 html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .range { height: 5px; background: linear-gradient(to right, var(--accent) var(--pct), var(--surface-hover) var(--pct)); }
 
 .reduce-motion[data-theme="lucid"] .card::before, .reduce-motion[data-theme="lucid"] .player-bar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* Gradient from the current cover at the top of the main view (Settings → "Gradient z okładki") */
+.artwork-glow {
+  opacity: .85;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / .45) 45%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / .45) 45%, transparent 100%);
+  transition: background-color 1s ease, opacity .6s ease;
+}
+:root.light .artwork-glow { opacity: .45; }
