@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import pkg from '../../package.json';
+import { useNotifications } from '@/stores/notifications';
+import { useSettings } from '@/stores/settings';
+import { translate } from '@/i18n';
 
 export const APP_VERSION: string = pkg.version;
 export const GITHUB_REPO = 'LarpClient/larpify';
@@ -107,6 +110,14 @@ export const useUpdater = create<UpdaterState>()((set, get) => ({
     try {
       const info = await fetchLatestRelease();
       if (info) {
+        const lang = useSettings.getState().language;
+        useNotifications.getState().push({
+          id: `update:${info.version}`,
+          kind: 'update',
+          title: `${translate(lang, 'update.title')} (v${info.version})`,
+          body: info.notes.split('\n')[0] || translate(lang, 'update.warning'),
+          updateVersion: info.version,
+        });
         set({ update: info, open: true, checking: false, upToDate: false });
         return info;
       }

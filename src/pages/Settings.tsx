@@ -15,6 +15,8 @@ import { LayoutPicker } from '@/theme/LayoutPicker';
 import { getTheme } from '@/theme/themes';
 import { env, isTauri } from '@/lib/platform';
 import { APP_VERSION, useUpdater } from '@/services/updater';
+import { useNotifications } from '@/stores/notifications';
+import { formatWrappedLabel } from '@/services/wrapped';
 import {
   completeSpotifyPlaybackWebLogin,
   getSpotifyClientId,
@@ -328,6 +330,64 @@ export default function SettingsPage() {
           <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importLibrary(f); e.target.value = ''; }} />
           <button onClick={() => fileRef.current?.click()} className="chip flex items-center gap-2"><Upload className="h-4 w-4" /> JSON</button>
         </Row>
+      </section>
+
+      <section className="card space-y-3 p-5">
+        <h2 className="font-display text-lg font-bold">{t('settings.developer')}</h2>
+        <p className="text-xs text-[var(--fg-muted)]">{t('settings.developerHint')}</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const now = new Date();
+              const req = {
+                period: 'month' as const,
+                year: now.getFullYear(),
+                month: now.getMonth(),
+                label: formatWrappedLabel({ period: 'month', year: now.getFullYear(), month: now.getMonth() }, lang),
+                isPreview: true,
+              };
+              useNotifications.getState().openWrapped(req);
+            }}
+            className="chip"
+          >
+            {t('wrapped.devMonthly')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const year = new Date().getFullYear();
+              const req = {
+                period: 'year' as const,
+                year,
+                label: formatWrappedLabel({ period: 'year', year }, lang),
+                isPreview: true,
+              };
+              useNotifications.getState().openWrapped(req);
+            }}
+            className="chip"
+          >
+            {t('wrapped.devYearly')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const now = new Date();
+              const label = formatWrappedLabel({ period: 'month', year: now.getFullYear(), month: now.getMonth() }, lang);
+              useNotifications.getState().push({
+                id: `wrapped:preview:${Date.now()}`,
+                kind: 'wrapped',
+                title: t('wrapped.notifMonthTitle', { period: label }),
+                body: t('wrapped.devNotifBody'),
+                wrapped: { period: 'month', year: now.getFullYear(), month: now.getMonth(), label, isPreview: true },
+              });
+              useUi.getState().toast(t('wrapped.devNotifSent'), 'success');
+            }}
+            className="chip"
+          >
+            {t('wrapped.devSendNotif')}
+          </button>
+        </div>
       </section>
 
       <section className="card space-y-3 p-5">

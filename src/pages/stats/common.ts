@@ -1,29 +1,77 @@
 import type { HistoryEntry } from '@/core/types';
-import { startOfDay, startOfMonth, type Granularity } from '@/services/stats';
+import { dayKey, startOfDay, startOfWeek, type Granularity } from '@/services/stats';
 
-export type RangeId = '7' | '30' | '365' | 'all';
+export type RangeId = '7' | 'all';
 const DAY = 86_400_000;
 
 export interface RangeSpec { start: Date; end: Date; prevStart?: Date; prevEnd?: Date; gran: Granularity }
 
-export function rangeSpec(id: RangeId, history: HistoryEntry[], now = new Date()): RangeSpec {
+export interface SavedWeek {
+  key: string; // YYYY-MM-DD (Monday)
+  start: Date;
+  end: Date;
+  plays: number;
+}
+
+/** Returns all calendar weeks present in listening history (plus current week), newest first. */
+export function savedWeeks(history: HistoryEntry[], now = new Date()): SavedWeek[] {
+  const map = new Map<string, SavedWeek>();
+  const curStart = startOfWeek(now);
+  const curKey = dayKey(curStart);
+  map.set(curKey, {
+    key: curKey,
+    start: curStart,
+    end: new Date(curStart.getTime() + 7 * DAY),
+    plays: 0,
+  });
+
+  for (const h of history) {
+    const d = new Date(h.playedAt);
+    if (Number.isNaN(d.getTime())) continue;
+    const ws = startOfWeek(d);
+    const k = dayKey(ws);
+    const existing = map.get(k);
+    if (existing) {
+      existing.plays++;
+    } else {
+      map.set(k, {
+        key: k,
+        start: ws,
+        end: new Date(ws.getTime() + 7 * DAY),
+        plays: 1,
+      });
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => b.start.getTime() - a.start.getTime());
+}
+
+export function rangeSpec(id: RangeId, history: HistoryEntry[], weekKey?: string, now = new Date()): RangeSpec {
+  if (id === '7') {
+    const start = weekKey ? new Date(`${weekKey}T00:00:00`) : startOfWeek(now);
+    const validStart = Number.isNaN(start.getTime()) ? startOfWeek(now) : start;
+    const end = new Date(validStart.getTime() + 7 * DAY);
+    return {
+      start: validStart,
+      end,
+      prevStart: new Date(validStart.getTime() - 7 * DAY),
+      prevEnd: validStart,
+      gran: 'day',
+    };
+  }
   const end = new Date(startOfDay(now).getTime() + DAY);
-  if (id === '7' || id === '30') {
-    const n = Number(id);
-    const start = new Date(end.getTime() - n * DAY);
-    return { start, end, prevStart: new Date(start.getTime() - n * DAY), prevEnd: start, gran: 'day' };
-  }
-  if (id === '365') {
-    const start = new Date(startOfMonth(now));
-    start.setMonth(start.getMonth() - 11);
-    const prevStart = new Date(start);
-    prevStart.setFullYear(prevStart.getFullYear() - 1);
-    return { start, end, prevStart, prevEnd: start, gran: 'month' };
-  }
   const first = history.reduce((min, h) => Math.min(min, new Date(h.playedAt).getTime()), Date.now());
   const start = startOfDay(new Date(first));
   const span = (end.getTime() - start.getTime()) / DAY;
   return { start, end, gran: span <= 35 ? 'day' : span <= 200 ? 'week' : 'month' };
+}
+
+export function formatWeekRange(start: Date, endExclusive: Date, lang: 'pl' | 'en'): string {
+  const loc = lang === 'pl' ? 'pl-PL' : 'en-GB';
+  const last = new Date(endExclusive.getTime() - DAY);
+  const sameYear = start.getFullYear() === last.getFullYear();
+  const fmtStart = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+  const fmtEnd = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric' });
+  return `${fmtStart.format(start)} – ${fmtEnd.format(last)}`;
 }
 
 export function locale(lang: 'pl' | 'en') {

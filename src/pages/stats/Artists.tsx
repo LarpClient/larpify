@@ -10,13 +10,13 @@ import { rangeSpec, type RangeId } from './common';
 import { cn } from '@/lib/utils';
 
 /** Full "who did I listen to, and for how long" breakdown. */
-export function ArtistsTab({ history, range, lang }: { history: HistoryEntry[]; range: RangeId; lang: 'pl' | 'en' }) {
+export function ArtistsTab({ history, range, weekKey, lang }: { history: HistoryEntry[]; range: RangeId; weekKey?: string; lang: 'pl' | 'en' }) {
   const t = useT();
   const playTracks = usePlayer((s) => s.playTracks);
   const [open, setOpen] = useState<string | null>(null);
   const [limit, setLimit] = useState(25);
   const first = useMemo(() => firstPlays(history), [history]);
-  const spec = useMemo(() => rangeSpec(range, history), [range, history]);
+  const spec = useMemo(() => rangeSpec(range, history, weekKey), [range, history, weekKey]);
   const cur = useMemo(() => computePeriod(history, spec.start, spec.end, first), [history, spec, first]);
   const fmt = (m: number) => formatMinutes(m, lang);
 

@@ -6,6 +6,7 @@ import { LogoMark } from '@/brand/Logo';
 import { usePlayer } from '@/player/store';
 import { isTauri } from '@/lib/platform';
 import { artistNames, cn } from '@/lib/utils';
+import { NotificationBell } from './NotificationBell';
 
 /**
  * Frameless window title bar for the desktop app. It uses the app's own
@@ -59,7 +60,8 @@ export function TitleBar() {
         <span className="font-display font-semibold text-[var(--fg)]">larpify<span className="text-[var(--logo-accent)]">.</span></span>
         {track && playing && <span className="truncate text-[var(--fg-subtle)]">· {track.title} — {artistNames(track.artists)}</span>}
       </div>
-      <div className="flex h-full">
+      <div className="flex h-full items-center">
+        <NotificationBell className="mr-1.5" />
         <WinButton label="Minimize" onClick={() => call('minimize')}><Minus className="h-4 w-4" /></WinButton>
         <WinButton label={maximized ? 'Restore' : 'Maximize'} onClick={() => call('toggleMaximize')}>
           {maximized ? <Copy className="h-3.5 w-3.5 -scale-x-100" /> : <Square className="h-3.5 w-3.5" />}

@@ -11,6 +11,9 @@ import { MenuHost } from '@/components/Menu';
 import { Toasts } from '@/components/Toasts';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { LocalTrackEditorModal } from '@/components/LocalTrackEditorModal';
+import { LarpifyWrappedModal } from '@/components/LarpifyWrappedModal';
+import { NotificationBell } from '@/components/NotificationBell';
+import { checkWrappedTriggers } from '@/services/wrapped';
 import { SplashScreen } from '@/components/SplashScreen';
 import { Spinner } from '@/components/States';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -136,6 +139,8 @@ export default function App() {
     const stopKeys = registerShortcuts();
     const stopDesktop = startDesktopIntegration();
     registerMediaKeys();
+    // Check for Monthly (1st of month) / Yearly (Jan 1) Larpify Wrapped after IDB hydration.
+    const wrappedTimer = window.setTimeout(() => checkWrappedTriggers(), 1800);
     // Warm up the catalog session during the splash animation.
     const warm = currentProvider().init().catch(() => {});
     if (!useSettings.getState().skipSplash) {
@@ -147,6 +152,7 @@ export default function App() {
     document.addEventListener('visibilitychange', onVis);
     return () => {
       document.removeEventListener('visibilitychange', onVis);
+      window.clearTimeout(wrappedTimer);
       stopClock(); stopSync(); stopKeys(); stopDesktop();
     };
   }, []);
@@ -190,6 +196,12 @@ export default function App() {
             <UpdateDialog />
             <PlaylistPicker />
             <LocalTrackEditorModal />
+            <LarpifyWrappedModal />
+            {!isTauri() && (
+              <div className="fixed right-3 top-3 z-40">
+                <NotificationBell />
+              </div>
+            )}
             <NewPlaylistDialog />
             <ShortcutsDialog />
             <ShortcutRouterBridge />

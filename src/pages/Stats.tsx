@@ -1,5 +1,6 @@
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BarChart3, LayoutDashboard, CalendarRange, Users, CalendarDays } from 'lucide-react';
+import { BarChart3, LayoutDashboard, CalendarRange, Users, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useLibrary } from '@/stores/library';
 import { useSettings } from '@/stores/settings';
@@ -8,7 +9,7 @@ import { Overview } from './stats/Overview';
 import { ArtistsTab } from './stats/Artists';
 import { DaysTab } from './stats/Days';
 import { RecapsTab } from './stats/Recaps';
-import type { RangeId } from './stats/common';
+import { formatWeekRange, savedWeeks, type RangeId } from './stats/common';
 
 type Tab = 'overview' | 'recaps' | 'artists' | 'days';
 
@@ -18,7 +19,13 @@ export default function StatsPage() {
   const history = useLibrary((s) => s.history);
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'overview';
-  const range = (params.get('range') as RangeId) || '30';
+  const rawRange = params.get('range');
+  const range: RangeId = rawRange === 'all' ? 'all' : '7';
+  const weeks = useMemo(() => savedWeeks(history), [history]);
+  const requestedWeek = params.get('week') || weeks[0]?.key || '';
+  const weekIdx = Math.max(0, weeks.findIndex((w) => w.key === requestedWeek));
+  const activeWeek = weeks[weekIdx];
+
   const set = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) next.set(k, v);
@@ -47,10 +54,48 @@ export default function StatsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-3xl font-bold">{t('stats.title')}</h1>
         {showRange && (
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Range">
-            {(['7', '30', '365', 'all'] as RangeId[]).map((r) => (
-              <button key={r} data-active={range === r} onClick={() => set({ range: r })} className="chip">{t(`st.range.${r}` as 'st.range.7')}</button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            {range === '7' && activeWeek && (
+              <div className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-1 text-xs">
+                <button
+                  type="button"
+                  aria-label={t('st.prev')}
+                  disabled={weekIdx >= weeks.length - 1}
+                  onClick={() => weeks[weekIdx + 1] && set({ week: weeks[weekIdx + 1].key })}
+                  className="btn-ghost p-1 disabled:opacity-30"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <select
+                  aria-label={t('st.week')}
+                  value={activeWeek.key}
+                  onChange={(e) => set({ week: e.target.value })}
+                  className="cursor-pointer bg-transparent px-1 text-xs font-medium text-[var(--fg)] outline-none"
+                >
+                  {weeks.map((w) => (
+                    <option key={w.key} value={w.key} className="bg-[var(--bg-elev)] text-[var(--fg)]">
+                      {formatWeekRange(w.start, w.end, lang)} ({w.plays})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  aria-label={t('st.next')}
+                  disabled={weekIdx <= 0}
+                  onClick={() => weeks[weekIdx - 1] && set({ week: weeks[weekIdx - 1].key })}
+                  className="btn-ghost p-1 disabled:opacity-30"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Range">
+              {(['7', 'all'] as RangeId[]).map((r) => (
+                <button key={r} data-active={range === r} onClick={() => set({ range: r })} className="chip">
+                  {t(`st.range.${r}` as 'st.range.7')}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -67,9 +112,9 @@ export default function StatsPage() {
           </button>
         ))}
       </div>
-      {tab === 'overview' && <Overview history={history} range={range} lang={lang} onShowArtists={() => set({ tab: 'artists' })} />}
+      {tab === 'overview' && <Overview history={history} range={range} weekKey={activeWeek?.key} lang={lang} onShowArtists={() => set({ tab: 'artists' })} />}
       {tab === 'recaps' && <RecapsTab history={history} lang={lang} />}
-      {tab === 'artists' && <ArtistsTab history={history} range={range} lang={lang} />}
+      {tab === 'artists' && <ArtistsTab history={history} range={range} weekKey={activeWeek?.key} lang={lang} />}
       {tab === 'days' && <DaysTab history={history} lang={lang} />}
     </div>
   );

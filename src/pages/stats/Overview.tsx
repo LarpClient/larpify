@@ -8,12 +8,12 @@ import { artistNames } from '@/lib/utils';
 import { BarChart, RankList, Section, StatTile, formatMinutes } from '@/components/stats/Charts';
 import { locale, rangeSpec, type RangeId } from './common';
 
-export function Overview({ history, range, lang, onShowArtists }: { history: HistoryEntry[]; range: RangeId; lang: 'pl' | 'en'; onShowArtists: () => void }) {
+export function Overview({ history, range, weekKey, lang, onShowArtists }: { history: HistoryEntry[]; range: RangeId; weekKey?: string; lang: 'pl' | 'en'; onShowArtists: () => void }) {
   const t = useT();
   const L = locale(lang);
   const playTracks = usePlayer((s) => s.playTracks);
   const first = useMemo(() => firstPlays(history), [history]);
-  const spec = useMemo(() => rangeSpec(range, history), [range, history]);
+  const spec = useMemo(() => rangeSpec(range, history, weekKey), [range, history, weekKey]);
   const cur = useMemo(() => computePeriod(history, spec.start, spec.end, first), [history, spec, first]);
   const prev = useMemo(() => (spec.prevStart ? computePeriod(history, spec.prevStart, spec.prevEnd!, first) : null), [history, spec, first]);
   const streak = useMemo(() => streaks(history), [history]);
