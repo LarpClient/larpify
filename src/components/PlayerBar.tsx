@@ -11,13 +11,19 @@ import { Artwork } from './Artwork';
 import { ArtistLinks } from './TrackRow';
 import { ProgressBar, TransportControls, VolumeControl } from './PlayerControls';
 import { cn } from '@/lib/utils';
-import { useDominantColor } from '@/lib/hooks';
+import { useDominantColor, useMediaQuery } from '@/lib/hooks';
 import { isTauri } from '@/lib/platform';
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const SLEEP_PRESETS: Array<'off' | 'track' | number> = ['off', 'track', 10, 15, 30, 45, 60];
 
 export function PlayerBar() {
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  if (!isDesktop) return null;
+  return <PlayerBarInner />;
+}
+
+function PlayerBarInner() {
   const t = useT();
   const track = usePlayer((s) => s.queue[s.index]);
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
@@ -27,7 +33,11 @@ export function PlayerBar() {
   const setPlaybackRate = usePlayer((s) => s.setPlaybackRate);
   const sleepTimer = usePlayer((s) => s.sleepTimer);
   const setSleepTimer = usePlayer((s) => s.setSleepTimer);
-  const { rightPanel, toggleRightPanel, openPanel, setFullscreen, setMiniMode } = useUi();
+  const rightPanel = useUi((s) => s.rightPanel);
+  const toggleRightPanel = useUi((s) => s.toggleRightPanel);
+  const openPanel = useUi((s) => s.openPanel);
+  const setFullscreen = useUi((s) => s.setFullscreen);
+  const setMiniMode = useUi((s) => s.setMiniMode);
   const isTopBar = useSettings((s) => s.layout === 'topbar');
   const [popover, setPopover] = useState<'speed' | 'sleep' | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -170,6 +180,12 @@ function PanelButton({ active, onClick, label, icon: Icon, wideOnly }: { active:
 
 /** Compact player for phones/tablets, sits above the bottom navigation. */
 export function MiniPlayer() {
+  const isMobile = useMediaQuery('(max-width: 767px)');
+  if (!isMobile) return null;
+  return <MiniPlayerInner />;
+}
+
+function MiniPlayerInner() {
   const t = useT();
   const track = usePlayer((s) => s.queue[s.index]);
   const status = usePlayer((s) => s.status);

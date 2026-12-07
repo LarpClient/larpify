@@ -12,6 +12,7 @@ import { Equalizer } from './Equalizer';
 import { VideoSlot } from './VideoHost';
 import { TRACK_DRAG_MIME } from './TrackRow';
 import { cn } from '@/lib/utils';
+import { useMediaQuery } from '@/lib/hooks';
 import { useUi } from '@/stores/ui';
 import type { Track } from '@/core/types';
 
@@ -22,6 +23,12 @@ const linkCls = ({ isActive }: { isActive: boolean }) =>
   );
 
 export function Sidebar() {
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  if (!isDesktop) return null;
+  return <SidebarInner />;
+}
+
+function SidebarInner() {
   const t = useT();
   const playlists = useLibrary((s) => s.playlists);
   const addToPlaylist = useLibrary((s) => s.addToPlaylist);
@@ -57,6 +64,20 @@ export function Sidebar() {
       return 0;
     });
   }, [playlists, filter, pinnedIds]);
+
+  const handleDropLiked = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDropTarget(null);
+    const raw = e.dataTransfer.getData(TRACK_DRAG_MIME);
+    if (!raw) return;
+    try {
+      const tracks = JSON.parse(raw) as Track[];
+      if (Array.isArray(tracks) && tracks.length > 0) {
+        const n = useLibrary.getState().setLikedMany(tracks, true);
+        useUi.getState().toast(t('list.likedMany', { n }), 'success');
+      }
+    } catch { /* ignore malformed drop */ }
+  };
 
   const handleDropTracks = (playlistId: string, playlistName: string, e: React.DragEvent) => {
     e.preventDefault();
@@ -139,19 +160,32 @@ export function Sidebar() {
         )}
 
         <div className="scroll-area -mx-1 flex-1 space-y-0.5 px-1">
-          <NavLink
-            to="/liked"
-            title={collapsed ? `${t('nav.liked')} (${likedCount})` : undefined}
-            className={({ isActive }) => cn('flex items-center gap-3 rounded-lg p-1.5 transition-colors', collapsed && 'justify-center', isActive ? 'bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]')}
+          <div
+            onDragOver={(e) => {
+              if (e.dataTransfer.types.includes(TRACK_DRAG_MIME)) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+                if (dropTarget !== '__liked__') setDropTarget('__liked__');
+              }
+            }}
+            onDragLeave={() => { if (dropTarget === '__liked__') setDropTarget(null); }}
+            onDrop={handleDropLiked}
+            className={cn('rounded-lg transition-shadow', dropTarget === '__liked__' && 'ring-2 ring-[var(--accent)] bg-[var(--surface-hover)]')}
           >
-            <div className="liked-cover flex h-10 w-10 shrink-0 items-center justify-center rounded-md"><Heart className="h-4 w-4 text-black/80" fill="currentColor" /></div>
-            {!collapsed && (
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{t('nav.liked')}</div>
-                <div className="text-xs text-[var(--fg-muted)]">{t('common.songs', { n: likedCount })}</div>
-              </div>
-            )}
-          </NavLink>
+            <NavLink
+              to="/liked"
+              title={collapsed ? `${t('nav.liked')} (${likedCount})` : undefined}
+              className={({ isActive }) => cn('flex items-center gap-3 rounded-lg p-1.5 transition-colors', collapsed && 'justify-center', isActive ? 'bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]')}
+            >
+              <div className="liked-cover flex h-10 w-10 shrink-0 items-center justify-center rounded-md"><Heart className="h-4 w-4 text-black/80" fill="currentColor" /></div>
+              {!collapsed && (
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">{t('nav.liked')}</div>
+                  <div className="text-xs text-[var(--fg-muted)]">{t('common.songs', { n: likedCount })}</div>
+                </div>
+              )}
+            </NavLink>
+          </div>
           {sortedPlaylists.map((p) => {
             const pinned = pinnedIds.includes(p.id);
             const isDrop = dropTarget === p.id;
@@ -228,7 +262,9 @@ export function Sidebar() {
 }
 
 export function MobileNav() {
+  const isMobile = useMediaQuery('(max-width: 767px)');
   const t = useT();
+  if (!isMobile) return null;
   const items = [
     { to: '/', icon: Home, label: t('nav.home'), end: true },
     { to: '/search', icon: Search, label: t('nav.search') },

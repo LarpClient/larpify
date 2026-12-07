@@ -23,6 +23,7 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
     let energy = 0;
     let w = 0;
     let h = 0;
+    let onScreen = true;
     let barGrad: CanvasGradient | null = null;
     const heights = new Float32Array(bars);
     const seeds = Array.from({ length: bars }, (_, i) => (Math.sin(i * 12.9898) * 43758.5453) % 1);
@@ -42,18 +43,17 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
     };
 
     const draw = (time: number) => {
-      if (document.hidden) {
+      if (document.hidden || !onScreen) {
         raf = 0;
         return;
       }
-      if (time - lastDraw < 33) { // ~30 FPS
+      if (time - lastDraw < 42) { // ~24 FPS — smooth visual, ~20% less CPU than 30 FPS
         raf = requestAnimationFrame(draw);
         return;
       }
       lastDraw = time;
-      syncSize();
       if (!w || !h) {
-        raf = requestAnimationFrame(draw);
+        raf = 0;
         return;
       }
 
@@ -104,7 +104,7 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
     };
 
     const kick = () => {
-      if (!raf && !document.hidden) raf = requestAnimationFrame(draw);
+      if (!raf && !document.hidden && onScreen && w > 0 && h > 0) raf = requestAnimationFrame(draw);
     };
 
     const unsub = usePlayer.subscribe((s, prev) => {
@@ -114,8 +114,16 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
       if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0; }
       else if (!document.hidden) kick();
     };
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { syncSize(); kick(); }) : null;
     ro?.observe(canvas);
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          onScreen = entries[0]?.isIntersecting ?? true;
+          if (!onScreen && raf) { cancelAnimationFrame(raf); raf = 0; }
+          else if (onScreen) kick();
+        })
+      : null;
+    io?.observe(canvas);
     document.addEventListener('visibilitychange', onVis);
     syncSize();
     kick();
@@ -124,6 +132,7 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
       if (raf) cancelAnimationFrame(raf);
       unsub();
       ro?.disconnect();
+      io?.disconnect();
       document.removeEventListener('visibilitychange', onVis);
     };
   }, [colorProp, bars, enabled, mode, theme]);

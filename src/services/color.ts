@@ -2,8 +2,20 @@ import { TtlCache } from '@/lib/cache';
 import { artworkUrl } from '@/lib/utils';
 
 /** Extracts a vivid dominant colour from artwork for dynamic gradients. */
-const cache = new TtlCache<string>(30 * 60 * 1000, 120);
+const cache = new TtlCache<string>(30 * 60 * 1000, 64);
 export const FALLBACK = '#2a3a1c';
+
+const SAMPLE_SIZE = 24;
+let sharedCtx: CanvasRenderingContext2D | null | undefined;
+function getSharedCtx(): CanvasRenderingContext2D | null {
+  if (sharedCtx !== undefined) return sharedCtx;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = SAMPLE_SIZE;
+  c.height = SAMPLE_SIZE;
+  sharedCtx = c.getContext('2d', { willReadFrequently: true });
+  return sharedCtx;
+}
 
 export function dominantColor(url: string | undefined): Promise<string> {
   if (!url) return Promise.resolve(FALLBACK);
@@ -12,22 +24,29 @@ export function dominantColor(url: string | undefined): Promise<string> {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.referrerPolicy = 'no-referrer';
+    const cleanup = () => {
+      img.onload = null;
+      img.onerror = null;
+      img.src = '';
+    };
     img.onload = () => {
       try {
-        const size = 24;
-        const c = document.createElement('canvas');
-        c.width = size;
-        c.height = size;
-        const ctx = c.getContext('2d', { willReadFrequently: true });
-        if (!ctx) return resolve(FALLBACK);
-        ctx.drawImage(img, 0, 0, size, size);
-        const { data } = ctx.getImageData(0, 0, size, size);
+        const ctx = getSharedCtx();
+        if (!ctx) { cleanup(); return resolve(FALLBACK); }
+        ctx.clearRect(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+        ctx.drawImage(img, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+        const { data } = ctx.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+        cleanup();
         resolve(pickColor(data));
       } catch {
+        cleanup();
         resolve(hashColor(url));
       }
     };
-    img.onerror = () => resolve(hashColor(url));
+    img.onerror = () => {
+      cleanup();
+      resolve(hashColor(url));
+    };
     img.src = thumb;
   }));
 }

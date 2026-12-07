@@ -438,4 +438,11 @@ export const pl: Record<MessageKey, string> = {
   'wrapped.devSendNotif': 'Wyślij testowe powiadomienie',
   'wrapped.devNotifBody': 'Testowe powiadomienie — kliknij, aby otworzyć Larpify Wrapped.',
   'wrapped.devNotifSent': 'Wysłano powiadomienie do dzwoneczka w prawym górnym rogu',
+  'settings.mediaButton': 'Przycisk multimedialny (multi-tap)',
+  'settings.mediaButtonHint': 'Przypisz dowolny klawisz (np. przycisk multimedialny na klawiaturze SteelSeries): 1× klik = pauza/odtwórz, 2× klik = następny utwór, 3× klik = poprzedni utwór.',
+  'settings.mediaButtonRecord': 'Nagraj klawisz',
+  'settings.mediaButtonListening': 'Naciśnij klawisz… (Esc = anuluj)',
+  'settings.mediaButtonUnbound': 'Nie przypisano',
+  'settings.mediaButtonPreset': 'Media Play/Pause',
+  'settings.mediaButtonClear': 'Wyczyść',
 };

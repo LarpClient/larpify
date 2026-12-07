@@ -10,11 +10,17 @@ import { VideoSlot } from './VideoHost';
 import { Artwork } from './Artwork';
 import { ArtistLinks } from './TrackRow';
 import { cn } from '@/lib/utils';
-import { useDominantColor } from '@/lib/hooks';
+import { useDominantColor, useMediaQuery } from '@/lib/hooks';
 
 export function RightPanel() {
-  const t = useT();
+  const isWide = useMediaQuery('(min-width: 1024px)');
   const panel = useUi((s) => s.rightPanel);
+  if (!isWide || !panel) return null;
+  return <RightPanelInner panel={panel} />;
+}
+
+function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
+  const t = useT();
   const setPanel = useUi((s) => s.setRightPanel);
   const track = usePlayer((s) => s.queue[s.index]);
   const dockVideo = useSettings((s) => s.dockVideoInSidebar);
@@ -22,9 +28,8 @@ export function RightPanel() {
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
   const videoDockedLeft = dockVideo && !sidebarCollapsed && !isSpotifyProvider;
   const showRightVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider && !videoDockedLeft;
-  const color = useDominantColor(track?.artwork);
+  const color = useDominantColor(panel === 'nowPlaying' ? track?.artwork : undefined);
   const artworkGradient = useSettings((s) => s.artworkGradient);
-  if (!panel) return null;
   const tabs: Array<{ id: Exclude<Panel, null>; label: string; icon: typeof ListMusic }> = [
     { id: 'nowPlaying', label: t('queue.nowPlaying'), icon: Disc3 },
     { id: 'queue', label: t('common.queue'), icon: ListMusic },

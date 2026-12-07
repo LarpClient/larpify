@@ -79,7 +79,7 @@ export function DynamicAccent() {
 /** Blurred copy of the current artwork behind the (translucent) panels. */
 export function ArtBackdrop() {
   const art = usePlayer((s) => s.queue[s.index]?.artwork);
-  const url = art ? artworkUrl(art, 240) : undefined;
+  const url = art ? artworkUrl(art, 120) : undefined;
   const [failed, setFailed] = useState<string | null>(null);
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden>
@@ -89,11 +89,12 @@ export function ArtBackdrop() {
             key={url}
             src={url}
             alt=""
+            decoding="async"
             referrerPolicy="no-referrer"
             draggable={false}
             onError={() => setFailed(url)}
             className="absolute inset-[-10%] h-[120%] w-[120%] object-cover"
-            style={{ filter: 'blur(80px) saturate(1.6) brightness(.75)' }}
+            style={{ filter: 'blur(48px) saturate(1.6) brightness(.75)' }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.55 }}
             exit={{ opacity: 0 }}

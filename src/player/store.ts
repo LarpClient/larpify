@@ -429,8 +429,11 @@ export function startClock(): () => void {
   });
   lastTick = performance.now();
   let lastSavedTick = 0;
-  let hiddenSkip = 0;
-  const id = window.setInterval(() => {
+  let lastMediaSync = 0;
+  let timer: number | null = null;
+  let currentInterval = 0;
+
+  const tick = () => {
     const nowT = performance.now();
     const dt = nowT - lastTick;
     lastTick = nowT;
@@ -441,37 +444,81 @@ export function startClock(): () => void {
       usePlayer.setState({ sleepTimer: { mode: 'off' } });
       const lang = useSettings.getState().language;
       useUi.getState().toast(translate(lang, 'player.sleepTriggered'));
+      syncTimer();
       return;
     }
 
-    if (status !== 'playing') return;
-    if (dt < 2000) listenMs += dt;
-    // When minimized/hidden, throttle UI clock & mediaSession updates to 1 Hz to save CPU.
-    if (document.hidden) {
-      hiddenSkip = (hiddenSkip + 1) % 4;
-      if (hiddenSkip !== 0) return;
+    if (status !== 'playing') {
+      syncTimer();
+      return;
     }
+    if (dt < 5000) listenMs += dt;
     const position = engine.currentTime();
     const duration = engine.duration() || useClock.getState().duration;
-    useClock.setState({ position, duration });
+    const prevClock = useClock.getState();
+    if (Math.abs(position - prevClock.position) >= 0.05 || duration !== prevClock.duration) {
+      useClock.setState({ position, duration });
+    }
     if (nowT - lastSavedTick > 5000 && position > 0) {
       lastSavedTick = nowT;
       writeSavedPos(position);
     }
-    if ('mediaSession' in navigator && duration > 0 && position <= duration) {
+    // Windows SMTC extrapolates playback position automatically — syncing every 5s avoids 4 Hz IPC.
+    if (nowT - lastMediaSync > 5000 && 'mediaSession' in navigator && duration > 0 && position <= duration) {
+      lastMediaSync = nowT;
       try {
         navigator.mediaSession.setPositionState({ duration, position, playbackRate });
       } catch { /* not supported */ }
     }
-  }, 250);
+  };
+
+  const desiredInterval = (): number => {
+    const { status, sleepTimer } = usePlayer.getState();
+    if (status === 'playing') return document.hidden ? 2000 : 500;
+    if (sleepTimer.mode === 'time') return 2000;
+    return 0; // Completely idle when paused & no sleep timer: 0% CPU.
+  };
+
+  const syncTimer = () => {
+    const want = desiredInterval();
+    if (want === currentInterval) return;
+    if (timer !== null) {
+      window.clearInterval(timer);
+      timer = null;
+    }
+    currentInterval = want;
+    if (want > 0) {
+      lastTick = performance.now();
+      timer = window.setInterval(tick, want);
+    }
+  };
+
+  const unsub = usePlayer.subscribe((s, prev) => {
+    if (s.status !== prev.status || s.sleepTimer !== prev.sleepTimer) {
+      if (s.status === 'playing' && prev.status !== 'playing') {
+        lastMediaSync = 0;
+        lastTick = performance.now();
+      }
+      syncTimer();
+    }
+  });
+  const onVis = () => {
+    syncTimer();
+    if (!document.hidden && usePlayer.getState().status === 'playing') tick();
+  };
   const flush = () => {
     const pos = engine.currentTime();
     if (pos > 0) writeSavedPos(pos);
     commitListen();
   };
+
+  syncTimer();
+  document.addEventListener('visibilitychange', onVis);
   window.addEventListener('beforeunload', flush);
   return () => {
-    window.clearInterval(id);
+    if (timer !== null) window.clearInterval(timer);
+    unsub();
+    document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('beforeunload', flush);
   };
 }

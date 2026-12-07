@@ -48,3 +48,76 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
   if (extra?.onRemove) items.push({ label: t('common.removeFromPlaylist'), icon: Trash2, onClick: extra.onRemove, danger: true, divider: true });
   return items;
 }
+
+export function bulkTrackMenuItems(
+  tracks: Track[],
+  extra?: { onRemove?: () => void; onDone?: () => void },
+): MenuItem[] {
+  const t = (k: MessageKey, v?: Record<string, string | number>) => translate(useSettings.getState().language, k, v);
+  const lib = useLibrary.getState();
+  const allLiked = tracks.length > 0 && tracks.every((tr) => lib.isLiked(tr.id));
+  const ui = useUi.getState();
+  const finish = () => extra?.onDone?.();
+  const items: MenuItem[] = [
+    {
+      label: allLiked ? t('common.unlike') : t('common.like'),
+      icon: allLiked ? HeartOff : Heart,
+      onClick: () => {
+        const n = useLibrary.getState().setLikedMany(tracks, !allLiked);
+        ui.toast(t(allLiked ? 'list.unlikedMany' : 'list.likedMany', { n }), 'success');
+        finish();
+      },
+    },
+    {
+      label: t('common.addToPlaylist'),
+      icon: ListPlus,
+      onClick: () => {
+        ui.openPlaylistPicker(tracks);
+        finish();
+      },
+    },
+    {
+      label: t('common.playNext'),
+      icon: ListStart,
+      divider: true,
+      onClick: () => {
+        usePlayer.getState().playNext(tracks);
+        ui.toast(t('queue.added'), 'success');
+        finish();
+      },
+    },
+    {
+      label: t('common.addToQueue'),
+      icon: ListEnd,
+      onClick: () => {
+        usePlayer.getState().addToQueue(tracks);
+        ui.toast(t('queue.added'), 'success');
+        finish();
+      },
+    },
+  ];
+  if (tracks.length > 0 && tracks.every((tr) => tr.source.kind === 'local')) {
+    items.push({
+      label: t('local.assignArtist'),
+      icon: UserRound,
+      divider: true,
+      onClick: () => {
+        ui.openLocalEditor(tracks);
+        finish();
+      },
+    });
+  }
+  if (extra?.onRemove) {
+    items.push({
+      label: t('common.delete'),
+      icon: Trash2,
+      danger: true,
+      divider: true,
+      onClick: () => {
+        extra.onRemove?.();
+        finish();
+      },
+    });
+  }
+  return items;
+}

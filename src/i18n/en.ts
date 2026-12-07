@@ -436,6 +436,13 @@ export const en = {
   'wrapped.devSendNotif': 'Send test notification',
   'wrapped.devNotifBody': 'Test notification — click to open Larpify Wrapped.',
   'wrapped.devNotifSent': 'Notification sent to the bell in the top-right corner',
+  'settings.mediaButton': 'Multi-tap media button',
+  'settings.mediaButtonHint': 'Bind any key (e.g. SteelSeries multimedia button): 1× tap = play/pause, 2× tap = skip to next track, 3× tap = previous track.',
+  'settings.mediaButtonRecord': 'Bind key',
+  'settings.mediaButtonListening': 'Press any key… (Esc to cancel)',
+  'settings.mediaButtonUnbound': 'Not bound',
+  'settings.mediaButtonPreset': 'Media Play/Pause',
+  'settings.mediaButtonClear': 'Clear',
 } as const;
 
 export type MessageKey = keyof typeof en;

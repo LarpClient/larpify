@@ -25,9 +25,26 @@ static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
         .user_agent(UA)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
+        .pool_max_idle_per_host(2)
+        .pool_idle_timeout(Duration::from_secs(30))
         .build()
         .expect("failed to build HTTP client")
 });
+
+/// Ask Windows to trim unused pages from this process's working set when hidden to tray.
+#[cfg(windows)]
+fn trim_working_set() {
+    extern "system" {
+        fn GetCurrentProcess() -> isize;
+        fn SetProcessWorkingSetSize(process: isize, min: usize, max: usize) -> i32;
+    }
+    unsafe {
+        let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+    }
+}
+
+#[cfg(not(windows))]
+fn trim_working_set() {}
 
 #[derive(Deserialize)]
 pub struct YtRequest {
@@ -110,6 +127,11 @@ fn set_tray_tooltip(app: AppHandle, text: String) {
 #[tauri::command]
 fn set_global_shortcuts(enabled: bool) {
     hotkeys::set_enabled(enabled);
+}
+
+#[tauri::command]
+fn set_multitap_hotkey(mods: u32, vk: u32) {
+    hotkeys::set_multitap_hotkey(mods, vk);
 }
 
 #[tauri::command]
@@ -338,6 +360,7 @@ pub fn run() {
             set_close_to_tray,
             set_tray_tooltip,
             set_global_shortcuts,
+            set_multitap_hotkey,
             set_discord_presence,
             download_and_install_update,
             spotify_oauth_listen,
@@ -364,6 +387,10 @@ pub fn run() {
                     api.prevent_close();
                     let _ = window.hide();
                     let _ = window.app_handle().emit("tray-hidden", true);
+                    std::thread::spawn(|| {
+                        std::thread::sleep(Duration::from_millis(1500));
+                        trim_working_set();
+                    });
                 }
             }
         })

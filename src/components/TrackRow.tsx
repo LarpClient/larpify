@@ -8,7 +8,7 @@ import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
 import { cn, formatTime } from '@/lib/utils';
 import { openMenuFromEvent } from './Menu';
-import { trackMenuItems } from './trackActions';
+import { bulkTrackMenuItems, trackMenuItems } from './trackActions';
 import { useT } from '@/i18n';
 import { Equalizer } from './Equalizer';
 import { LikeHeart } from './LikeHeart';
@@ -47,11 +47,12 @@ interface Props {
   meta?: React.ReactNode;
   selected?: boolean;
   onSelect?: (e: React.MouseEvent) => void;
+  onContextMenu?: (e: React.MouseEvent) => void;
   onDragTracks?: (e: React.DragEvent) => void;
 }
 
 export const TrackRow = memo(function TrackRow({
-  track, index, onPlay, showAlbum = true, showArtwork = true, onRemove, meta, selected, onSelect, onDragTracks,
+  track, index, onPlay, showAlbum = true, showArtwork = true, onRemove, meta, selected, onSelect, onContextMenu, onDragTracks,
 }: Props) {
   const t = useT();
   const navigate = useNavigate();
@@ -71,7 +72,10 @@ export const TrackRow = memo(function TrackRow({
       onClick={onSelect}
       onDoubleClick={onPlay}
       onKeyDown={(e) => e.key === 'Enter' && onPlay()}
-      onContextMenu={(e) => openMenuFromEvent(e, trackMenuItems(track, navigate, { onRemove }))}
+      onContextMenu={(e) => {
+        if (onContextMenu) onContextMenu(e);
+        else openMenuFromEvent(e, trackMenuItems(track, navigate, { onRemove }));
+      }}
       style={index < 18 ? ({ '--i': index } as React.CSSProperties) : undefined}
       className={cn(
         index < 18 && 'cozy-row',
@@ -132,7 +136,11 @@ export const TrackRow = memo(function TrackRow({
         <span className="w-12 text-right text-sm tabular-nums text-[var(--fg-muted)]">{track.durationSec ? formatTime(track.durationSec) : ''}</span>
         <button
           aria-label="More"
-          onClick={(e) => { e.stopPropagation(); openMenuFromEvent(e, trackMenuItems(track, navigate, { onRemove })); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onContextMenu) onContextMenu(e);
+            else openMenuFromEvent(e, trackMenuItems(track, navigate, { onRemove }));
+          }}
           className="btn-ghost p-1.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
         >
           <MoreHorizontal className="h-4 w-4" />
@@ -161,11 +169,12 @@ export function TrackList({
   // Multi-select state (Ctrl/Cmd+Click toggle, Shift+Click range).
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const anchorRef = useRef<number | null>(null);
+  const trackSig = useMemo(() => tracks.map((tr) => tr.id).join('\0'), [tracks]);
 
   useEffect(() => {
     setSelected(new Set());
     anchorRef.current = null;
-  }, [tracks]);
+  }, [trackSig]);
 
   useEffect(() => {
     if (!tracks.length) return;
@@ -291,6 +300,24 @@ export function TrackList({
             showArtwork={showArtwork}
             selected={isSel}
             onSelect={(e) => handleSelect(i, e)}
+            onContextMenu={
+              isSel && selectedTracks.length > 0
+                ? (e) =>
+                    openMenuFromEvent(
+                      e,
+                      bulkTrackMenuItems(selectedTracks, {
+                        onRemove:
+                          onRemoveMany || onRemove
+                            ? () => {
+                                if (onRemoveMany) onRemoveMany(selectedIndices);
+                                else if (onRemove) [...selectedIndices].reverse().forEach((idx) => onRemove(idx));
+                              }
+                            : undefined,
+                        onDone: () => setSelected(new Set()),
+                      }),
+                    )
+                : undefined
+            }
             onDragTracks={onMove ? undefined : (e) => startDragPayload(i, e)}
             onPlay={() => playTracks(tracks, i, contextLabel)}
             onRemove={onRemove ? () => onRemove(i) : undefined}
@@ -328,7 +355,7 @@ export function TrackList({
       })}
       {bottomPad > 0 && <div style={{ height: bottomPad }} aria-hidden />}
 
-      {selectedTracks.length > 1 && (
+      {selectedTracks.length > 0 && (
         <div className="glass fixed bottom-24 left-1/2 z-[70] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1.5 overflow-x-auto whitespace-nowrap rounded-full border border-[var(--border)] px-3 py-1.5 text-xs shadow-[var(--shadow)]">
           <span className="px-2 font-semibold accent-text">{t('common.selected', { n: selectedTracks.length })}</span>
           <button

@@ -64,12 +64,47 @@ function idbDel(key: string): Promise<void> {
   );
 }
 
+const pendingValues = new Map<string, string>();
+const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const WRITE_DEBOUNCE_MS = 400;
+
+function flushKey(name: string): Promise<void> {
+  const timer = pendingTimers.get(name);
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    pendingTimers.delete(name);
+  }
+  const value = pendingValues.get(name);
+  if (value === undefined) return Promise.resolve();
+  pendingValues.delete(name);
+  if (!hasIdb()) {
+    try { localStorage.setItem(name, value); } catch { /* quota */ }
+    return Promise.resolve();
+  }
+  return idbSet(name, value).catch(() => {
+    try { localStorage.setItem(name, value); } catch { /* quota */ }
+  });
+}
+
+function flushAllPending(): void {
+  for (const key of [...pendingValues.keys()]) {
+    void flushKey(key);
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', flushAllPending);
+  window.addEventListener('pagehide', flushAllPending);
+}
+
 /**
  * Zustand StateStorage backed by IndexedDB with transparent one-time migration
- * from localStorage and graceful fallback when IndexedDB is unavailable.
+ * from localStorage, coalesced debounced writes (reducing GC & multi-MB JSON churn),
+ * and graceful fallback when IndexedDB is unavailable.
  */
 export const idbStorage: StateStorage = {
   getItem: async (name) => {
+    if (pendingValues.has(name)) return pendingValues.get(name)!;
     if (!hasIdb()) {
       try { return localStorage.getItem(name); } catch { return null; }
     }
@@ -88,18 +123,24 @@ export const idbStorage: StateStorage = {
       try { return localStorage.getItem(name); } catch { return null; }
     }
   },
-  setItem: async (name, value) => {
-    if (!hasIdb()) {
-      try { localStorage.setItem(name, value); } catch { /* quota */ }
-      return;
-    }
-    try {
-      await idbSet(name, value);
-    } catch {
-      try { localStorage.setItem(name, value); } catch { /* quota */ }
-    }
+  setItem: (name, value) => {
+    pendingValues.set(name, value);
+    const prev = pendingTimers.get(name);
+    if (prev !== undefined) clearTimeout(prev);
+    pendingTimers.set(
+      name,
+      setTimeout(() => {
+        void flushKey(name);
+      }, WRITE_DEBOUNCE_MS),
+    );
   },
   removeItem: async (name) => {
+    const prev = pendingTimers.get(name);
+    if (prev !== undefined) {
+      clearTimeout(prev);
+      pendingTimers.delete(name);
+    }
+    pendingValues.delete(name);
     if (hasIdb()) {
       try { await idbDel(name); } catch { /* ignore */ }
     }

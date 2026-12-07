@@ -4,14 +4,43 @@
 //!   Ctrl+Alt+Right -> next
 //!   Ctrl+Alt+Left  -> prev
 //!   Ctrl+Alt+L     -> like
+//!   Custom user-bound key (id 5) -> multitap (1x toggle, 2x next, 3x prev)
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter};
 
 static ENABLED: AtomicBool = AtomicBool::new(true);
+/// Packed `(mods << 32) | vk` for the user-bound multi-tap key (vk == 0 means unbound).
+static MULTITAP_KEY: AtomicU64 = AtomicU64::new(0);
+#[cfg(windows)]
+static HOTKEY_TID: AtomicU32 = AtomicU32::new(0);
+
+#[cfg(windows)]
+const WM_APP_REBIND: u32 = 0x8001;
 
 pub fn set_enabled(v: bool) {
     ENABLED.store(v, Ordering::Relaxed);
+}
+
+#[cfg(windows)]
+pub fn set_multitap_hotkey(mods: u32, vk: u32) {
+    let packed = ((mods as u64) << 32) | (vk as u64);
+    MULTITAP_KEY.store(packed, Ordering::Relaxed);
+    let tid = HOTKEY_TID.load(Ordering::Relaxed);
+    if tid != 0 {
+        extern "system" {
+            fn PostThreadMessageW(id_thread: u32, msg: u32, wparam: usize, lparam: isize) -> i32;
+        }
+        unsafe {
+            let _ = PostThreadMessageW(tid, WM_APP_REBIND, 0, 0);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn set_multitap_hotkey(mods: u32, vk: u32) {
+    let packed = ((mods as u64) << 32) | (vk as u64);
+    MULTITAP_KEY.store(packed, Ordering::Relaxed);
 }
 
 #[cfg(windows)]
@@ -47,24 +76,42 @@ pub fn start(app: AppHandle) {
 
     extern "system" {
         fn RegisterHotKey(hwnd: isize, id: i32, fs_modifiers: u32, vk: u32) -> i32;
+        fn UnregisterHotKey(hwnd: isize, id: i32) -> i32;
         fn GetMessageW(lp_msg: *mut Msg, hwnd: isize, min: u32, max: u32) -> i32;
+        fn GetCurrentThreadId() -> u32;
     }
 
     std::thread::spawn(move || unsafe {
+        HOTKEY_TID.store(GetCurrentThreadId(), Ordering::Relaxed);
+
         let mods = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
         let _ = RegisterHotKey(0, 1, mods, VK_SPACE);
         let _ = RegisterHotKey(0, 2, mods, VK_RIGHT);
         let _ = RegisterHotKey(0, 3, mods, VK_LEFT);
         let _ = RegisterHotKey(0, 4, mods, VK_L);
 
+        let apply_custom = || {
+            let _ = UnregisterHotKey(0, 5);
+            let packed = MULTITAP_KEY.load(Ordering::Relaxed);
+            let c_mods = (packed >> 32) as u32;
+            let c_vk = (packed & 0xFFFF_FFFF) as u32;
+            if c_vk != 0 {
+                let _ = RegisterHotKey(0, 5, c_mods | MOD_NOREPEAT, c_vk);
+            }
+        };
+        apply_custom();
+
         let mut msg: Msg = std::mem::zeroed();
         while GetMessageW(&mut msg as *mut Msg, 0, 0, 0) > 0 {
-            if msg.message == WM_HOTKEY && ENABLED.load(Ordering::Relaxed) {
+            if msg.message == WM_APP_REBIND {
+                apply_custom();
+            } else if msg.message == WM_HOTKEY && ENABLED.load(Ordering::Relaxed) {
                 let action = match msg.wparam {
                     1 => Some("toggle"),
                     2 => Some("next"),
                     3 => Some("prev"),
                     4 => Some("like"),
+                    5 => Some("multitap"),
                     _ => None,
                 };
                 if let Some(act) = action {

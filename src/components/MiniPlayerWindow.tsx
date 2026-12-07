@@ -16,14 +16,7 @@ import { artistNames, cn } from '@/lib/utils';
  * Resizes the window down to a sleek widget and restores previous geometry on exit.
  */
 export function MiniPlayerWindow() {
-  const t = useT();
   const mini = useUi((s) => s.miniMode);
-  const setMini = useUi((s) => s.setMiniMode);
-  const track = usePlayer((s) => s.queue[s.index]);
-  const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
-  const showVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider;
-  const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
-  const toggleLike = useLibrary((s) => s.toggleLike);
   const prevGeom = useRef<{ width: number; height: number; maximized: boolean } | null>(null);
 
   useEffect(() => {
@@ -57,6 +50,17 @@ export function MiniPlayerWindow() {
   }, [mini]);
 
   if (!mini) return null;
+  return <MiniPlayerWindowInner />;
+}
+
+function MiniPlayerWindowInner() {
+  const t = useT();
+  const setMini = useUi((s) => s.setMiniMode);
+  const track = usePlayer((s) => s.queue[s.index]);
+  const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
+  const showVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider;
+  const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
+  const toggleLike = useLibrary((s) => s.toggleLike);
 
   return (
     <div className="fixed inset-0 z-[55] flex flex-col bg-[var(--bg)] text-[var(--fg)]">

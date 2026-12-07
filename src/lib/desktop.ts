@@ -5,6 +5,8 @@ import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
 import { translate } from '@/i18n';
 import { artistNames, artworkUrl } from './utils';
+import { createMultiTapHandler } from './multiTap';
+import type { HotkeyBinding } from './hotkey';
 
 const DEFAULT_DISCORD_CLIENT_ID = '1579568640817238017';
 
@@ -27,7 +29,19 @@ export function startDesktopIntegration(): () => void {
     syncClose(useSettings.getState().closeToTray);
 
     const syncGlobal = (v: boolean) => void invoke('set_global_shortcuts', { enabled: v }).catch(() => {});
-    syncGlobal(useSettings.getState().globalShortcuts);
+    const syncMultiTap = (enabled: boolean, key: HotkeyBinding | null) =>
+      void invoke('set_multitap_hotkey', enabled && key ? { mods: key.mods, vk: key.vk } : { mods: 0, vk: 0 }).catch(() => {});
+    const initSettings = useSettings.getState();
+    syncGlobal(initSettings.globalShortcuts);
+    syncMultiTap(initSettings.globalShortcuts, initSettings.mediaButtonKey);
+
+    const multiTap = createMultiTapHandler({
+      delayMs: 300,
+      onSingle: () => usePlayer.getState().togglePlay(),
+      onDouble: () => usePlayer.getState().next(true),
+      onTriple: () => usePlayer.getState().prev(),
+    });
+    cleanups.push(() => multiTap.reset());
 
     let lastTip = '';
     let lastRpcKey = '';
@@ -137,7 +151,12 @@ export function startDesktopIntegration(): () => void {
     cleanups.push(
       useSettings.subscribe((s, prev) => {
         if (s.closeToTray !== prev.closeToTray) syncClose(s.closeToTray);
-        if (s.globalShortcuts !== prev.globalShortcuts) syncGlobal(s.globalShortcuts);
+        if (s.globalShortcuts !== prev.globalShortcuts) {
+          syncGlobal(s.globalShortcuts);
+          syncMultiTap(s.globalShortcuts, s.mediaButtonKey);
+        } else if (s.mediaButtonKey !== prev.mediaButtonKey) {
+          syncMultiTap(s.globalShortcuts, s.mediaButtonKey);
+        }
         if (s.discordRpc !== prev.discordRpc || s.discordClientId !== prev.discordClientId) {
           pushPresence(true);
         }
@@ -149,6 +168,7 @@ export function startDesktopIntegration(): () => void {
       if (action === 'toggle') p.togglePlay();
       else if (action === 'next') p.next(true);
       else if (action === 'prev') p.prev();
+      else if (action === 'multitap') multiTap.tap();
       else if (action === 'like') {
         const cur = p.current();
         if (cur) {

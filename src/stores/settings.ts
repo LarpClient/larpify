@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { ProviderId } from '@/core/types';
 import type { ThemeId } from '@/theme/themes';
 import type { LayoutId } from '@/theme/layouts';
+import type { HotkeyBinding } from '@/lib/hotkey';
 
 export type Theme = 'dark' | 'light' | 'system';
 export type ShuffleMode = 'smart' | 'true';
@@ -32,6 +33,8 @@ export interface SettingsState {
   discordRpc: boolean;
   discordClientId: string;
   globalShortcuts: boolean;
+  /** Custom multi-tap media button (1x play/pause, 2x next, 3x prev). */
+  mediaButtonKey: HotkeyBinding | null;
   listenBrainzToken: string;
   lastFmApiKey: string;
   lastFmApiSecret: string;
@@ -71,6 +74,7 @@ export const useSettings = create<SettingsState>()(
       discordRpc: true,
       discordClientId: '',
       globalShortcuts: true,
+      mediaButtonKey: null,
       listenBrainzToken: '',
       lastFmApiKey: '',
       lastFmApiSecret: '',

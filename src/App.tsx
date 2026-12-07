@@ -5,13 +5,10 @@ import { WifiOff } from 'lucide-react';
 import { Sidebar, MobileNav } from '@/components/Sidebar';
 import { PlayerBar, MiniPlayer } from '@/components/PlayerBar';
 import { RightPanel } from '@/components/RightPanel';
-import { FullscreenPlayer } from '@/components/FullscreenPlayer';
 import { VideoHost } from '@/components/VideoHost';
 import { MenuHost } from '@/components/Menu';
 import { Toasts } from '@/components/Toasts';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
-import { LocalTrackEditorModal } from '@/components/LocalTrackEditorModal';
-import { LarpifyWrappedModal } from '@/components/LarpifyWrappedModal';
 import { NotificationBell } from '@/components/NotificationBell';
 import { checkWrappedTriggers } from '@/services/wrapped';
 import { SplashScreen } from '@/components/SplashScreen';
@@ -20,6 +17,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { useAuth } from '@/stores/auth';
+import { useNotifications } from '@/stores/notifications';
 import { registerMediaKeys, startClock, usePlayer } from '@/player/store';
 import { startSync } from '@/services/sync';
 import { currentProvider } from '@/services/provider';
@@ -34,9 +32,13 @@ import { ArtBackdrop, DynamicAccent } from '@/theme/DynamicTheme';
 import { ArtworkGlow } from '@/components/ArtworkGlow';
 import { TitleBar } from '@/components/TitleBar';
 import { NewPlaylistDialog, ShortcutsDialog, ShortcutRouterBridge } from '@/components/AppDialogs';
-import { CommandPalette } from '@/components/CommandPalette';
 import { MiniPlayerWindow } from '@/components/MiniPlayerWindow';
 import { UpdateDialog } from '@/components/UpdateDialog';
+
+const FullscreenPlayer = lazy(() => import('@/components/FullscreenPlayer').then((m) => ({ default: m.FullscreenPlayer })));
+const CommandPalette = lazy(() => import('@/components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+const LocalTrackEditorModal = lazy(() => import('@/components/LocalTrackEditorModal').then((m) => ({ default: m.LocalTrackEditorModal })));
+const LarpifyWrappedModal = lazy(() => import('@/components/LarpifyWrappedModal').then((m) => ({ default: m.LarpifyWrappedModal })));
 
 const Home = lazy(() => import('@/pages/Home'));
 const Search = lazy(() => import('@/pages/Search'));
@@ -129,6 +131,21 @@ function OfflineBanner() {
   );
 }
 
+function LazyModals() {
+  const fullscreen = useUi((s) => s.fullscreen);
+  const commandPalette = useUi((s) => s.commandPaletteOpen);
+  const localEditor = useUi((s) => s.localEditorFor);
+  const activeWrapped = useNotifications((s) => s.activeWrapped);
+  return (
+    <Suspense fallback={null}>
+      {fullscreen && <FullscreenPlayer />}
+      {commandPalette && <CommandPalette />}
+      {localEditor && <LocalTrackEditorModal />}
+      {activeWrapped && <LarpifyWrappedModal />}
+    </Suspense>
+  );
+}
+
 export default function App() {
   useTheme();
   const [splash, setSplash] = useState(() => !useSettings.getState().skipSplash);
@@ -200,13 +217,10 @@ export default function App() {
               {layout !== 'topbar' && <PlayerBar />}
               <MobileNav />
             </div>
-            <FullscreenPlayer />
+            <LazyModals />
             <MiniPlayerWindow />
-            <CommandPalette />
             <UpdateDialog />
             <PlaylistPicker />
-            <LocalTrackEditorModal />
-            <LarpifyWrappedModal />
             {!isTauri() && (
               <div className="fixed right-3 top-3 z-40">
                 <NotificationBell />

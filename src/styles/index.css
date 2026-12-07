@@ -125,6 +125,11 @@ img { -webkit-user-drag: none; }
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 1rem;
+  contain: layout style;
+}
+
+.track-row {
+  contain: layout style;
 }
 
 .btn-accent {

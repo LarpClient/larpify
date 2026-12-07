@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard } from 'lucide-react';
+import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard, X } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useSettings, type Theme } from '@/stores/settings';
 import { useAuth } from '@/stores/auth';
@@ -14,6 +14,7 @@ import { ThemePicker } from '@/theme/ThemePicker';
 import { LayoutPicker } from '@/theme/LayoutPicker';
 import { getTheme } from '@/theme/themes';
 import { env, isTauri } from '@/lib/platform';
+import { eventToHotkeyBinding, MEDIA_PLAY_PAUSE_BINDING } from '@/lib/hotkey';
 import { APP_VERSION, useUpdater } from '@/services/updater';
 import { useNotifications } from '@/stores/notifications';
 import { formatWrappedLabel } from '@/services/wrapped';
@@ -37,6 +38,101 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
         {hint && <div className="mt-0.5 max-w-xl text-sm text-[var(--fg-muted)]">{hint}</div>}
       </div>
       <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+function MediaButtonConfig() {
+  const t = useT();
+  const binding = useSettings((st) => st.mediaButtonKey);
+  const set = useSettings((st) => st.set);
+  const [recording, setRecording] = useState(false);
+
+  useEffect(() => {
+    if (!recording) return;
+    let active = true;
+    // Temporarily unregister the global hotkey while recording so the pressed key reaches the window.
+    void import('@tauri-apps/api/core')
+      .then(({ invoke }) => invoke('set_multitap_hotkey', { mods: 0, vk: 0 }))
+      .catch(() => {});
+
+    const restore = () => {
+      const cur = useSettings.getState();
+      const k = cur.globalShortcuts ? cur.mediaButtonKey : null;
+      void import('@tauri-apps/api/core')
+        .then(({ invoke }) => invoke('set_multitap_hotkey', k ? { mods: k.mods, vk: k.vk } : { mods: 0, vk: 0 }))
+        .catch(() => {});
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        active = false;
+        setRecording(false);
+        restore();
+        return;
+      }
+      const next = eventToHotkeyBinding(e);
+      if (!next) return;
+      active = false;
+      set({ mediaButtonKey: next });
+      setRecording(false);
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      if (active) restore();
+    };
+  }, [recording, set]);
+
+  return (
+    <div className="space-y-3 py-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="font-medium">{t('settings.mediaButton')}</div>
+          <div className="mt-0.5 max-w-xl text-sm text-[var(--fg-muted)]">{t('settings.mediaButtonHint')}</div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <kbd className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-sans text-xs font-semibold">
+            {recording ? t('settings.mediaButtonListening') : (binding?.label ?? t('settings.mediaButtonUnbound'))}
+          </kbd>
+          <button
+            type="button"
+            onClick={() => setRecording((r) => !r)}
+            className={recording ? 'btn-accent px-3 py-1.5 text-xs' : 'chip flex items-center gap-1.5 text-xs'}
+          >
+            <Keyboard className="h-3.5 w-3.5" />
+            {recording ? t('common.cancel') : t('settings.mediaButtonRecord')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRecording(false);
+              set({ mediaButtonKey: MEDIA_PLAY_PAUSE_BINDING });
+            }}
+            data-active={binding?.vk === MEDIA_PLAY_PAUSE_BINDING.vk && binding?.mods === 0}
+            className="chip text-xs data-[active=true]:!bg-[var(--accent)]"
+          >
+            {t('settings.mediaButtonPreset')}
+          </button>
+          {binding && (
+            <button
+              type="button"
+              aria-label={t('settings.mediaButtonClear')}
+              title={t('settings.mediaButtonClear')}
+              onClick={() => {
+                setRecording(false);
+                set({ mediaButtonKey: null });
+              }}
+              className="btn-ghost p-1.5 text-[var(--fg-muted)] hover:text-[var(--fg)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -205,6 +301,7 @@ export default function SettingsPage() {
             <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
               <Toggle checked={s.globalShortcuts} onChange={(v) => s.set({ globalShortcuts: v })} label={t('settings.globalShortcuts')} />
             </Row>
+            {s.globalShortcuts && <MediaButtonConfig />}
           </>
         )}
         <Row label={t('settings.listenBrainz')} hint={t('settings.listenBrainzHint')}>

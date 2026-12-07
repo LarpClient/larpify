@@ -9,7 +9,7 @@ export class TtlCache<V> {
 
   constructor(
     private ttlMs: number,
-    private maxEntries = 300,
+    private maxEntries = 150,
   ) {}
 
   get(key: string): V | undefined {
@@ -23,11 +23,17 @@ export class TtlCache<V> {
   }
 
   set(key: string, value: V): void {
+    const now = Date.now();
     if (this.store.size >= this.maxEntries) {
-      const oldest = this.store.keys().next().value;
-      if (oldest !== undefined) this.store.delete(oldest);
+      for (const [k, entry] of this.store) {
+        if (entry.expires < now) this.store.delete(k);
+      }
+      if (this.store.size >= this.maxEntries) {
+        const oldest = this.store.keys().next().value;
+        if (oldest !== undefined) this.store.delete(oldest);
+      }
     }
-    this.store.set(key, { value, expires: Date.now() + this.ttlMs });
+    this.store.set(key, { value, expires: now + this.ttlMs });
   }
 
   async wrap(key: string, fn: () => Promise<V>): Promise<V> {
