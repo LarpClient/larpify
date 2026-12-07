@@ -35,6 +35,7 @@ function csvCell(v: string | number | undefined): string {
 function trackReference(tr: Track): string {
   if (tr.source.kind === 'spotify') return tr.source.uri;
   if (tr.source.kind === 'local') return tr.source.path;
+  if (tr.source.kind === 'soundcloud') return tr.source.permalinkUrl ?? `https://soundcloud.com/tracks/${tr.source.trackId}`;
   return `https://music.youtube.com/watch?v=${tr.source.videoId}`;
 }
 

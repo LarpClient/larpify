@@ -1,6 +1,6 @@
 /** Provider-agnostic domain model used everywhere in Larpify. */
 
-export type ProviderId = 'ytmusic' | 'youtube-data' | 'spotify' | 'local';
+export type ProviderId = 'ytmusic' | 'youtube-data' | 'spotify' | 'local' | 'soundcloud';
 
 export interface ArtistRef {
   id?: string;
@@ -16,7 +16,8 @@ export interface AlbumRef {
 export type PlaybackSource =
   | { kind: 'youtube'; videoId: string }
   | { kind: 'spotify'; uri: string }
-  | { kind: 'local'; path: string; format?: string };
+  | { kind: 'local'; path: string; format?: string }
+  | { kind: 'soundcloud'; trackId: string; permalinkUrl?: string };
 
 export interface Track {
   /** Stable Larpify id: `${provider}:${externalId}` */
@@ -106,7 +107,7 @@ export interface Playlist {
   tracks: Track[];
   createdAt: string;
   updatedAt: string;
-  importedFrom?: 'spotify' | 'csv' | 'text';
+  importedFrom?: 'spotify' | 'soundcloud' | 'csv' | 'text';
 }
 
 export interface HistoryEntry {

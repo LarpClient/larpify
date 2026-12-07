@@ -1,15 +1,18 @@
 import { useNavigate } from 'react-router-dom';
-import { Play, ListEnd, ListMusic, Disc3, UserRound, Link2, Search } from 'lucide-react';
-import type { MusicLink, SpotifyLink } from '@/lib/ytLinks';
+import { Play, ListEnd, ListMusic, ListPlus, Disc3, UserRound, Link2, Search } from 'lucide-react';
+import type { MusicLink, SoundCloudLink, SpotifyLink } from '@/lib/ytLinks';
 import type { Album, Artist, RemotePlaylist, Track } from '@/core/types';
 import { useProvider } from '@/services/provider';
 import { getProvider } from '@/providers/registry';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
+import { resolveSoundCloudUrl } from '@/services/soundcloud';
 import { useAsync } from '@/lib/hooks';
 import { usePlayer } from '@/player/store';
+import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
 import { useT } from '@/i18n';
 import { Artwork } from './Artwork';
+import { TrackList } from './TrackRow';
 import { ErrorState, Skeleton } from './States';
 import { artistNames, formatTime } from '@/lib/utils';
 
@@ -34,7 +37,11 @@ function isSpotifyLink(link: MusicLink): link is SpotifyLink {
   return link.kind === 'spotify_track' || link.kind === 'spotify_album' || link.kind === 'spotify_playlist' || link.kind === 'spotify_artist';
 }
 
-/** Direct tile for a pasted YouTube / YouTube Music or Spotify link. */
+function isSoundCloudLink(link: MusicLink): link is SoundCloudLink {
+  return link.kind === 'soundcloud';
+}
+
+/** Direct tile for a pasted YouTube / YouTube Music, Spotify, or SoundCloud link. */
 export function LinkResult({ link }: { link: MusicLink }) {
   const t = useT();
   const navigate = useNavigate();
@@ -42,12 +49,19 @@ export function LinkResult({ link }: { link: MusicLink }) {
   const playTracks = usePlayer((s) => s.playTracks);
 
   const isSpotify = isSpotifyLink(link);
+  const isSoundCloud = isSoundCloudLink(link);
   const videoId = link.kind === 'video' ? link.videoId : null;
 
   const ytTrack = useAsync(
     () => (videoId && provider.getTrack ? provider.getTrack(videoId) : Promise.resolve(null)),
     [videoId, provider],
     !!videoId,
+  );
+
+  const scResolved = useAsync(
+    () => (isSoundCloud ? resolveSoundCloudUrl((link as SoundCloudLink).url) : Promise.resolve(null)),
+    [isSoundCloud ? (link as SoundCloudLink).url : ''],
+    isSoundCloud,
   );
 
   const spResolved = useAsync<ResolvedSpotify | null>(
@@ -104,11 +118,97 @@ export function LinkResult({ link }: { link: MusicLink }) {
   const shell = (children: React.ReactNode) => (
     <section className="animate-fade-in">
       <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold">
-        <Link2 className="h-5 w-5 accent-text" /> {isSpotify ? t('link.spotifyTitle') : t('link.title')}
+        <Link2 className="h-5 w-5 accent-text" /> {isSpotify ? t('link.spotifyTitle') : isSoundCloud ? t('link.soundcloudTitle') : t('link.title')}
       </h2>
       <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-[var(--surface-2)] p-4">{children}</div>
     </section>
   );
+
+  if (isSoundCloudLink(link)) {
+    if (scResolved.loading) {
+      return shell(<><Skeleton className="h-20 w-20" /><div className="flex-1 space-y-2"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-4 w-1/3" /></div></>);
+    }
+    if (scResolved.error) return <ErrorState error={scResolved.error} onRetry={scResolved.reload} />;
+    const res = scResolved.data;
+    if (!res) return shell(<p className="text-[var(--fg-muted)]">{t('link.notFound')}</p>);
+
+    if (res.kind === 'track' && res.track) {
+      const tr = res.track;
+      return shell(
+        <>
+          <Artwork src={tr.artwork} size={300} className="h-20 w-20 shadow-lg" />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#ff7700]">
+              SoundCloud · {tr.format === 'SC · 30s Go+' ? '30s preview (Go+)' : t('search.tracks')}
+            </div>
+            <div className="truncate font-display text-2xl font-bold">{tr.title}</div>
+            <div className="truncate text-sm text-[var(--fg-muted)]">
+              {artistNames(tr.artists)}{tr.durationSec ? ` • ${formatTime(tr.durationSec)}` : ''}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => playTracks([tr], 0)} className="btn-accent flex items-center gap-2 px-5 py-2.5">
+              <Play className="h-4 w-4" fill="currentColor" /> {t('link.play')}
+            </button>
+            <button
+              onClick={() => { usePlayer.getState().addToQueue([tr]); useUi.getState().toast(t('queue.added'), 'success'); }}
+              className="chip flex items-center gap-2"
+            >
+              <ListEnd className="h-4 w-4" /> {t('common.addToQueue')}
+            </button>
+            <button
+              onClick={() => useUi.getState().openPlaylistPicker([tr])}
+              className="chip flex items-center gap-2"
+            >
+              <ListPlus className="h-4 w-4" /> {t('common.addToPlaylist')}
+            </button>
+          </div>
+        </>,
+      );
+    }
+
+    return (
+      <div className="space-y-4">
+        {shell(
+          <>
+            <Artwork src={res.artwork} kind="playlist" size={300} className="h-20 w-20 shadow-lg" />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#ff7700]">
+                SoundCloud · {t('common.songs', { n: res.tracks.length })}
+              </div>
+              <div className="truncate font-display text-2xl font-bold">{res.title}</div>
+              {res.author && <div className="truncate text-sm text-[var(--fg-muted)]">{res.author}</div>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {res.tracks.length > 0 && (
+                <>
+                  <button onClick={() => playTracks(res.tracks, 0, res.title)} className="btn-accent flex items-center gap-2 px-5 py-2.5">
+                    <Play className="h-4 w-4" fill="currentColor" /> {t('link.play')}
+                  </button>
+                  <button
+                    onClick={() => {
+                      const p = useLibrary.getState().createPlaylist(res.title, res.tracks, {
+                        importedFrom: 'soundcloud',
+                        coverUrl: res.artwork,
+                      });
+                      useUi.getState().toast(t('playlist.created'), 'success');
+                      navigate(`/playlist/${p.id}`);
+                    }}
+                    className="chip flex items-center gap-2"
+                  >
+                    <ListMusic className="h-4 w-4" /> {t('playlist.saveCopy')}
+                  </button>
+                </>
+              )}
+            </div>
+          </>,
+        )}
+        {res.tracks.length > 0 && (
+          <TrackList tracks={res.tracks} contextLabel={res.title} showAlbum={false} />
+        )}
+      </div>
+    );
+  }
 
   if (isSpotifyLink(link)) {
     if (spResolved.loading) {

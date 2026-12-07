@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Upload, FileText, Link2, LogOut, Check, Heart, RefreshCw, Search, X, CheckSquare, Square, Layers, AlertCircle,
+  Upload, FileText, Link2, LogOut, Check, Heart, RefreshCw, Search, X, CheckSquare, Square, Layers, AlertCircle, Cloud,
 } from 'lucide-react';
 import { useT, errorKey } from '@/i18n';
 import { useProvider } from '@/services/provider';
@@ -13,6 +13,8 @@ import {
   spotifyToken, startSpotifyLogin, tracksFromCsv, tracksFromText, type ExternalTrack, type SpotifyPlaylistSummary,
 } from '@/services/spotifyImport';
 import { getSpotifyRedirectUri } from '@/services/spotifyAuth';
+import { isSoundCloudAvailable, resolveSoundCloudUrl } from '@/services/soundcloud';
+import { parseSoundCloudLink } from '@/lib/ytLinks';
 import { Artwork } from '@/components/Artwork';
 import { Spinner } from '@/components/States';
 import { cn } from '@/lib/utils';
@@ -64,9 +66,12 @@ export default function ImportPage() {
   const [summary, setSummary] = useState<BatchSummary | null>(null);
   const [text, setText] = useState('');
   const [textName, setTextName] = useState('');
+  const [scUrl, setScUrl] = useState('');
+  const [scMode, setScMode] = useState<'direct' | 'match'>('direct');
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const scAvailable = isSoundCloudAvailable();
 
   const hasClientId = spotifyConfigured() || Boolean(spotifyClientId.trim());
 
@@ -341,6 +346,87 @@ export default function ImportPage() {
         entries: [{ kind: 'playlist', id: p.id, name: p.name, matched: matched.length, total: ext.length, unmatched }],
         cancelled: controller.signal.aborted,
       });
+      useUi.getState().toast(t('import.done', { matched: matched.length, total: ext.length, name: p.name }), 'success');
+    } catch (e) {
+      setError(e instanceof Error && !('code' in e) ? e.message : t(errorKey(e)));
+    } finally {
+      setProgress(null);
+      abortRef.current = null;
+    }
+  };
+
+  const runSoundCloudImport = async () => {
+    const parsed = parseSoundCloudLink(scUrl);
+    if (!parsed) {
+      setError(t('link.notFound'));
+      return;
+    }
+    setError(null);
+    setSummary(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setProgress({ itemIndex: 1, itemTotal: 1, itemName: 'SoundCloud', phase: 'fetching', done: 0, total: 1 });
+    try {
+      const resolved = await resolveSoundCloudUrl(parsed.url);
+      if (!resolved.tracks.length) throw new Error(t('search.noResults', { q: resolved.title }));
+
+      if (scMode === 'direct') {
+        const p = useLibrary.getState().createPlaylist(resolved.title, resolved.tracks, {
+          importedFrom: 'soundcloud',
+          coverUrl: resolved.artwork,
+        });
+        setSummary({
+          entries: [
+            {
+              kind: 'playlist',
+              id: p.id,
+              name: p.name,
+              image: p.coverUrl,
+              matched: resolved.tracks.length,
+              total: resolved.tracks.length,
+              unmatched: [],
+            },
+          ],
+        });
+        setScUrl('');
+        useUi.getState().toast(
+          t('import.done', { matched: resolved.tracks.length, total: resolved.tracks.length, name: p.name }),
+          'success',
+        );
+        return;
+      }
+
+      const ext: ExternalTrack[] = resolved.tracks.map((tr) => ({
+        title: tr.title,
+        artists: tr.artists.map((a) => a.name),
+        durationMs: tr.durationSec ? tr.durationSec * 1000 : undefined,
+      }));
+      setProgress({ itemIndex: 1, itemTotal: 1, itemName: resolved.title, phase: 'matching', done: 0, total: ext.length });
+      const { matched, unmatched } = await matchAll(
+        provider,
+        ext,
+        (done, total) => setProgress({ itemIndex: 1, itemTotal: 1, itemName: resolved.title, phase: 'matching', done, total }),
+        controller.signal,
+      );
+      const p = useLibrary.getState().createPlaylist(resolved.title, matched, {
+        importedFrom: 'soundcloud',
+        coverUrl: resolved.artwork,
+      });
+      setSummary({
+        entries: [
+          {
+            kind: 'playlist',
+            id: p.id,
+            name: p.name,
+            image: p.coverUrl,
+            matched: matched.length,
+            total: ext.length,
+            unmatched,
+          },
+        ],
+        cancelled: controller.signal.aborted,
+      });
+      setScUrl('');
       useUi.getState().toast(t('import.done', { matched: matched.length, total: ext.length, name: p.name }), 'success');
     } catch (e) {
       setError(e instanceof Error && !('code' in e) ? e.message : t(errorKey(e)));
@@ -647,6 +733,52 @@ export default function ImportPage() {
               })}
             </div>
           </div>
+        )}
+      </section>
+
+      <section className="card space-y-3 p-5">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+          <Cloud className="h-5 w-5 text-[#ff7700]" /> {t('import.soundcloud')}
+        </h2>
+        <p className="text-sm text-[var(--fg-muted)]">
+          {scAvailable ? t('import.soundcloudHint') : t('import.soundcloudDesktopOnly')}
+        </p>
+        {scAvailable && (
+          <>
+            <input
+              className="input text-sm"
+              value={scUrl}
+              onChange={(e) => setScUrl(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !busy && scUrl.trim()) void runSoundCloudImport(); }}
+              placeholder={t('import.soundcloudPlaceholder')}
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-active={scMode === 'direct'}
+                onClick={() => setScMode('direct')}
+                className="chip text-xs"
+              >
+                {t('import.soundcloudDirect')}
+              </button>
+              <button
+                type="button"
+                data-active={scMode === 'match'}
+                onClick={() => setScMode('match')}
+                className="chip text-xs"
+              >
+                {t('import.soundcloudMatch')}
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={busy || !scUrl.trim()}
+              onClick={() => void runSoundCloudImport()}
+              className="btn-accent px-5 py-2 text-sm disabled:opacity-50"
+            >
+              {t('import.start')}
+            </button>
+          </>
         )}
       </section>
 

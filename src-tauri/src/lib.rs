@@ -8,6 +8,7 @@ mod audio_session;
 mod discord;
 mod hotkeys;
 mod local_files;
+mod soundcloud;
 
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -618,6 +619,21 @@ async fn read_local_lrc(audio_path: String) -> Result<Option<String>, String> {
         .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn sc_resolve(url: String) -> Result<soundcloud::ScResolveResult, String> {
+    soundcloud::resolve(&CLIENT, &url).await
+}
+
+#[tauri::command]
+async fn sc_search(query: String, limit: Option<u32>) -> Result<Vec<soundcloud::ScTrackDto>, String> {
+    soundcloud::search_tracks(&CLIENT, &query, limit.unwrap_or(20)).await
+}
+
+#[tauri::command]
+async fn sc_stream(track_id: u64) -> Result<soundcloud::ScStreamInfo, String> {
+    soundcloud::resolve_stream(&CLIENT, track_id).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let Some(show_event) = single_instance::acquire() else {
@@ -642,7 +658,10 @@ pub fn run() {
             pick_local_files,
             scan_local_folder,
             inspect_local_files,
-            read_local_lrc
+            read_local_lrc,
+            sc_resolve,
+            sc_search,
+            sc_stream
         ])
         .setup(move |app| {
             if cfg!(debug_assertions) {

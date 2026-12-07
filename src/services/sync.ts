@@ -38,7 +38,9 @@ export const rowTrack = (r: TrackRow): Track => {
       ? { kind: 'spotify', uri: r.external_id.startsWith('spotify:') ? r.external_id : `spotify:track:${r.external_id}` }
       : r.provider === 'local'
         ? { kind: 'local', path: r.external_id }
-        : { kind: 'youtube', videoId: r.external_id };
+        : r.provider === 'soundcloud'
+          ? { kind: 'soundcloud', trackId: r.external_id }
+          : { kind: 'youtube', videoId: r.external_id };
   return {
     id: r.id,
     provider: r.provider as Track['provider'],

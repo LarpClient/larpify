@@ -94,32 +94,34 @@ function Main() {
     ref.current?.scrollTo({ top: 0 });
   }, [location.pathname]);
   return (
-    <main ref={ref} className="main-view card scroll-area relative min-w-0 flex-1 overflow-x-hidden">
-      <ArtworkGlow />
-      <div key={location.pathname} className="cozy-page relative">
-      <ErrorBoundary key={location.pathname}>
-        <Suspense fallback={<div className="flex h-64 items-center justify-center"><Spinner /></div>}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/search" element={<Search />} />
-            <Route path="/library" element={<Library />} />
-            <Route path="/album/:id" element={<Album />} />
-            <Route path="/artist/:id" element={<Artist />} />
-            <Route path="/playlist/:id" element={<Playlist />} />
-            <Route path="/remote-playlist/:provider/:id" element={<RemotePlaylist />} />
-            <Route path="/liked" element={<Liked />} />
-            <Route path="/history" element={<History />} />
-            <Route path="/stats" element={<Stats />} />
-            <Route path="/import" element={<Import />} />
-            <Route path="/local" element={<LocalFiles />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/auth" element={<Auth />} />
-            <Route path="*" element={<Home />} />
-          </Routes>
-        </Suspense>
-      </ErrorBoundary>
-      </div>
-    </main>
+    <div className="main-view card relative min-w-0 flex-1 overflow-hidden">
+      <main ref={ref} className="scroll-area relative h-full w-full overflow-x-hidden">
+        <ArtworkGlow />
+        <div key={location.pathname} className="cozy-page relative">
+        <ErrorBoundary key={location.pathname}>
+          <Suspense fallback={<div className="flex h-64 items-center justify-center"><Spinner /></div>}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/search" element={<Search />} />
+              <Route path="/library" element={<Library />} />
+              <Route path="/album/:id" element={<Album />} />
+              <Route path="/artist/:id" element={<Artist />} />
+              <Route path="/playlist/:id" element={<Playlist />} />
+              <Route path="/remote-playlist/:provider/:id" element={<RemotePlaylist />} />
+              <Route path="/liked" element={<Liked />} />
+              <Route path="/history" element={<History />} />
+              <Route path="/stats" element={<Stats />} />
+              <Route path="/import" element={<Import />} />
+              <Route path="/local" element={<LocalFiles />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/auth" element={<Auth />} />
+              <Route path="*" element={<Home />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
+        </div>
+      </main>
+    </div>
   );
 }
 

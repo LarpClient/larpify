@@ -493,6 +493,14 @@ export const en = {
   'import.openLiked': 'Open Liked Songs',
   'import.batchDone': 'Imported {items} items · {matched}/{total} songs',
   'import.cancelled': 'Import cancelled — already imported items were kept.',
+  'link.soundcloudTitle': 'SoundCloud link',
+  'search.soundcloud': 'SoundCloud',
+  'import.soundcloud': 'SoundCloud',
+  'import.soundcloudHint': 'Paste a SoundCloud playlist, set, profile, /likes, or track URL. Free tracks, remixes & unreleased uploads stream directly from SoundCloud and mix into any Larpify playlist.',
+  'import.soundcloudPlaceholder': 'https://soundcloud.com/artist/sets/playlist-name or /username/likes',
+  'import.soundcloudDirect': 'Keep as native SoundCloud tracks (recommended for remixes / unreleased)',
+  'import.soundcloudMatch': 'Match against active catalog (Spotify / YouTube)',
+  'import.soundcloudDesktopOnly': 'Direct SoundCloud streaming & import is available in the Larpify desktop app.',
 } as const;
 
 export type MessageKey = keyof typeof en;

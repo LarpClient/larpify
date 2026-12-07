@@ -14,7 +14,9 @@ import { usePlayer } from '@/player/store';
 import { artistNames, cn } from '@/lib/utils';
 import { parseMusicLink } from '@/lib/ytLinks';
 import { LinkResult } from '@/components/LinkResult';
+import { isSoundCloudAvailable, searchSoundCloudTracks } from '@/services/soundcloud';
 
+type FilterTab = SearchFilter | 'soundcloud';
 const FILTERS: SearchFilter[] = ['all', 'tracks', 'albums', 'artists', 'playlists'];
 
 export default function Search() {
@@ -27,7 +29,10 @@ export default function Search() {
     if ((location.state as { pasted?: number } | null)?.pasted) setInput(params.get('q') ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
-  const filter = (params.get('f') as SearchFilter) || 'all';
+  const rawFilter = (params.get('f') as FilterTab) || 'all';
+  const scEnabled = isSoundCloudAvailable();
+  const filter: FilterTab = rawFilter === 'soundcloud' && !scEnabled ? 'all' : rawFilter;
+  const isScFilter = filter === 'soundcloud';
   const q = useDebounced(input.trim(), 350);
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -53,8 +58,17 @@ export default function Search() {
 
   const suggestQuery = useDebounced(input, 150);
   const link = useMemo(() => parseMusicLink(input), [input]);
-  const results = useAsync(() => provider.search(q, filter), [q, filter, provider], q.length > 0 && !link);
-  const suggestions = useAsync(() => provider.suggestions?.(suggestQuery) ?? Promise.resolve([]), [suggestQuery, provider], focused && input.trim().length > 1 && !!provider.suggestions && !link);
+  const results = useAsync(
+    () => provider.search(q, (isScFilter ? 'all' : filter) as SearchFilter),
+    [q, filter, isScFilter, provider],
+    q.length > 0 && !link && !isScFilter,
+  );
+  const scResults = useAsync(
+    () => searchSoundCloudTracks(q, 25),
+    [q],
+    q.length > 0 && !link && isScFilter,
+  );
+  const suggestions = useAsync(() => provider.suggestions?.(suggestQuery) ?? Promise.resolve([]), [suggestQuery, provider], focused && input.trim().length > 1 && !!provider.suggestions && !link && !isScFilter);
 
   const libraryMatches = useMemo(() => {
     const needle = q.toLowerCase();
@@ -88,11 +102,11 @@ export default function Search() {
   const hasLibraryHits = showLibTracks || showLibPlaylists || showLibAlbums || showLibArtists;
 
   useEffect(() => {
-    if (results.data && q) addRecent(q);
+    if ((results.data || scResults.data) && q) addRecent(q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results.data]);
+  }, [results.data, scResults.data]);
 
-  const setFilter = (f: SearchFilter) => {
+  const setFilter = (f: FilterTab) => {
     const next = new URLSearchParams(params);
     next.set('f', f);
     setParams(next, { replace: true });
@@ -100,7 +114,10 @@ export default function Search() {
 
   const data = results.data;
   const empty = data && !data.tracks.length && !data.albums.length && !data.artists.length && !data.playlists.length;
-  const filters = FILTERS.filter((f) => f === 'all' || f === 'tracks' || (f === 'albums' ? provider.capabilities.albums : f === 'artists' ? true : provider.capabilities.remotePlaylists));
+  const filters: FilterTab[] = [
+    ...FILTERS.filter((f) => f === 'all' || f === 'tracks' || (f === 'albums' ? provider.capabilities.albums : f === 'artists' ? true : provider.capabilities.remotePlaylists)),
+    ...(scEnabled ? (['soundcloud'] as const) : []),
+  ];
 
   return (
     <div className="px-4 pb-10 pt-6 sm:px-6">
@@ -198,10 +215,19 @@ export default function Search() {
             )}
           </section>
         )}
-        {q && results.loading && !data && (filter === 'tracks' ? <ListSkeleton /> : <><ListSkeleton rows={4} /><ShelfSkeleton /></>)}
-        {q && !!results.error && <ErrorState error={results.error} onRetry={results.reload} />}
-        {q && empty && !hasLibraryHits && !results.loading && <p className="py-10 text-center text-[var(--fg-muted)]">{t('search.noResults', { q })}</p>}
-        {data && !empty && (
+        {q && isScFilter && scResults.loading && !scResults.data && <ListSkeleton />}
+        {q && isScFilter && !!scResults.error && <ErrorState error={scResults.error} onRetry={scResults.reload} />}
+        {q && isScFilter && scResults.data && (
+          scResults.data.length > 0 ? (
+            <TrackList tracks={scResults.data} showAlbum={false} contextLabel={`SoundCloud · ${q}`} />
+          ) : (
+            <p className="py-10 text-center text-[var(--fg-muted)]">{t('search.noResults', { q })}</p>
+          )
+        )}
+        {q && !isScFilter && results.loading && !data && (filter === 'tracks' ? <ListSkeleton /> : <><ListSkeleton rows={4} /><ShelfSkeleton /></>)}
+        {q && !isScFilter && !!results.error && <ErrorState error={results.error} onRetry={results.reload} />}
+        {q && !isScFilter && empty && !hasLibraryHits && !results.loading && <p className="py-10 text-center text-[var(--fg-muted)]">{t('search.noResults', { q })}</p>}
+        {!isScFilter && data && !empty && (
           <div className={cn('space-y-8 transition-opacity', results.loading && 'opacity-60')}>
             {filter === 'all' && (
               <>

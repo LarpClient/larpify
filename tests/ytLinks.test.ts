@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseMusicLink, parseSpotifyLink, parseYouTubeLink } from '@/lib/ytLinks';
+import { parseMusicLink, parseSoundCloudLink, parseSpotifyLink, parseYouTubeLink } from '@/lib/ytLinks';
+import { mapSoundCloudTrack } from '@/services/soundcloud';
 
 describe('parseYouTubeLink', () => {
   it('parses watch, short and youtu.be links', () => {
@@ -45,5 +46,59 @@ describe('parseSpotifyLink & parseMusicLink', () => {
     expect(parseMusicLink('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT')?.kind).toBe('spotify_track');
     expect(parseMusicLink('https://youtu.be/4D7u5KF7SP8')?.kind).toBe('video');
     expect(parseSpotifyLink('https://open.spotify.com/track/invalid')).toBeNull();
+  });
+});
+
+describe('parseSoundCloudLink & mapSoundCloudTrack', () => {
+  it('parses SoundCloud tracks, sets, likes, mobile links, shortlinks, and secret_token', () => {
+    expect(parseSoundCloudLink('https://soundcloud.com/sentino/blackberry?utm_source=x')).toEqual({
+      kind: 'soundcloud',
+      url: 'https://soundcloud.com/sentino/blackberry',
+    });
+    expect(parseSoundCloudLink('https://m.soundcloud.com/artist/sets/unreleased')).toEqual({
+      kind: 'soundcloud',
+      url: 'https://soundcloud.com/artist/sets/unreleased',
+    });
+    expect(parseSoundCloudLink('https://on.soundcloud.com/AbCdEf123')).toEqual({
+      kind: 'soundcloud',
+      url: 'https://on.soundcloud.com/AbCdEf123',
+    });
+    expect(parseSoundCloudLink('https://soundcloud.com/u/leak?secret_token=s-xyz&si=1')).toEqual({
+      kind: 'soundcloud',
+      url: 'https://soundcloud.com/u/leak?secret_token=s-xyz',
+    });
+    expect(parseMusicLink('https://soundcloud.com/user/likes')).toEqual({
+      kind: 'soundcloud',
+      url: 'https://soundcloud.com/user/likes',
+    });
+    expect(parseSoundCloudLink('https://soundcloud.com/discover')).toBeNull();
+    expect(parseSoundCloudLink('https://soundcloud.com/')).toBeNull();
+  });
+
+  it('maps SoundCloud track DTOs with native source and Go+ badge', () => {
+    const tr = mapSoundCloudTrack({
+      id: '2432916693',
+      title: 'Sentino - BlackBerry',
+      artist: 'mxd',
+      artwork: 'https://i1.sndcdn.com/artworks-1-t500x500.jpg',
+      durationSec: 223,
+      permalinkUrl: 'https://soundcloud.com/mxd/blackberry',
+      snipped: false,
+    });
+    expect(tr.id).toBe('soundcloud:2432916693');
+    expect(tr.source).toEqual({
+      kind: 'soundcloud',
+      trackId: '2432916693',
+      permalinkUrl: 'https://soundcloud.com/mxd/blackberry',
+    });
+    expect(tr.format).toBe('SoundCloud');
+
+    const goPlus = mapSoundCloudTrack({
+      id: '99',
+      title: 'Go+ Track',
+      artist: 'Artist',
+      snipped: true,
+    });
+    expect(goPlus.format).toBe('SC · 30s Go+');
   });
 });

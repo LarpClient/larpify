@@ -495,4 +495,12 @@ export const pl: Record<MessageKey, string> = {
   'import.openLiked': 'Otwórz Polubione utwory',
   'import.batchDone': 'Zaimportowano {items} elem. · {matched}/{total} utworów',
   'import.cancelled': 'Import przerwany — już zaimportowane pozycje zostały zachowane.',
+  'link.soundcloudTitle': 'Link z SoundCloud',
+  'search.soundcloud': 'SoundCloud',
+  'import.soundcloud': 'SoundCloud',
+  'import.soundcloudHint': 'Wklej link do playlisty/setu, profilu, /likes albo utworu z SoundCloud. Darmowe utwory, remixy i leaki grają bezpośrednio z SoundCloud i możesz je mieszać w dowolnej playliście.',
+  'import.soundcloudPlaceholder': 'https://soundcloud.com/artysta/sets/nazwa-playlisty lub /uzytkownik/likes',
+  'import.soundcloudDirect': 'Zachowaj jako natywne utwory SoundCloud (zalecane dla remixów / unreleased)',
+  'import.soundcloudMatch': 'Dopasuj do aktywnego katalogu (Spotify / YouTube)',
+  'import.soundcloudDesktopOnly': 'Bezpośrednie słuchanie i import z SoundCloud działa w aplikacji desktopowej Larpify.',
 };

@@ -108,7 +108,9 @@ export const TrackRow = memo(function TrackRow({
                   'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
                   track.format.startsWith('FLAC') || track.format.startsWith('WAV') || track.format.startsWith('AIFF')
                     ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
-                    : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
+                    : track.format === 'SoundCloud' || track.format.startsWith('SC ·')
+                      ? 'bg-[#ff7700]/15 text-[#ff8822] ring-1 ring-inset ring-[#ff7700]/35'
+                      : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
                 )}
               >
                 {track.format}

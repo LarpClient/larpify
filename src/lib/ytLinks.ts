@@ -11,7 +11,9 @@ export type SpotifyLink =
   | { kind: 'spotify_playlist'; id: string; url: string }
   | { kind: 'spotify_artist'; id: string; url: string };
 
-export type MusicLink = YtLink | SpotifyLink;
+export type SoundCloudLink = { kind: 'soundcloud'; url: string };
+
+export type MusicLink = YtLink | SpotifyLink | SoundCloudLink;
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
@@ -84,6 +86,39 @@ export function parseSpotifyLink(input: string): SpotifyLink | null {
   return null;
 }
 
+const SC_NON_CONTENT = new Set([
+  'discover', 'feed', 'stream', 'search', 'upload', 'you', 'settings', 'notifications',
+  'messages', 'charts', 'pro', 'go', 'jobs', 'pages', 'terms-of-use', 'imprint',
+]);
+
+export function parseSoundCloudLink(input: string): SoundCloudLink | null {
+  const raw = input.trim();
+  if (!raw || /\s/.test(raw)) return null;
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (host !== 'soundcloud.com' && host !== 'www.soundcloud.com' && host !== 'm.soundcloud.com' && host !== 'on.soundcloud.com') {
+    return null;
+  }
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (!parts.length) return null;
+  if (host !== 'on.soundcloud.com' && SC_NON_CONTENT.has(parts[0].toLowerCase())) {
+    return null;
+  }
+  // Keep only secret_token if present (for unlisted/private SoundCloud shares).
+  const secret = url.searchParams.get('secret_token');
+  const cleanHost = host === 'on.soundcloud.com' ? 'on.soundcloud.com' : 'soundcloud.com';
+  const cleanPath = `/${parts.join('/')}`;
+  const cleanUrl = secret
+    ? `https://${cleanHost}${cleanPath}?secret_token=${encodeURIComponent(secret)}`
+    : `https://${cleanHost}${cleanPath}`;
+  return { kind: 'soundcloud', url: cleanUrl };
+}
+
 export function parseMusicLink(input: string): MusicLink | null {
-  return parseYouTubeLink(input) ?? parseSpotifyLink(input);
+  return parseYouTubeLink(input) ?? parseSpotifyLink(input) ?? parseSoundCloudLink(input);
 }
