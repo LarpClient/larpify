@@ -20,11 +20,18 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
     { label: t('common.addToPlaylist'), icon: ListPlus, onClick: () => ui.openPlaylistPicker([track]) },
     { label: liked ? t('common.unlike') : t('common.like'), icon: liked ? HeartOff : Heart, onClick: () => useLibrary.getState().toggleLike(track) },
   ];
-  if (track.source.kind !== 'local') {
+  if (track.source.kind === 'local') {
+    items.push({
+      label: t('local.assignArtist'),
+      icon: UserRound,
+      onClick: () => ui.openLocalEditor([track]),
+      divider: true,
+    });
+  } else {
     items.push({ label: t('common.startRadio'), icon: Radio, onClick: () => void usePlayer.getState().playRadio(track), divider: true });
   }
   const artist = track.artists.find((a) => a.id);
-  if (artist?.id && (track.provider === 'ytmusic' || track.provider === 'spotify')) {
+  if (artist?.id && (track.provider === 'ytmusic' || track.provider === 'spotify' || track.provider === 'local')) {
     items.push({ label: t('common.goToArtist'), icon: UserRound, onClick: () => navigate(`/artist/${artist.id}`) });
   }
   if (track.album?.id) items.push({ label: t('common.goToAlbum'), icon: Disc3, onClick: () => navigate(`/album/${track.album!.id}`) });

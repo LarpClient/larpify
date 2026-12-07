@@ -18,6 +18,7 @@ interface UiState {
   commandPaletteOpen: boolean;
   toasts: Toast[];
   playlistPickerFor: import('@/core/types').Track[] | null;
+  localEditorFor: import('@/core/types').Track[] | null;
   newPlaylistOpen: boolean;
   shortcutsOpen: boolean;
   setNewPlaylistOpen: (v: boolean) => void;
@@ -36,6 +37,7 @@ interface UiState {
   toast: (message: string, tone?: Toast['tone'], action?: Toast['action']) => void;
   dismiss: (id: string) => void;
   openPlaylistPicker: (tracks: import('@/core/types').Track[] | null) => void;
+  openLocalEditor: (tracks: import('@/core/types').Track[] | null) => void;
 }
 
 export const useUi = create<UiState>()((set, get) => ({
@@ -46,6 +48,7 @@ export const useUi = create<UiState>()((set, get) => ({
   commandPaletteOpen: false,
   toasts: [],
   playlistPickerFor: null,
+  localEditorFor: null,
   newPlaylistOpen: false,
   shortcutsOpen: false,
   setNewPlaylistOpen: (v) => set(v ? { newPlaylistOpen: true } : { newPlaylistOpen: false, newPlaylistDraft: null }),
@@ -71,4 +74,5 @@ export const useUi = create<UiState>()((set, get) => ({
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
   openPlaylistPicker: (tracks) => set({ playlistPickerFor: tracks }),
+  openLocalEditor: (tracks) => set({ localEditorFor: tracks }),
 }));

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
+import pkg from '../../package.json';
 
-export const APP_VERSION = '0.1.8';
+export const APP_VERSION: string = pkg.version;
 export const GITHUB_REPO = 'LarpClient/larpify';
 
 export interface UpdateInfo {

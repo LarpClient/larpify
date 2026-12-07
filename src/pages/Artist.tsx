@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ProviderError } from '@/providers/types';
 import { useLocation, useParams } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -41,11 +41,24 @@ export default function ArtistPage() {
     return provider.getArtist!(id);
   }, [id, hintName, provider], !!provider.getArtist);
   const following = useLibrary((s) => s.artists.some((a) => a.artist.id === id));
+  const localTracks = useLibrary((s) => s.localTracks);
   const toggleArtist = useLibrary((s) => s.toggleArtist);
   const color = useDominantColor(data?.artist.artwork);
   const [showAll, setShowAll] = useState(false);
   const [disco, setDisco] = useState<MediaItem[] | null>(null);
   const [discoLoading, setDiscoLoading] = useState(false);
+
+  const artistLocalTracks = useMemo(() => {
+    const artistName = data?.artist.name?.trim().toLowerCase();
+    const resolvedId = data?.artist.id;
+    return localTracks.filter((tr) =>
+      tr.artists.some(
+        (a) =>
+          (a.id && (a.id === id || (resolvedId && a.id === resolvedId))) ||
+          (artistName && a.name.trim().toLowerCase() === artistName),
+      ),
+    );
+  }, [localTracks, id, data?.artist.id, data?.artist.name]);
 
   if (!provider.getArtist) return <ErrorState error={new ProviderError('unsupported', 'unsupported')} />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
@@ -88,6 +101,12 @@ export default function ArtistPage() {
             {data.topTracks.length > 5 && (
               <button onClick={() => setShowAll((v) => !v)} className="btn-ghost mt-2 px-3 py-1.5 text-sm font-semibold">{showAll ? '−' : t('common.seeAll')}</button>
             )}
+          </section>
+        )}
+        {artistLocalTracks.length > 0 && (
+          <section>
+            <h2 className="mb-3 font-display text-2xl font-bold">{t('artist.localFiles')}</h2>
+            <TrackList tracks={artistLocalTracks} contextLabel={`${data.artist.name} · ${t('local.title')}`} />
           </section>
         )}
         {disco ? (

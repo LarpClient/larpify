@@ -10,6 +10,7 @@ import { VideoHost } from '@/components/VideoHost';
 import { MenuHost } from '@/components/Menu';
 import { Toasts } from '@/components/Toasts';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
+import { LocalTrackEditorModal } from '@/components/LocalTrackEditorModal';
 import { SplashScreen } from '@/components/SplashScreen';
 import { Spinner } from '@/components/States';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -172,6 +173,7 @@ export default function App() {
             <CommandPalette />
             <UpdateDialog />
             <PlaylistPicker />
+            <LocalTrackEditorModal />
             <NewPlaylistDialog />
             <ShortcutsDialog />
             <ShortcutRouterBridge />

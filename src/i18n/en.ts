@@ -387,6 +387,13 @@ export const en = {
   'local.hint': 'Add a folder or drop FLAC, WAV, MP3, OGG, OPUS, M4A files here. Full lossless FLAC (up to 24-bit/192kHz) plays directly from disk with zero transcoding and works with playlists, queue & synced lyrics.',
   'local.addedCount': 'Added {n} local tracks',
   'local.rescanDone': 'Folders rescanned (+{n} new)',
+  'local.assignArtist': 'Assign artist / edit',
+  'local.artistLabel': 'Artist',
+  'local.artistPlaceholder': 'Search catalog artist or type any name…',
+  'local.linkedArtist': 'Linked to artist page: {name}',
+  'local.keepExisting': 'Leave blank to keep existing',
+  'local.savedMeta': 'Track metadata saved',
+  'artist.localFiles': 'Local files',
 } as const;
 
 export type MessageKey = keyof typeof en;

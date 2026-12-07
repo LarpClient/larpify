@@ -56,6 +56,7 @@ interface LibraryState {
   addRecentSearch: (q: string) => void;
   clearRecentSearches: () => void;
   addLocalTracks: (tracks: Track[]) => number;
+  updateLocalTracks: (ids: string[], patch: Partial<Pick<Track, 'title' | 'artists' | 'album' | 'artwork'>>) => void;
   removeLocalTrack: (id: string) => void;
   removeManyLocalTracks: (ids: string[]) => void;
   addLocalFolder: (dir: string) => void;
@@ -188,11 +189,34 @@ export const useLibrary = create<LibraryState>()(
           const existing = new Map(get().localTracks.map((t) => [t.id, t]));
           let added = 0;
           for (const t of tracks) {
-            if (!existing.has(t.id)) added++;
-            existing.set(t.id, t);
+            const prev = existing.get(t.id);
+            if (!prev) {
+              added++;
+              existing.set(t.id, t);
+            } else {
+              // Preserve user-edited metadata (title, artists, album, artwork) on rescan.
+              existing.set(t.id, {
+                ...prev,
+                durationSec: prev.durationSec ?? t.durationSec,
+                format: t.format ?? prev.format,
+                source: t.source,
+              });
+            }
           }
           set({ localTracks: Array.from(existing.values()) });
           return added;
+        },
+        updateLocalTracks: (ids, patch) => {
+          const target = new Set(ids);
+          if (!target.size) return;
+          const apply = (t: Track): Track => (target.has(t.id) ? { ...t, ...patch } : t);
+          set({
+            localTracks: get().localTracks.map(apply),
+            liked: get().liked.map((l) => (target.has(l.track.id) ? { ...l, track: apply(l.track) } : l)),
+            playlists: get().playlists.map((p) =>
+              p.tracks.some((t) => target.has(t.id)) ? { ...p, tracks: p.tracks.map(apply), updatedAt: now() } : p,
+            ),
+          });
         },
         removeLocalTrack: (id) => set({ localTracks: get().localTracks.filter((t) => t.id !== id) }),
         removeManyLocalTracks: (ids) => {

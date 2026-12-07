@@ -190,28 +190,28 @@ export default function LocalFiles() {
         <div className="flex flex-wrap items-center gap-2">
           {localTracks.length > 0 && (
             <>
-              <button onClick={() => playAll(false)} className="btn-primary flex items-center gap-2">
-                <Play className="h-4 w-4" fill="currentColor" /> {t('common.play')}
+              <button onClick={() => playAll(false)} className="btn-primary flex items-center gap-2 px-5 py-2 text-sm font-semibold">
+                <Play className="h-4 w-4 shrink-0" fill="currentColor" /> {t('common.play')}
               </button>
-              <button onClick={() => playAll(true)} className="btn-ghost flex items-center gap-2 border border-[var(--border)]">
-                <Shuffle className="h-4 w-4" /> {t('common.shuffle')}
+              <button onClick={() => playAll(true)} className="btn-ghost flex items-center gap-2 border border-[var(--border)] px-4 py-2 text-sm font-medium">
+                <Shuffle className="h-4 w-4 shrink-0" /> {t('common.shuffle')}
               </button>
             </>
           )}
-          <button onClick={() => void handleAddFolder()} disabled={busy} className="btn-ghost flex items-center gap-2 border border-[var(--border)]">
-            <FolderPlus className="h-4 w-4" /> {t('local.addFolder')}
+          <button onClick={() => void handleAddFolder()} disabled={busy} className="btn-ghost flex items-center gap-2 border border-[var(--border)] px-4 py-2 text-sm font-medium">
+            <FolderPlus className="h-4 w-4 shrink-0" /> {t('local.addFolder')}
           </button>
-          <button onClick={() => void handleAddFiles()} disabled={busy} className="btn-ghost flex items-center gap-2 border border-[var(--border)]">
-            <FileAudio className="h-4 w-4" /> {t('local.addFiles')}
+          <button onClick={() => void handleAddFiles()} disabled={busy} className="btn-ghost flex items-center gap-2 border border-[var(--border)] px-4 py-2 text-sm font-medium">
+            <FileAudio className="h-4 w-4 shrink-0" /> {t('local.addFiles')}
           </button>
           {desktop && localFolders.length > 0 && (
-            <button onClick={() => void handleRescan()} disabled={busy} className="btn-ghost flex items-center gap-2 border border-[var(--border)]" title={t('local.rescan')}>
-              <RefreshCw className={cn('h-4 w-4', busy && 'animate-spin')} /> {t('local.rescan')}
+            <button onClick={() => void handleRescan()} disabled={busy} className="btn-ghost flex items-center gap-2 border border-[var(--border)] px-4 py-2 text-sm font-medium" title={t('local.rescan')}>
+              <RefreshCw className={cn('h-4 w-4 shrink-0', busy && 'animate-spin')} /> {t('local.rescan')}
             </button>
           )}
           {localTracks.length > 0 && (
-            <button onClick={clearLocalTracks} className="btn-ghost flex items-center gap-1.5 text-red-400">
-              <Trash2 className="h-4 w-4" /> {t('local.clear')}
+            <button onClick={clearLocalTracks} className="btn-ghost flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-red-400">
+              <Trash2 className="h-4 w-4 shrink-0" /> {t('local.clear')}
             </button>
           )}
         </div>
@@ -243,12 +243,12 @@ export default function LocalFiles() {
           <HardDrive className="mb-3 h-10 w-10 text-[var(--fg-subtle)]" />
           <p className="text-base font-medium">{t('local.empty')}</p>
           <p className="mt-1 max-w-md text-sm text-[var(--fg-muted)]">{t('local.hint')}</p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <button onClick={() => void handleAddFolder()} disabled={busy} className="btn-primary flex items-center gap-2">
-              <FolderPlus className="h-4 w-4" /> {t('local.addFolder')}
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <button onClick={() => void handleAddFolder()} disabled={busy} className="btn-primary flex items-center gap-2 px-5 py-2.5 text-sm font-semibold">
+              <FolderPlus className="h-4 w-4 shrink-0" /> {t('local.addFolder')}
             </button>
-            <button onClick={() => void handleAddFiles()} disabled={busy} className="btn-ghost flex items-center gap-2 border border-[var(--border)]">
-              <FileAudio className="h-4 w-4" /> {t('local.addFiles')}
+            <button onClick={() => void handleAddFiles()} disabled={busy} className="btn-ghost flex items-center gap-2 border border-[var(--border)] px-4 py-2.5 text-sm font-medium">
+              <FileAudio className="h-4 w-4 shrink-0" /> {t('local.addFiles')}
             </button>
           </div>
         </div>

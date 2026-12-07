@@ -389,4 +389,11 @@ export const pl: Record<MessageKey, string> = {
   'local.hint': 'Dodaj folder z muzyką lub przeciągnij pliki FLAC, WAV, MP3, OGG, OPUS, M4A. Pełny bezstratny FLAC (do 24-bit/192kHz) gra bezpośrednio z dysku bez żadnej kompresji i działa z playlistami, kolejką oraz zsynchronizowanymi tekstami.',
   'local.addedCount': 'Dodano {n} plików lokalnych',
   'local.rescanDone': 'Odświeżono foldery (+{n} nowych)',
+  'local.assignArtist': 'Przypisz artystę / edytuj',
+  'local.artistLabel': 'Wykonawca',
+  'local.artistPlaceholder': 'Wyszukaj artystę z katalogu lub wpisz nazwę…',
+  'local.linkedArtist': 'Połączono ze stroną artysty: {name}',
+  'local.keepExisting': 'Zostaw puste, aby zachować obecne',
+  'local.savedMeta': 'Zapisano metadane utworu',
+  'artist.localFiles': 'Pliki lokalne',
 };

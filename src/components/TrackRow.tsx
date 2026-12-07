@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Heart, MoreHorizontal, Play, Pause, GripVertical, ListStart, ListEnd, ListPlus, Trash2, X } from 'lucide-react';
+import { Heart, MoreHorizontal, Play, Pause, GripVertical, ListStart, ListEnd, ListPlus, Trash2, UserRound, X } from 'lucide-react';
 import type { Track } from '@/core/types';
 import { Artwork } from './Artwork';
 import { usePlayer } from '@/player/store';
@@ -23,7 +23,7 @@ export function ArtistLinks({ track, className }: { track: Track; className?: st
       {track.artists.map((a, i) => (
         <span key={`${a.name}-${i}`}>
           {i > 0 && ', '}
-          {a.id && (track.provider === 'ytmusic' || track.provider === 'spotify') ? (
+          {a.id && (track.provider === 'ytmusic' || track.provider === 'spotify' || track.provider === 'local') ? (
             <Link to={`/artist/${a.id}`} state={{ name: a.name }} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">
               {a.name}
             </Link>
@@ -334,6 +334,18 @@ export function TrackList({
           >
             <ListPlus className="h-3.5 w-3.5" /> {t('common.addToPlaylist')}
           </button>
+          {selectedTracks.every((tr) => tr.source.kind === 'local') && (
+            <button
+              type="button"
+              onClick={() => {
+                useUi.getState().openLocalEditor(selectedTracks);
+                setSelected(new Set());
+              }}
+              className="btn-ghost flex items-center gap-1 px-2.5 py-1.5"
+            >
+              <UserRound className="h-3.5 w-3.5" /> {t('local.assignArtist')}
+            </button>
+          )}
           {(onRemoveMany || onRemove) && (
             <button
               type="button"
