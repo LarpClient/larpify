@@ -81,11 +81,13 @@ export function startDesktopIntegration(): () => void {
 
     const unlistenTray = await listen<string>('tray-action', (e) => handleAction(e.payload));
     const unlistenGlobal = await listen<string>('global-shortcut', (e) => handleAction(e.payload));
+    const unlistenHidden = await listen<boolean>('tray-hidden', (e) => useUi.getState().setTrayHidden(!!e.payload));
     if (disposed) {
       unlistenTray();
       unlistenGlobal();
+      unlistenHidden();
     } else {
-      cleanups.push(unlistenTray, unlistenGlobal);
+      cleanups.push(unlistenTray, unlistenGlobal, unlistenHidden);
     }
   })();
 

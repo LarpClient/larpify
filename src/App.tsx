@@ -14,6 +14,7 @@ import { SplashScreen } from '@/components/SplashScreen';
 import { Spinner } from '@/components/States';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useSettings } from '@/stores/settings';
+import { useUi } from '@/stores/ui';
 import { useAuth } from '@/stores/auth';
 import { registerMediaKeys, startClock, usePlayer } from '@/player/store';
 import { startSync } from '@/services/sync';
@@ -118,6 +119,7 @@ export default function App() {
   const reduceMotion = useSettings((s) => s.reduceMotion);
   const hasTrack = usePlayer((s) => s.index >= 0);
   const starfield = useSettings((s) => getTheme(s.colorTheme).starfield);
+  const trayHidden = useUi((s) => s.trayHidden);
 
   useEffect(() => {
     void useAuth.getState().init();
@@ -145,35 +147,40 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
-      {starfield && <Starfield />}
+      {!trayHidden && starfield && <Starfield />}
       <Router>
-        <div className="relative z-[1] flex h-full flex-col">
-          <TitleBar />
-          <OfflineBanner />
-          <div className="flex min-h-0 flex-1 gap-2 p-2">
-            <Sidebar />
-            <Main />
-            <RightPanel />
-          </div>
-          <div className={hasTrack ? 'pb-1 md:pb-0' : ''}>
-            <MiniPlayer />
-          </div>
-          <PlayerBar />
-          <MobileNav />
-        </div>
-        <FullscreenPlayer />
-        <MiniPlayerWindow />
-        <CommandPalette />
-        <UpdateDialog />
+        {!trayHidden && (
+          <>
+            <div className="relative z-[1] flex h-full flex-col">
+              <TitleBar />
+              <OfflineBanner />
+              <div className="flex min-h-0 flex-1 gap-2 p-2">
+                <Sidebar />
+                <Main />
+                <RightPanel />
+              </div>
+              <div className={hasTrack ? 'pb-1 md:pb-0' : ''}>
+                <MiniPlayer />
+              </div>
+              <PlayerBar />
+              <MobileNav />
+            </div>
+            <FullscreenPlayer />
+            <MiniPlayerWindow />
+            <CommandPalette />
+            <UpdateDialog />
+            <PlaylistPicker />
+            <NewPlaylistDialog />
+            <ShortcutsDialog />
+            <ShortcutRouterBridge />
+            <MenuHost />
+            <Toasts />
+          </>
+        )}
+        {/* Kept mounted even when hidden to tray so YouTube/Spotify audio continues uninterrupted. */}
         <VideoHost />
-        <PlaylistPicker />
-        <NewPlaylistDialog />
-        <ShortcutsDialog />
-        <ShortcutRouterBridge />
-        <MenuHost />
-        <Toasts />
       </Router>
-      <AnimatePresence>{splash && <SplashScreen key="splash" />}</AnimatePresence>
+      {!trayHidden && <AnimatePresence>{splash && <SplashScreen key="splash" />}</AnimatePresence>}
     </MotionConfig>
   );
 }

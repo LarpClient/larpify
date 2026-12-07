@@ -192,6 +192,7 @@ async fn download_and_install_update(app: AppHandle, url: String, filename: Stri
 }
 
 fn show_main(app: &AppHandle) {
+    let _ = app.emit("tray-hidden", false);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -329,6 +330,7 @@ pub fn run() {
                 if window.label() == "main" && CLOSE_TO_TRAY.load(Ordering::Relaxed) {
                     api.prevent_close();
                     let _ = window.hide();
+                    let _ = window.app_handle().emit("tray-hidden", true);
                 }
             }
         })

@@ -14,6 +14,7 @@ interface UiState {
   rightPanel: RightPanel;
   fullscreen: boolean;
   miniMode: boolean;
+  trayHidden: boolean;
   commandPaletteOpen: boolean;
   toasts: Toast[];
   playlistPickerFor: import('@/core/types').Track[] | null;
@@ -25,6 +26,7 @@ interface UiState {
   setShortcutsOpen: (v: boolean) => void;
   setCommandPaletteOpen: (v: boolean) => void;
   setMiniMode: (v: boolean) => void;
+  setTrayHidden: (v: boolean) => void;
   setRightPanel: (p: RightPanel) => void;
   toggleRightPanel: (p: Exclude<RightPanel, null>) => void;
   /** Toggles a side panel, or opens the full screen player on that tab when the window is too narrow. */
@@ -40,6 +42,7 @@ export const useUi = create<UiState>()((set, get) => ({
   rightPanel: typeof window !== 'undefined' && window.innerWidth >= 1280 ? 'nowPlaying' : null,
   fullscreen: false,
   miniMode: false,
+  trayHidden: false,
   commandPaletteOpen: false,
   toasts: [],
   playlistPickerFor: null,
@@ -51,6 +54,7 @@ export const useUi = create<UiState>()((set, get) => ({
   setShortcutsOpen: (v) => set({ shortcutsOpen: v }),
   setCommandPaletteOpen: (v) => set({ commandPaletteOpen: v }),
   setMiniMode: (v) => set({ miniMode: v }),
+  setTrayHidden: (v) => set({ trayHidden: v }),
   setRightPanel: (p) => set({ rightPanel: p }),
   toggleRightPanel: (p) => set({ rightPanel: get().rightPanel === p ? null : p }),
   fullscreenTab: null,
