@@ -14,10 +14,16 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !enabled) return;
-    const color = toHex(colorProp ?? getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() ?? '#b5ff65');
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const resolveColor = () => {
+      canvas.style.color = colorProp ?? 'var(--accent)';
+      const computed = getComputedStyle(canvas).color;
+      return toHex(computed || colorProp || getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#b5ff65');
+    };
+
+    let color = resolveColor();
     let raf = 0;
     let lastDraw = 0;
     let energy = 0;
@@ -28,6 +34,14 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
     const heights = new Float32Array(bars);
     const seeds = Array.from({ length: bars }, (_, i) => (Math.sin(i * 12.9898) * 43758.5453) % 1);
 
+    const rebuildGrad = () => {
+      if (h > 0) {
+        barGrad = ctx.createLinearGradient(0, 0, 0, h);
+        barGrad.addColorStop(0, color);
+        barGrad.addColorStop(1, `${color}22`);
+      }
+    };
+
     const syncSize = () => {
       const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       w = canvas.clientWidth;
@@ -36,9 +50,7 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        barGrad = ctx.createLinearGradient(0, 0, 0, h);
-        barGrad.addColorStop(0, color);
-        barGrad.addColorStop(1, `${color}22`);
+        rebuildGrad();
       }
     };
 
@@ -124,6 +136,17 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
         })
       : null;
     io?.observe(canvas);
+    const mo = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(() => {
+          const next = resolveColor();
+          if (next !== color) {
+            color = next;
+            rebuildGrad();
+            kick();
+          }
+        })
+      : null;
+    mo?.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] });
     document.addEventListener('visibilitychange', onVis);
     syncSize();
     kick();
@@ -133,6 +156,7 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
       unsub();
       ro?.disconnect();
       io?.disconnect();
+      mo?.disconnect();
       document.removeEventListener('visibilitychange', onVis);
     };
   }, [colorProp, bars, enabled, mode, theme]);
@@ -142,7 +166,13 @@ export function Visualizer({ color: colorProp, bars = 48, className = '', mode =
 }
 
 function toHex(c: string): string {
-  if (/^#[0-9a-f]{6}$/i.test(c)) return c;
-  if (/^#[0-9a-f]{3}$/i.test(c)) return '#' + [...c.slice(1)].map((x) => x + x).join('');
+  const trimmed = c.trim();
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed;
+  if (/^#[0-9a-f]{3}$/i.test(trimmed)) return '#' + [...trimmed.slice(1)].map((x) => x + x).join('');
+  const rgb = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/i.exec(trimmed);
+  if (rgb) {
+    const ch = (s: string) => Math.max(0, Math.min(255, Number(s))).toString(16).padStart(2, '0');
+    return `#${ch(rgb[1])}${ch(rgb[2])}${ch(rgb[3])}`;
+  }
   return '#b5ff65';
 }

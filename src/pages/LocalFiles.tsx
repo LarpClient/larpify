@@ -11,10 +11,13 @@ import {
   scanLocalFolder,
   inspectLocalFiles,
   importWebAudioFiles,
+  collectDroppedAudioFiles,
   isLosslessFormat,
 } from '@/services/localFiles';
+import { clearWebFileHandles } from '@/player/localEngine';
 import { TrackList } from '@/components/TrackRow';
 import { TrackListControls } from '@/components/TrackListControls';
+import { Modal } from '@/components/Modal';
 import { filterAndSort, type TrackSort } from '@/lib/listFilter';
 import { cn } from '@/lib/utils';
 
@@ -33,6 +36,7 @@ export default function LocalFiles() {
 
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<TrackSort>('custom');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -120,8 +124,18 @@ export default function LocalFiles() {
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
-    if (e.dataTransfer.files?.length) {
-      await handleWebFiles(e.dataTransfer.files);
+    setBusy(true);
+    try {
+      const dropped = await collectDroppedAudioFiles(e.dataTransfer);
+      if (!dropped.length) return;
+      const tracks = await importWebAudioFiles(dropped);
+      const added = addLocalTracks(tracks);
+      toast(t('local.addedCount', { n: added }), 'success');
+    } catch (err) {
+      console.error('[larpify] drop import failed', err);
+      toast(t('common.error'), 'error');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -190,7 +204,7 @@ export default function LocalFiles() {
         <div className="flex flex-wrap items-center gap-2">
           {localTracks.length > 0 && (
             <>
-              <button onClick={() => playAll(false)} className="btn-primary flex items-center gap-2 px-5 py-2 text-sm font-semibold">
+              <button onClick={() => playAll(false)} className="btn-accent flex items-center gap-2 px-5 py-2 text-sm font-semibold">
                 <Play className="h-4 w-4 shrink-0" fill="currentColor" /> {t('common.play')}
               </button>
               <button onClick={() => playAll(true)} className="btn-ghost flex items-center gap-2 border border-[var(--border)] px-4 py-2 text-sm font-medium">
@@ -210,7 +224,7 @@ export default function LocalFiles() {
             </button>
           )}
           {localTracks.length > 0 && (
-            <button onClick={clearLocalTracks} className="btn-ghost flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-red-400">
+            <button onClick={() => setConfirmClear(true)} className="btn-ghost flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-red-400">
               <Trash2 className="h-4 w-4 shrink-0" /> {t('local.clear')}
             </button>
           )}
@@ -244,7 +258,7 @@ export default function LocalFiles() {
           <p className="text-base font-medium">{t('local.empty')}</p>
           <p className="mt-1 max-w-md text-sm text-[var(--fg-muted)]">{t('local.hint')}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-            <button onClick={() => void handleAddFolder()} disabled={busy} className="btn-primary flex items-center gap-2 px-5 py-2.5 text-sm font-semibold">
+            <button onClick={() => void handleAddFolder()} disabled={busy} className="btn-accent flex items-center gap-2 px-5 py-2.5 text-sm font-semibold">
               <FolderPlus className="h-4 w-4 shrink-0" /> {t('local.addFolder')}
             </button>
             <button onClick={() => void handleAddFiles()} disabled={busy} className="btn-ghost flex items-center gap-2 border border-[var(--border)] px-4 py-2.5 text-sm font-medium">
@@ -274,6 +288,26 @@ export default function LocalFiles() {
           )}
         </div>
       )}
+
+      <Modal open={confirmClear} onClose={() => setConfirmClear(false)} title={t('local.clear')}>
+        <p className="text-sm text-[var(--fg-muted)]">{t('local.clearConfirm', { n: localTracks.length })}</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={() => setConfirmClear(false)} className="btn-ghost px-4 py-2 text-sm">
+            {t('common.cancel')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmClear(false);
+              clearLocalTracks();
+              void clearWebFileHandles();
+            }}
+            className="rounded-full bg-red-500 px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            {t('local.clear')}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

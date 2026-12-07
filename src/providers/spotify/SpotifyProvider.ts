@@ -126,6 +126,11 @@ export class SpotifyProvider implements MusicProvider {
     return res.tracks.slice(0, limit);
   }
 
+  async getTrack(id: string): Promise<Track | null> {
+    const data = await this.api<any>(`/tracks/${encodeURIComponent(id)}`);
+    return mapTrack(data);
+  }
+
   async getAlbum(id: string): Promise<Album> {
     const data = await this.api<any>(`/albums/${encodeURIComponent(id)}`);
     const base = mapAlbum(data);

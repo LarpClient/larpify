@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { dominantColor, FALLBACK } from '@/services/color';
+import { dominantColor, FALLBACK, peekDominantColor } from '@/services/color';
 
 export interface AsyncState<T> { data: T | undefined; error: unknown; loading: boolean; reload: () => void }
 
@@ -30,8 +30,13 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[], enabled = tru
 }
 
 export function useDominantColor(url: string | undefined): string {
-  const [color, setColor] = useState(FALLBACK);
+  const [color, setColor] = useState(() => peekDominantColor(url) ?? FALLBACK);
   useEffect(() => {
+    const cached = peekDominantColor(url);
+    if (cached) {
+      setColor(cached);
+      return;
+    }
     let alive = true;
     dominantColor(url).then((c) => alive && setColor(c));
     return () => {

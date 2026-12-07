@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard, X } from 'lucide-react';
+import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard, X, RotateCcw } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useSettings, type Theme } from '@/stores/settings';
 import { useAuth } from '@/stores/auth';
 import { useSync, syncNow } from '@/services/sync';
-import { useLibrary } from '@/stores/library';
+import { useLibrary, type SyncOp } from '@/stores/library';
 import { useUi } from '@/stores/ui';
 import { PROVIDERS } from '@/providers/registry';
 import { Toggle } from '@/components/QueueList';
@@ -14,7 +14,12 @@ import { ThemePicker } from '@/theme/ThemePicker';
 import { LayoutPicker } from '@/theme/LayoutPicker';
 import { getTheme } from '@/theme/themes';
 import { env, isTauri } from '@/lib/platform';
-import { eventToHotkeyBinding, MEDIA_PLAY_PAUSE_BINDING } from '@/lib/hotkey';
+import {
+  DEFAULT_GLOBAL_HOTKEYS,
+  eventToHotkeyBinding,
+  MEDIA_PLAY_PAUSE_BINDING,
+  type GlobalHotkeyAction,
+} from '@/lib/hotkey';
 import { APP_VERSION, useUpdater } from '@/services/updater';
 import { useNotifications } from '@/stores/notifications';
 import { formatWrappedLabel } from '@/services/wrapped';
@@ -38,6 +43,148 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
         {hint && <div className="mt-0.5 max-w-xl text-sm text-[var(--fg-muted)]">{hint}</div>}
       </div>
       <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+function AutostartRow() {
+  const t = useT();
+  const [enabled, setEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void import('@tauri-apps/api/core')
+      .then(({ invoke }) => invoke<boolean>('get_autostart'))
+      .then((v) => { if (alive) setEnabled(!!v); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const toggle = async (next: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('set_autostart', { enabled: next });
+      setEnabled(next);
+    } catch (e) {
+      useUi.getState().toast(String((e as Error).message ?? e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Row label={t('settings.autostart')} hint={t('settings.autostartHint')}>
+      <Toggle checked={enabled} onChange={(v) => void toggle(v)} label={t('settings.autostart')} />
+    </Row>
+  );
+}
+
+const HOTKEY_ACTIONS: Array<{ id: GlobalHotkeyAction; labelKey: 'settings.hotkeyToggle' | 'settings.hotkeyNext' | 'settings.hotkeyPrev' | 'settings.hotkeyLike' }> = [
+  { id: 'toggle', labelKey: 'settings.hotkeyToggle' },
+  { id: 'next', labelKey: 'settings.hotkeyNext' },
+  { id: 'prev', labelKey: 'settings.hotkeyPrev' },
+  { id: 'like', labelKey: 'settings.hotkeyLike' },
+];
+
+function GlobalHotkeysConfig() {
+  const t = useT();
+  const hotkeys = useSettings((st) => st.globalHotkeys ?? DEFAULT_GLOBAL_HOTKEYS);
+  const set = useSettings((st) => st.set);
+  const [recording, setRecording] = useState<GlobalHotkeyAction | null>(null);
+
+  useEffect(() => {
+    if (!recording) return;
+    let active = true;
+    // Pause global hotkeys while recording so pressed combos reach the window.
+    void import('@tauri-apps/api/core')
+      .then(({ invoke }) => invoke('set_global_shortcuts', { enabled: false }))
+      .catch(() => {});
+
+    const restore = () => {
+      const cur = useSettings.getState();
+      void import('@tauri-apps/api/core')
+        .then(({ invoke }) => invoke('set_global_shortcuts', { enabled: cur.globalShortcuts }))
+        .catch(() => {});
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        active = false;
+        setRecording(null);
+        restore();
+        return;
+      }
+      const next = eventToHotkeyBinding(e);
+      if (!next) return;
+      active = false;
+      const prevKeys = useSettings.getState().globalHotkeys ?? DEFAULT_GLOBAL_HOTKEYS;
+      set({ globalHotkeys: { ...prevKeys, [recording]: next } });
+      setRecording(null);
+      restore();
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      if (active) restore();
+    };
+  }, [recording, set]);
+
+  return (
+    <div className="space-y-2 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('settings.globalShortcuts')}</span>
+        <button
+          type="button"
+          onClick={() => { setRecording(null); set({ globalHotkeys: DEFAULT_GLOBAL_HOTKEYS }); }}
+          className="btn-ghost flex items-center gap-1 px-2 py-1 text-xs"
+        >
+          <RotateCcw className="h-3 w-3" /> {t('settings.globalHotkeysReset')}
+        </button>
+      </div>
+      <div className="space-y-1.5">
+        {HOTKEY_ACTIONS.map(({ id, labelKey }) => {
+          const binding = hotkeys[id];
+          const isRec = recording === id;
+          return (
+            <div key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-2)]/60 px-3 py-2">
+              <span className="text-sm">{t(labelKey)}</span>
+              <div className="flex items-center gap-1.5">
+                <kbd className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-sans text-xs font-semibold">
+                  {isRec ? t('settings.mediaButtonListening') : (binding?.label ?? t('settings.mediaButtonUnbound'))}
+                </kbd>
+                <button
+                  type="button"
+                  onClick={() => setRecording(isRec ? null : id)}
+                  className={isRec ? 'btn-accent px-2.5 py-1 text-xs' : 'chip flex items-center gap-1 !px-2.5 !py-1 text-xs'}
+                >
+                  <Keyboard className="h-3 w-3" />
+                  {isRec ? t('common.cancel') : t('settings.mediaButtonRecord')}
+                </button>
+                {binding && (
+                  <button
+                    type="button"
+                    aria-label={t('settings.mediaButtonClear')}
+                    title={t('settings.mediaButtonClear')}
+                    onClick={() => {
+                      if (isRec) setRecording(null);
+                      set({ globalHotkeys: { ...hotkeys, [id]: null } });
+                    }}
+                    className="btn-ghost p-1 text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -164,11 +311,49 @@ export default function SettingsPage() {
   }, []);
 
   const exportLibrary = () => {
-    const { playlists, liked, albums, artists, history } = useLibrary.getState();
-    const blob = new Blob([JSON.stringify({ app: 'larpify', version: 1, exportedAt: new Date().toISOString(), playlists, liked, albums, artists, history }, null, 2)], { type: 'application/json' });
+    const { playlists, liked, albums, artists, history, localTracks, localFolders } = useLibrary.getState();
+    const st = useSettings.getState();
+    const safeSettings = {
+      theme: st.theme,
+      colorTheme: st.colorTheme,
+      layout: st.layout,
+      language: st.language,
+      region: st.region,
+      autoplay: st.autoplay,
+      shuffleMode: st.shuffleMode,
+      visualizer: st.visualizer,
+      artworkGradient: st.artworkGradient,
+      nowPlayingLyrics: st.nowPlayingLyrics,
+      reduceMotion: st.reduceMotion,
+      closeToTray: st.closeToTray,
+      skipSplash: st.skipSplash,
+      dockVideoInSidebar: st.dockVideoInSidebar,
+      showRemainingTime: st.showRemainingTime,
+      pinnedPlaylistIds: st.pinnedPlaylistIds,
+      lyricsOffsets: st.lyricsOffsets,
+      discordRpc: st.discordRpc,
+      globalShortcuts: st.globalShortcuts,
+      globalHotkeys: st.globalHotkeys,
+      mediaButtonKey: st.mediaButtonKey,
+      autoScanLocalFolders: st.autoScanLocalFolders,
+    };
+    const payload = {
+      app: 'larpify',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      playlists,
+      liked,
+      albums,
+      artists,
+      history,
+      localTracks,
+      localFolders,
+      settings: safeSettings,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `larpify-library-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `larpify-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -179,14 +364,68 @@ export default function SettingsPage() {
       if (data?.app !== 'larpify') throw new Error('Not a Larpify export');
       const lib = useLibrary.getState();
       const byId = <T,>(arr: T[], key: (x: T) => string) => [...new Map(arr.map((x) => [key(x), x])).values()];
+      const prevLiked = new Set(lib.liked.map((l) => l.track.id));
+      const prevAlbums = new Set(lib.albums.map((a) => a.album.id));
+      const prevArtists = new Set(lib.artists.map((a) => a.artist.id));
+      const prevHist = new Set(lib.history.map((h) => h.id));
+
+      const importedPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
+      const importedLiked = Array.isArray(data.liked) ? data.liked : [];
+      const importedAlbums = Array.isArray(data.albums) ? data.albums : [];
+      const importedArtists = Array.isArray(data.artists) ? data.artists : [];
+      const importedHistory = Array.isArray(data.history) ? data.history : [];
+      const importedLocalTracks = Array.isArray(data.localTracks) ? data.localTracks : [];
+      const importedLocalFolders = Array.isArray(data.localFolders) ? data.localFolders : [];
+
+      const mergedFolders = [...new Set([...lib.localFolders, ...importedLocalFolders.filter((x: unknown): x is string => typeof x === 'string')])];
+
       lib.hydrate({
-        playlists: byId([...lib.playlists, ...(data.playlists ?? [])], (p) => p.id),
-        liked: byId([...lib.liked, ...(data.liked ?? [])], (l) => l.track.id),
-        albums: byId([...lib.albums, ...(data.albums ?? [])], (a) => a.album.id),
-        artists: byId([...lib.artists, ...(data.artists ?? [])], (a) => a.artist.id),
-        history: byId([...lib.history, ...(data.history ?? [])], (h) => h.id).sort((a, b) => b.playedAt.localeCompare(a.playedAt)),
+        playlists: byId([...lib.playlists, ...importedPlaylists], (p) => p.id),
+        liked: byId([...lib.liked, ...importedLiked], (l) => l.track.id),
+        albums: byId([...lib.albums, ...importedAlbums], (a) => a.album.id),
+        artists: byId([...lib.artists, ...importedArtists], (a) => a.artist.id),
+        history: byId([...lib.history, ...importedHistory], (h) => h.id).sort((a, b) => b.playedAt.localeCompare(a.playedAt)).slice(0, 6000),
+        localTracks: byId([...lib.localTracks, ...importedLocalTracks], (tr) => tr.id),
+        localFolders: mergedFolders,
       });
-      for (const p of data.playlists ?? []) useLibrary.setState({ outbox: [...useLibrary.getState().outbox, { kind: 'playlist_upsert', playlistId: p.id, at: new Date().toISOString() }] });
+
+      // Restore safe exported settings (never overwrites API keys/tokens).
+      if (data.settings && typeof data.settings === 'object') {
+        const cur = useSettings.getState();
+        const st = data.settings as Record<string, unknown>;
+        const pinned = Array.isArray(st.pinnedPlaylistIds)
+          ? [...new Set([...cur.pinnedPlaylistIds, ...st.pinnedPlaylistIds.filter((x): x is string => typeof x === 'string')])]
+          : cur.pinnedPlaylistIds;
+        const offsets =
+          st.lyricsOffsets && typeof st.lyricsOffsets === 'object'
+            ? { ...cur.lyricsOffsets, ...(st.lyricsOffsets as Record<string, number>) }
+            : cur.lyricsOffsets;
+        const patch: Partial<ReturnType<typeof useSettings.getState>> = {
+          pinnedPlaylistIds: pinned,
+          lyricsOffsets: offsets,
+        };
+        const keys = [
+          'theme', 'colorTheme', 'layout', 'language', 'region', 'autoplay', 'shuffleMode',
+          'visualizer', 'artworkGradient', 'nowPlayingLyrics', 'reduceMotion', 'closeToTray',
+          'skipSplash', 'dockVideoInSidebar', 'showRemainingTime', 'discordRpc',
+          'globalShortcuts', 'globalHotkeys', 'mediaButtonKey', 'autoScanLocalFolders',
+        ] as const;
+        for (const k of keys) {
+          if (st[k] !== undefined) (patch as Record<string, unknown>)[k] = st[k];
+        }
+        useSettings.getState().set(patch);
+      }
+
+      // Queue sync operations for all imported items so Supabase receives the full import.
+      const at = new Date().toISOString();
+      const ops: SyncOp[] = [];
+      for (const p of importedPlaylists) ops.push({ kind: 'playlist_upsert', playlistId: p.id, at });
+      for (const l of importedLiked) if (l?.track && !prevLiked.has(l.track.id)) ops.push({ kind: 'like', track: l.track, at: l.likedAt ?? at });
+      for (const a of importedAlbums) if (a?.album && !prevAlbums.has(a.album.id)) ops.push({ kind: 'album_save', album: a.album, at: a.savedAt ?? at });
+      for (const a of importedArtists) if (a?.artist && !prevArtists.has(a.artist.id)) ops.push({ kind: 'artist_follow', artist: a.artist, at: a.followedAt ?? at });
+      for (const h of importedHistory.slice(0, 200)) if (h?.id && !prevHist.has(h.id)) ops.push({ kind: 'history', entry: h });
+      lib.enqueueOps(ops);
+
       useUi.getState().toast(t('common.saved'), 'success');
     } catch (e) {
       useUi.getState().toast(String((e as Error).message), 'error');
@@ -295,6 +534,10 @@ export default function SettingsPage() {
         <h2 className="py-4 font-display text-lg font-bold">{t('settings.integrations')}</h2>
         {isTauri() && (
           <>
+            <AutostartRow />
+            <Row label={t('settings.autoScanLocal')} hint={t('settings.autoScanLocalHint')}>
+              <Toggle checked={s.autoScanLocalFolders} onChange={(v) => s.set({ autoScanLocalFolders: v })} label={t('settings.autoScanLocal')} />
+            </Row>
             <Row label={t('settings.discordRpc')} hint={t('settings.discordRpcHint')}>
               <Toggle checked={s.discordRpc} onChange={(v) => s.set({ discordRpc: v })} label={t('settings.discordRpc')} />
             </Row>
@@ -302,7 +545,12 @@ export default function SettingsPage() {
             <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
               <Toggle checked={s.globalShortcuts} onChange={(v) => s.set({ globalShortcuts: v })} label={t('settings.globalShortcuts')} />
             </Row>
-            {s.globalShortcuts && <MediaButtonConfig />}
+            {s.globalShortcuts && (
+              <>
+                <GlobalHotkeysConfig />
+                <MediaButtonConfig />
+              </>
+            )}
           </>
         )}
         <Row label={t('settings.listenBrainz')} hint={t('settings.listenBrainzHint')}>

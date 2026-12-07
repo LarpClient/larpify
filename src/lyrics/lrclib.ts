@@ -1,6 +1,8 @@
 import type { Track } from '@/core/types';
 import { TtlCache } from '@/lib/cache';
 import { similarity } from '@/lib/utils';
+import { isTauri } from '@/lib/platform';
+import { readLocalLrc } from '@/services/localFiles';
 import { parseLrc, type LyricLine } from './lrc';
 
 /**
@@ -28,7 +30,7 @@ interface LrcLibRecord {
 }
 
 const BASE = 'https://lrclib.net/api';
-const cache = new TtlCache<LyricsResult | null>(30 * 60 * 1000, 200);
+const cache = new TtlCache<LyricsResult | null>(30 * 60 * 1000, 80);
 
 export function cleanTitle(title: string): string {
   return title
@@ -69,6 +71,21 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T | null> 
 
 export async function fetchLyrics(track: Track, signal?: AbortSignal): Promise<LyricsResult | null> {
   return cache.wrap(track.id, async () => {
+    // 0) Local sidecar .lrc next to local audio files (instant & works 100% offline).
+    if (track.source.kind === 'local' && isTauri() && !track.source.path.startsWith('webfile://')) {
+      const localLrc = await readLocalLrc(track.source.path);
+      if (localLrc) {
+        const synced = parseLrc(localLrc);
+        return {
+          synced: synced.length ? synced : null,
+          plain: synced.length ? null : localLrc,
+          wordSynced: synced.some((l) => !!l.words?.length),
+          instrumental: false,
+          source: 'Local .lrc',
+        };
+      }
+    }
+
     const artist = track.artists[0]?.name ?? '';
     const title = cleanTitle(track.title);
     // 1) exact signature lookup (fast path, uses LRCLIB's duration matching)

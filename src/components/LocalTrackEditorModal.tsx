@@ -233,7 +233,7 @@ export function LocalTrackEditorModal() {
             <button type="button" onClick={close} className="btn-ghost px-4 py-2 text-sm">
               {t('common.cancel')}
             </button>
-            <button type="submit" className="btn-primary px-5 py-2 text-sm">
+            <button type="submit" className="btn-accent px-5 py-2 text-sm">
               {t('common.save')}
             </button>
           </div>

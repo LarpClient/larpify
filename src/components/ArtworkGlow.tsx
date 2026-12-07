@@ -21,7 +21,7 @@ export function useArtworkGlowActive(): boolean {
 export function ArtworkGlow() {
   const active = useArtworkGlowActive();
   const art = usePlayer((s) => s.queue[s.index]?.artwork);
-  const color = useDominantColor(art);
+  const color = useDominantColor(active ? art : undefined);
   return (
     <div
       aria-hidden

@@ -22,16 +22,35 @@ interface TrackRow {
 }
 
 const trackRow = (t: Track): TrackRow => ({
-  id: t.id, provider: t.provider, external_id: t.externalId, title: t.title.slice(0, 500),
-  artists: t.artists.slice(0, 10), album: t.album ?? null, duration_sec: t.durationSec ? Math.round(t.durationSec) : null,
+  id: t.id,
+  provider: t.provider,
+  external_id: t.source.kind === 'local' ? t.source.path : t.externalId,
+  title: t.title.slice(0, 500),
+  artists: t.artists.slice(0, 10),
+  album: t.album ?? null,
+  duration_sec: t.durationSec ? Math.round(t.durationSec) : null,
   artwork_url: t.artwork ?? null,
 });
 
-const rowTrack = (r: TrackRow): Track => ({
-  id: r.id, provider: r.provider as Track['provider'], externalId: r.external_id, title: r.title,
-  artists: r.artists ?? [], album: r.album ?? undefined, durationSec: r.duration_sec ?? undefined,
-  artwork: r.artwork_url ?? undefined, source: { kind: 'youtube', videoId: r.external_id },
-});
+export const rowTrack = (r: TrackRow): Track => {
+  const source: Track['source'] =
+    r.provider === 'spotify'
+      ? { kind: 'spotify', uri: r.external_id.startsWith('spotify:') ? r.external_id : `spotify:track:${r.external_id}` }
+      : r.provider === 'local'
+        ? { kind: 'local', path: r.external_id }
+        : { kind: 'youtube', videoId: r.external_id };
+  return {
+    id: r.id,
+    provider: r.provider as Track['provider'],
+    externalId: r.external_id,
+    title: r.title,
+    artists: r.artists ?? [],
+    album: r.album ?? undefined,
+    durationSec: r.duration_sec ?? undefined,
+    artwork: r.artwork_url ?? undefined,
+    source,
+  };
+};
 
 async function upsertTracks(sb: SupabaseClient, tracks: Track[]) {
   if (!tracks.length) return;

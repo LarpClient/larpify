@@ -130,6 +130,17 @@ img { -webkit-user-drag: none; }
 
 .track-row {
   contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+
+.media-card {
+  contain: layout style;
+}
+
+.shelf {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 275px;
 }
 
 .btn-accent {
@@ -342,12 +353,15 @@ html[data-layout="focus"] .player-bar {
 .cozy-art img { transition: transform .7s cubic-bezier(.16, 1, .3, 1); }
 .group:hover .cozy-art img { transform: scale(1.06); }
 
-/* Now-playing artwork gently breathes while music plays */
+/* Now-playing artwork gently breathes while music plays (transform-only = 100% GPU composited, zero repaint) */
 @keyframes cozy-breathe {
-  0%, 100% { transform: scale(1); box-shadow: 0 4px 14px -6px rgb(0 0 0 / .5); }
-  50% { transform: scale(1.04); box-shadow: 0 8px 22px -6px color-mix(in srgb, var(--accent) 45%, transparent); }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
 }
-.cozy-breathe { animation: cozy-breathe 4.5s ease-in-out infinite; }
+.cozy-breathe {
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 32%, rgb(0 0 0 / .5));
+  animation: cozy-breathe 4.5s ease-in-out infinite;
+}
 
 /* Track change: artwork and title slide softly into place */
 @keyframes cozy-swap-in {
@@ -409,7 +423,7 @@ html[data-theme="fluent"] .player-bar { background: var(--bg); border-top: 1px s
 html[data-theme="fluent"] .play-main { background: var(--accent); color: var(--accent-fg); }
 html[data-theme="fluent"] .track-row, html[data-theme="bloom-neon"] .track-row { border-radius: 5px; }
 html[data-theme="fluent"] .track-row:hover, html[data-theme="bloom-neon"] .track-row:hover { background: var(--t-hover); }
-html[data-theme="fluent"] .media-card { border-radius: 8px; background: var(--surface2); border: 1px solid var(--t-line); }
+html[data-theme="fluent"] .media-card { border-radius: 8px; background: var(--surface-2); border: 1px solid var(--t-line); }
 html[data-theme="fluent"] .media-card:hover { background: var(--surface-hover); }
 html[data-theme="fluent"] .range, html[data-theme="bloom-neon"] .range { height: 4px; background: linear-gradient(to right, var(--accent) var(--pct), var(--t-line) var(--pct)); }
 
@@ -423,7 +437,7 @@ html[data-theme="bloom-neon"] .player-bar { background: var(--bg-elev); border-t
 html[data-theme="bloom-neon"] .play-main { background: var(--accent); color: var(--accent-fg); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent); }
 html[data-theme="bloom-neon"] .nav-link[aria-current="page"] svg { color: var(--accent); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent)); }
 html[data-theme="bloom-neon"] .media-card { border-radius: 10px; }
-html[data-theme="bloom-neon"] .media-card:hover { background: var(--surface2); box-shadow: inset 0 0 0 1px #34363d; }
+html[data-theme="bloom-neon"] .media-card:hover { background: var(--surface-2); box-shadow: inset 0 0 0 1px #34363d; }
 
 /* ── Lucid: frosted glass over the blurred artwork, floating player ──
    The blur sits on ::before so .card does not become the containing block of fixed children. */
@@ -509,12 +523,12 @@ html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everfo
 html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .player-bar { margin: 0 12px 12px; border-radius: 18px; background: var(--surface); height: 80px; box-shadow: 0 10px 30px -20px rgb(0 0 0 / .6); }
 html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .nav-link { border-radius: 12px; }
 html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .nav-link:hover { background: var(--t-hover); }
-html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .nav-link[aria-current="page"] { background: var(--surface2); color: var(--accent); }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .nav-link[aria-current="page"] { background: var(--surface-2); color: var(--accent); }
 html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .play-main { background: var(--accent); color: var(--accent-fg); }
 html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .track-row { border-radius: 12px; }
 html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .track-row:hover { background: var(--t-hover); }
 html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .media-card { border-radius: 16px; }
-html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .media-card:hover { background: var(--surface2); }
+html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .media-card:hover { background: var(--surface-2); }
 html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .media-card img { border-radius: 12px; }
 html:is([data-theme="catppuccin"], [data-theme="rose-pine"], [data-theme="everforest"]) .range { height: 5px; background: linear-gradient(to right, var(--accent) var(--pct), var(--surface-hover) var(--pct)); }
 

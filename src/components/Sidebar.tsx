@@ -55,12 +55,14 @@ function SidebarInner() {
   const sortedPlaylists = useMemo(() => {
     const q = filter.trim().toLowerCase();
     const list = q ? playlists.filter((p) => p.name.toLowerCase().includes(q)) : playlists;
-    const pinSet = new Set(pinnedIds);
+    const pinOrder = new Map<string, number>();
+    for (let i = 0; i < pinnedIds.length; i++) pinOrder.set(pinnedIds[i], i);
     return [...list].sort((a, b) => {
-      const pa = pinSet.has(a.id) ? 0 : 1;
-      const pb = pinSet.has(b.id) ? 0 : 1;
-      if (pa !== pb) return pa - pb;
-      if (pa === 0) return pinnedIds.indexOf(a.id) - pinnedIds.indexOf(b.id);
+      const pa = pinOrder.get(a.id);
+      const pb = pinOrder.get(b.id);
+      if (pa !== undefined && pb !== undefined) return pa - pb;
+      if (pa !== undefined) return -1;
+      if (pb !== undefined) return 1;
       return 0;
     });
   }, [playlists, filter, pinnedIds]);

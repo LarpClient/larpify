@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Larpify",
-  "version": "0.2.11",
+  "version": "1.0.0",
   "identifier": "app.larpify.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -26,7 +26,7 @@
         "shadow": true,
         "transparent": false,
         "dragDropEnabled": false,
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,Translate --disk-cache-size=20971520 --media-cache-size=10485760 --js-flags=--max-old-space-size=192"
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,Translate,msEdgeLLM,msEdgeSidebarV2,AutofillServerCommunication,OptimizationHints --disable-spell-checking --disk-cache-size=20971520 --media-cache-size=10485760 --js-flags=--max-old-space-size=192"
       }
     ],
     "security": {
@@ -41,7 +41,7 @@
         "img-src": "'self' data: blob: asset: http://asset.localhost https://asset.localhost https://*.googleusercontent.com https://*.ggpht.com https://*.ytimg.com https://i.scdn.co https://*.spotifycdn.com https://mosaic.scdn.co",
         "font-src": "'self' data:",
         "frame-src": "https://www.youtube.com https://www.youtube-nocookie.com https://sdk.scdn.co",
-        "connect-src": "'self' ipc: http://ipc.localhost asset: http://asset.localhost https://asset.localhost https://lrclib.net https://www.googleapis.com https://*.supabase.co wss://*.supabase.co https://accounts.spotify.com https://api.spotify.com https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://api.listenbrainz.org https://ws.audioscrobbler.com https://api.github.com",
+        "connect-src": "'self' ipc: http://ipc.localhost asset: http://asset.localhost https://asset.localhost https://lrclib.net https://www.googleapis.com https://*.supabase.co wss://*.supabase.co https://accounts.spotify.com https://api.spotify.com https://open.spotify.com https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://api.listenbrainz.org https://ws.audioscrobbler.com https://api.github.com",
         "media-src": "'self' asset: http://asset.localhost https://asset.localhost https://*.scdn.co https://*.spotify.com blob:"
       }
     }

@@ -6,7 +6,7 @@ import { useUi } from '@/stores/ui';
 import { translate } from '@/i18n';
 import { artistNames, artworkUrl } from './utils';
 import { createMultiTapHandler } from './multiTap';
-import type { HotkeyBinding } from './hotkey';
+import { DEFAULT_GLOBAL_HOTKEYS, type GlobalHotkeyAction, type GlobalHotkeys, type HotkeyBinding } from './hotkey';
 
 const DEFAULT_DISCORD_CLIENT_ID = '1579568640817238017';
 
@@ -29,11 +29,21 @@ export function startDesktopIntegration(): () => void {
     syncClose(useSettings.getState().closeToTray);
 
     const syncGlobal = (v: boolean) => void invoke('set_global_shortcuts', { enabled: v }).catch(() => {});
+    const syncActionKey = (action: GlobalHotkeyAction, key: HotkeyBinding | null) =>
+      void invoke('set_global_hotkey', { action, mods: key?.mods ?? 0, vk: key?.vk ?? 0 }).catch(() => {});
+    const syncAllActionKeys = (keys: GlobalHotkeys | undefined) => {
+      const k = keys ?? DEFAULT_GLOBAL_HOTKEYS;
+      syncActionKey('toggle', k.toggle);
+      syncActionKey('next', k.next);
+      syncActionKey('prev', k.prev);
+      syncActionKey('like', k.like);
+    };
     const syncMultiTap = (enabled: boolean, key: HotkeyBinding | null) =>
       void invoke('set_multitap_hotkey', enabled && key ? { mods: key.mods, vk: key.vk } : { mods: 0, vk: 0 }).catch(() => {});
     const initSettings = useSettings.getState();
-    syncGlobal(initSettings.globalShortcuts);
+    syncAllActionKeys(initSettings.globalHotkeys);
     syncMultiTap(initSettings.globalShortcuts, initSettings.mediaButtonKey);
+    syncGlobal(initSettings.globalShortcuts);
 
     const multiTap = createMultiTapHandler({
       delayMs: 420,
@@ -152,10 +162,16 @@ export function startDesktopIntegration(): () => void {
       useSettings.subscribe((s, prev) => {
         if (s.closeToTray !== prev.closeToTray) syncClose(s.closeToTray);
         if (s.globalShortcuts !== prev.globalShortcuts) {
+          syncAllActionKeys(s.globalHotkeys);
+          syncMultiTap(s.globalShortcuts, s.mediaButtonKey);
           syncGlobal(s.globalShortcuts);
-          syncMultiTap(s.globalShortcuts, s.mediaButtonKey);
-        } else if (s.mediaButtonKey !== prev.mediaButtonKey) {
-          syncMultiTap(s.globalShortcuts, s.mediaButtonKey);
+        } else {
+          if (s.globalHotkeys !== prev.globalHotkeys) {
+            syncAllActionKeys(s.globalHotkeys);
+          }
+          if (s.mediaButtonKey !== prev.mediaButtonKey) {
+            syncMultiTap(s.globalShortcuts, s.mediaButtonKey);
+          }
         }
         if (s.discordRpc !== prev.discordRpc || s.discordClientId !== prev.discordClientId) {
           pushPresence(true);

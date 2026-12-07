@@ -16,7 +16,13 @@ import { Spinner } from './States';
 export function QueueList() {
   const t = useT();
   const navigate = useNavigate();
-  const { queue, index, priorityCount, contextLabel, jumpTo, removeAt, move, clearQueue, clearPriorityQueue, radioLoading, status } = usePlayer();
+  const queue = usePlayer((s) => s.queue);
+  const index = usePlayer((s) => s.index);
+  const priorityCount = usePlayer((s) => s.priorityCount);
+  const contextLabel = usePlayer((s) => s.contextLabel);
+  const radioLoading = usePlayer((s) => s.radioLoading);
+  const status = usePlayer((s) => s.status);
+  const { jumpTo, removeAt, move, clearQueue, clearPriorityQueue } = usePlayer.getState();
   const autoplay = useSettings((s) => s.autoplay);
   const setSettings = useSettings((s) => s.set);
   const [dragFrom, setDragFrom] = useState<number | null>(null);

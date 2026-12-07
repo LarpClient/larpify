@@ -1,19 +1,30 @@
 //! Global keyboard shortcuts for Larpify desktop (zero extra dependencies).
-//! On Windows uses Win32 RegisterHotKey:
-//!   Ctrl+Alt+Space -> toggle
-//!   Ctrl+Alt+Right -> next
-//!   Ctrl+Alt+Left  -> prev
-//!   Ctrl+Alt+L     -> like
-//!   Custom user-bound key (id 5) -> multitap (1x toggle, 2x next, 3x prev)
-//!   VK_MEDIA_NEXT_TRACK (id 6)   -> next (also sent by SteelSeries 2x media button)
-//!   VK_MEDIA_PREV_TRACK (id 7)   -> prev (also sent by SteelSeries 3x media button)
+//! On Windows uses Win32 RegisterHotKey with user-customizable bindings:
+//!   id 1 -> toggle (default Ctrl+Alt+Space)
+//!   id 2 -> next   (default Ctrl+Alt+Right)
+//!   id 3 -> prev   (default Ctrl+Alt+Left)
+//!   id 4 -> like   (default Ctrl+Alt+H — avoids AltGr+L = 'ł' on Polish layouts)
+//!   id 5 -> custom multi-tap media button (1x toggle, 2x next, 3x prev)
+//!   id 6 -> VK_MEDIA_NEXT_TRACK (hardware / SteelSeries 2x media button)
+//!   id 7 -> VK_MEDIA_PREV_TRACK (hardware / SteelSeries 3x media button)
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter};
 
+const DEFAULT_MODS: u64 = 0x0001 | 0x0002; // MOD_ALT | MOD_CONTROL
+
+const fn pack(mods: u64, vk: u64) -> u64 {
+    (mods << 32) | vk
+}
+
 static ENABLED: AtomicBool = AtomicBool::new(true);
+static KEY_TOGGLE: AtomicU64 = AtomicU64::new(pack(DEFAULT_MODS, 0x20)); // Ctrl+Alt+Space
+static KEY_NEXT: AtomicU64 = AtomicU64::new(pack(DEFAULT_MODS, 0x27));   // Ctrl+Alt+Right
+static KEY_PREV: AtomicU64 = AtomicU64::new(pack(DEFAULT_MODS, 0x25));   // Ctrl+Alt+Left
+static KEY_LIKE: AtomicU64 = AtomicU64::new(pack(DEFAULT_MODS, 0x48));   // Ctrl+Alt+H
 /// Packed `(mods << 32) | vk` for the user-bound multi-tap key (vk == 0 means unbound).
 static MULTITAP_KEY: AtomicU64 = AtomicU64::new(0);
+
 #[cfg(windows)]
 static HOTKEY_TID: AtomicU32 = AtomicU32::new(0);
 
@@ -39,32 +50,30 @@ pub fn set_enabled(v: bool) {
     post_rebind();
 }
 
-#[cfg(windows)]
-pub fn set_multitap_hotkey(mods: u32, vk: u32) {
-    let packed = ((mods as u64) << 32) | (vk as u64);
-    MULTITAP_KEY.store(packed, Ordering::Relaxed);
+pub fn set_action_hotkey(action: &str, mods: u32, vk: u32) {
+    let packed = pack(mods as u64, vk as u64);
+    match action {
+        "toggle" => KEY_TOGGLE.store(packed, Ordering::Relaxed),
+        "next" => KEY_NEXT.store(packed, Ordering::Relaxed),
+        "prev" => KEY_PREV.store(packed, Ordering::Relaxed),
+        "like" => KEY_LIKE.store(packed, Ordering::Relaxed),
+        "multitap" => MULTITAP_KEY.store(packed, Ordering::Relaxed),
+        _ => return,
+    }
+    #[cfg(windows)]
     post_rebind();
 }
 
-#[cfg(not(windows))]
 pub fn set_multitap_hotkey(mods: u32, vk: u32) {
-    let packed = ((mods as u64) << 32) | (vk as u64);
-    MULTITAP_KEY.store(packed, Ordering::Relaxed);
+    set_action_hotkey("multitap", mods, vk);
 }
 
 #[cfg(windows)]
 pub fn start(app: AppHandle) {
     use std::ptr;
 
-    const MOD_ALT: u32 = 0x0001;
-    const MOD_CONTROL: u32 = 0x0002;
     const MOD_NOREPEAT: u32 = 0x4000;
     const WM_HOTKEY: u32 = 0x0312;
-
-    const VK_SPACE: u32 = 0x20;
-    const VK_LEFT: u32 = 0x25;
-    const VK_RIGHT: u32 = 0x27;
-    const VK_L: u32 = 0x4C;
     const VK_MEDIA_NEXT_TRACK: u32 = 0xB0;
     const VK_MEDIA_PREV_TRACK: u32 = 0xB1;
 
@@ -95,23 +104,25 @@ pub fn start(app: AppHandle) {
     std::thread::spawn(move || unsafe {
         HOTKEY_TID.store(GetCurrentThreadId(), Ordering::Relaxed);
 
-        let mods = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
-        let _ = RegisterHotKey(0, 1, mods, VK_SPACE);
-        let _ = RegisterHotKey(0, 2, mods, VK_RIGHT);
-        let _ = RegisterHotKey(0, 3, mods, VK_LEFT);
-        let _ = RegisterHotKey(0, 4, mods, VK_L);
+        let register_slot = |id: i32, slot: &AtomicU64| {
+            let packed = slot.load(Ordering::Relaxed);
+            let mods = (packed >> 32) as u32;
+            let vk = (packed & 0xFFFF_FFFF) as u32;
+            if vk != 0 {
+                let _ = RegisterHotKey(0, id, mods | MOD_NOREPEAT, vk);
+            }
+        };
 
         let apply_dynamic = || {
-            let _ = UnregisterHotKey(0, 5);
-            let _ = UnregisterHotKey(0, 6);
-            let _ = UnregisterHotKey(0, 7);
+            for id in 1..=7 {
+                let _ = UnregisterHotKey(0, id);
+            }
             if ENABLED.load(Ordering::Relaxed) {
-                let packed = MULTITAP_KEY.load(Ordering::Relaxed);
-                let c_mods = (packed >> 32) as u32;
-                let c_vk = (packed & 0xFFFF_FFFF) as u32;
-                if c_vk != 0 {
-                    let _ = RegisterHotKey(0, 5, c_mods | MOD_NOREPEAT, c_vk);
-                }
+                register_slot(1, &KEY_TOGGLE);
+                register_slot(2, &KEY_NEXT);
+                register_slot(3, &KEY_PREV);
+                register_slot(4, &KEY_LIKE);
+                register_slot(5, &MULTITAP_KEY);
                 // Always capture hardware Media Next / Prev keys (e.g. SteelSeries 2x/3x tap)
                 // when global shortcuts are enabled so Spotify iframe doesn't swallow them.
                 let _ = RegisterHotKey(0, 6, MOD_NOREPEAT, VK_MEDIA_NEXT_TRACK);

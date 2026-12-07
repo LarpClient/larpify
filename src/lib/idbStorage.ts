@@ -66,7 +66,18 @@ function idbDel(key: string): Promise<void> {
 
 const pendingValues = new Map<string, string>();
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const WRITE_DEBOUNCE_MS = 400;
+const lastWrittenSig = new Map<string, string>();
+const WRITE_DEBOUNCE_MS = 1000;
+
+/** Compact signature (length + FNV-1a) so we skip identical IDB writes without retaining a duplicate string in RAM. */
+function payloadSig(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${s.length}:${h >>> 0}`;
+}
 
 function flushKey(name: string): Promise<void> {
   const timer = pendingTimers.get(name);
@@ -77,6 +88,9 @@ function flushKey(name: string): Promise<void> {
   const value = pendingValues.get(name);
   if (value === undefined) return Promise.resolve();
   pendingValues.delete(name);
+  const sig = payloadSig(value);
+  if (lastWrittenSig.get(name) === sig) return Promise.resolve();
+  lastWrittenSig.set(name, sig);
   if (!hasIdb()) {
     try { localStorage.setItem(name, value); } catch { /* quota */ }
     return Promise.resolve();
@@ -95,6 +109,9 @@ function flushAllPending(): void {
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeunload', flushAllPending);
   window.addEventListener('pagehide', flushAllPending);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushAllPending();
+  });
 }
 
 /**
@@ -141,6 +158,7 @@ export const idbStorage: StateStorage = {
       pendingTimers.delete(name);
     }
     pendingValues.delete(name);
+    lastWrittenSig.delete(name);
     if (hasIdb()) {
       try { await idbDel(name); } catch { /* ignore */ }
     }

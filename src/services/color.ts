@@ -17,6 +17,12 @@ function getSharedCtx(): CanvasRenderingContext2D | null {
   return sharedCtx;
 }
 
+export function peekDominantColor(url: string | undefined): string | undefined {
+  if (!url) return FALLBACK;
+  const thumb = artworkUrl(url, 64) ?? url;
+  return cache.get(thumb);
+}
+
 export function dominantColor(url: string | undefined): Promise<string> {
   if (!url) return Promise.resolve(FALLBACK);
   const thumb = artworkUrl(url, 64) ?? url;

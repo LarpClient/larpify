@@ -1,7 +1,6 @@
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Play, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
-import { motion } from 'framer-motion';
 import type { MediaItem, Track } from '@/core/types';
 import { Artwork } from './Artwork';
 import { usePlayer } from '@/player/store';
@@ -33,7 +32,7 @@ export async function resolveTracks(m: MediaItem): Promise<Track[]> {
   }
 }
 
-export function MediaCard({ media, className }: { media: MediaItem; className?: string }) {
+export const MediaCard = memo(function MediaCard({ media, className }: { media: MediaItem; className?: string }) {
   const navigate = useNavigate();
   const playTracks = usePlayer((s) => s.playTracks);
   const [busy, setBusy] = useState(false);
@@ -60,17 +59,15 @@ export function MediaCard({ media, className }: { media: MediaItem; className?: 
   };
 
   const body = (
-    <motion.div
-      whileHover={{ y: -2 }}
-      transition={{ duration: 0.15 }}
-      className={cn('media-card group relative w-40 shrink-0 rounded-xl p-2.5 transition-colors hover:bg-[var(--surface-hover)] sm:w-44', className)}
+    <div
+      className={cn('media-card group relative w-40 shrink-0 rounded-xl p-2.5 transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[var(--surface-hover)] sm:w-44', className)}
       onContextMenu={media.type === 'track' ? (e) => openMenuFromEvent(e, trackMenuItems(media.item, navigate)) : undefined}
       onClick={media.type === 'track' ? play : undefined}
     >
       <div className="relative">
         <Artwork
           src={media.item.artwork}
-          size={400}
+          size={300}
           kind={isArtist ? 'artist' : media.type === 'playlist' ? 'playlist' : 'track'}
           className="cozy-art aspect-square w-full shadow-lg"
           rounded={isArtist ? 'rounded-full' : 'rounded-lg'}
@@ -87,17 +84,17 @@ export function MediaCard({ media, className }: { media: MediaItem; className?: 
         <div className="truncate font-semibold">{title}</div>
         {subtitle && <div className="line-clamp-2 text-sm text-[var(--fg-muted)]">{subtitle}</div>}
       </div>
-    </motion.div>
+    </div>
   );
   return href ? <Link to={href} className="block shrink-0">{body}</Link> : body;
-}
+});
 
-export function Shelf({ title, items, action }: { title: string; items: MediaItem[]; action?: React.ReactNode }) {
+export const Shelf = memo(function Shelf({ title, items, action }: { title: string; items: MediaItem[]; action?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' });
   if (!items.length) return null;
   return (
-    <section className="animate-fade-in">
+    <section className="shelf animate-fade-in">
       <div className="mb-2 flex items-end justify-between gap-4 px-1">
         <h2 className="font-display text-xl font-bold tracking-tight sm:text-2xl">{title}</h2>
         <div className="flex items-center gap-1">
@@ -115,4 +112,4 @@ export function Shelf({ title, items, action }: { title: string; items: MediaIte
       </div>
     </section>
   );
-}
+});

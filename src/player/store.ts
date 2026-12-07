@@ -84,6 +84,13 @@ let listenStartedAt = 0;
 let lastTick = 0;
 const triedSources = new Map<string, Set<string>>();
 const spotifyUriCache = new Map<string, string | null>();
+function setBounded<K, V>(map: Map<K, V>, key: K, val: V, max: number) {
+  if (map.size >= max && !map.has(key)) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, val);
+}
 
 function commitListen() {
   if (listenTrack) {
@@ -134,7 +141,7 @@ export const usePlayer = create<PlayerState>()(
                 const hits = await sp.searchTracks(qText, 3);
                 const hit = hits.find((h) => h.source.kind === 'spotify');
                 const uri = hit && hit.source.kind === 'spotify' ? hit.source.uri : null;
-                spotifyUriCache.set(track.id, uri);
+                setBounded(spotifyUriCache, track.id, uri, 250);
                 if (get().current()?.id !== track.id) return;
                 if (uri) {
                   const spSource = { kind: 'spotify' as const, uri };
@@ -212,6 +219,15 @@ export const usePlayer = create<PlayerState>()(
             return;
           }
           if (i === get().index) {
+            const cur = get().current();
+            commitListen();
+            if (cur) {
+              listenTrack = cur;
+              listenStartedAt = Date.now();
+              scrobbleNowPlaying(cur);
+            }
+            writeSavedPos(0);
+            useClock.setState({ position: 0 });
             engine.seek(0);
             engine.play();
             return;
@@ -230,9 +246,12 @@ export const usePlayer = create<PlayerState>()(
         },
         setVolume: (v) => {
           const volume = Math.max(0, Math.min(100, Math.round(v)));
+          const cur = get();
+          const nextMuted = volume === 0 ? cur.muted : false;
+          if (volume === cur.volume && nextMuted === cur.muted) return;
           engine.setVolume(toEngineVolume(volume));
-          if (get().muted && volume > 0) engine.setMuted(false);
-          set({ volume, muted: volume === 0 ? get().muted : false });
+          if (cur.muted && volume > 0) engine.setMuted(false);
+          set({ volume, muted: nextMuted });
         },
         toggleMute: () => {
           const muted = !get().muted;
@@ -358,7 +377,7 @@ export const usePlayer = create<PlayerState>()(
             const provider = currentProvider();
             const tried = triedSources.get(t.id) ?? new Set([t.source.videoId]);
             tried.add(t.source.videoId);
-            triedSources.set(t.id, tried);
+            setBounded(triedSources, t.id, tried, 100);
             if (provider instanceof YtMusicProvider && tried.size <= 3) {
               toast(translate(lang, 'player.embedBlocked'));
               try {
@@ -440,7 +459,10 @@ export function startClock(): () => void {
     const { status, sleepTimer, playbackRate } = usePlayer.getState();
 
     if (sleepTimer.mode === 'time' && Date.now() >= sleepTimer.endsAt) {
+      const pos = engine.currentTime();
+      if (pos > 0) writeSavedPos(pos);
       engine.pause();
+      commitListen();
       usePlayer.setState({ sleepTimer: { mode: 'off' } });
       const lang = useSettings.getState().language;
       useUi.getState().toast(translate(lang, 'player.sleepTriggered'));
@@ -455,9 +477,12 @@ export function startClock(): () => void {
     if (dt < 5000) listenMs += dt;
     const position = engine.currentTime();
     const duration = engine.duration() || useClock.getState().duration;
-    const prevClock = useClock.getState();
-    if (Math.abs(position - prevClock.position) >= 0.05 || duration !== prevClock.duration) {
-      useClock.setState({ position, duration });
+    // Skip React clock store updates while window is hidden/minimized (re-synced immediately on focus).
+    if (!document.hidden) {
+      const prevClock = useClock.getState();
+      if (Math.abs(position - prevClock.position) >= 0.05 || duration !== prevClock.duration) {
+        useClock.setState({ position, duration });
+      }
     }
     if (nowT - lastSavedTick > 5000 && position > 0) {
       lastSavedTick = nowT;
@@ -474,8 +499,8 @@ export function startClock(): () => void {
 
   const desiredInterval = (): number => {
     const { status, sleepTimer } = usePlayer.getState();
-    if (status === 'playing') return document.hidden ? 2000 : 500;
-    if (sleepTimer.mode === 'time') return 2000;
+    if (status === 'playing') return document.hidden ? 3000 : 500;
+    if (sleepTimer.mode === 'time') return 3000;
     return 0; // Completely idle when paused & no sleep timer: 0% CPU.
   };
 
@@ -538,7 +563,12 @@ export function registerMediaKeys() {
   if (!('mediaSession' in navigator)) return;
   const p = () => usePlayer.getState();
   const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
-    ['play', () => engine.play()],
+    ['play', () => {
+      const s = p();
+      if (!s.current()) return;
+      if (s.status === 'idle' || s.status === 'ended') s.togglePlay();
+      else if (s.status !== 'playing' && s.status !== 'buffering') engine.play();
+    }],
     ['pause', () => engine.pause()],
     ['nexttrack', () => p().next(true)],
     ['previoustrack', () => p().prev()],

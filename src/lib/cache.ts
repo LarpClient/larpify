@@ -3,6 +3,13 @@
  * for a short time (minutes), never persisted, in line with provider policies
  * (YouTube API Services: do not store non-authorized data longer than needed).
  */
+const activeCaches = new Set<{ prune: () => void }>();
+
+/** Sweeps expired entries across every TtlCache in the app (called when hidden/minimized). */
+export function pruneAllCaches(): void {
+  for (const c of activeCaches) c.prune();
+}
+
 export class TtlCache<V> {
   private store = new Map<string, { value: V; expires: number }>();
   private inflight = new Map<string, Promise<V>>();
@@ -10,7 +17,16 @@ export class TtlCache<V> {
   constructor(
     private ttlMs: number,
     private maxEntries = 150,
-  ) {}
+  ) {
+    activeCaches.add(this);
+  }
+
+  prune(): void {
+    const now = Date.now();
+    for (const [k, entry] of this.store) {
+      if (entry.expires < now) this.store.delete(k);
+    }
+  }
 
   get(key: string): V | undefined {
     const hit = this.store.get(key);

@@ -20,6 +20,22 @@ export const MEDIA_PLAY_PAUSE_BINDING: HotkeyBinding = {
   mods: 0,
 };
 
+export type GlobalHotkeyAction = 'toggle' | 'next' | 'prev' | 'like';
+
+export interface GlobalHotkeys {
+  toggle: HotkeyBinding | null;
+  next: HotkeyBinding | null;
+  prev: HotkeyBinding | null;
+  like: HotkeyBinding | null;
+}
+
+export const DEFAULT_GLOBAL_HOTKEYS: GlobalHotkeys = {
+  toggle: { label: 'Ctrl+Alt+Space', code: 'Space', vk: 0x20, mods: MOD_CONTROL | MOD_ALT },
+  next: { label: 'Ctrl+Alt+→', code: 'ArrowRight', vk: 0x27, mods: MOD_CONTROL | MOD_ALT },
+  prev: { label: 'Ctrl+Alt+←', code: 'ArrowLeft', vk: 0x25, mods: MOD_CONTROL | MOD_ALT },
+  like: { label: 'Ctrl+Alt+H', code: 'KeyH', vk: 0x48, mods: MOD_CONTROL | MOD_ALT },
+};
+
 const MODIFIER_CODES = new Set([
   'ControlLeft', 'ControlRight',
   'AltLeft', 'AltRight',

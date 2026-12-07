@@ -4,7 +4,7 @@ import { Modal } from './Modal';
 import { useUi } from '@/stores/ui';
 import { useLibrary } from '@/stores/library';
 import { useT, type MessageKey } from '@/i18n';
-import { parseYouTubeLink } from '@/lib/ytLinks';
+import { parseMusicLink } from '@/lib/ytLinks';
 
 /** Asks for a name before creating a playlist, then opens it. */
 export function NewPlaylistDialog() {
@@ -113,7 +113,7 @@ export function ShortcutRouterBridge() {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       const text = e.clipboardData?.getData('text')?.trim() ?? '';
-      if (!parseYouTubeLink(text)) return;
+      if (!parseMusicLink(text)) return;
       e.preventDefault();
       useUi.getState().setFullscreen(false);
       navigate(`/search?q=${encodeURIComponent(text)}`, { state: { pasted: Date.now() } });

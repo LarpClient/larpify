@@ -8,6 +8,8 @@ import { computePeriod, periodBounds } from '@/services/stats';
 import { Artwork } from '../Artwork';
 import { formatMinutes } from './Charts';
 
+const EMPTY_FIRST_PLAYS = new Map<string, number>();
+
 /** Small "your week so far" teaser on the Home page, linking to the recap. */
 export function WeekCard() {
   const t = useT();
@@ -15,7 +17,7 @@ export function WeekCard() {
   const history = useLibrary((s) => s.history);
   const week = useMemo(() => {
     const { start, end } = periodBounds('week', 0);
-    return computePeriod(history, start, end);
+    return computePeriod(history, start, end, EMPTY_FIRST_PLAYS);
   }, [history]);
   if (!week.plays) return null;
   const top = week.topArtists[0];

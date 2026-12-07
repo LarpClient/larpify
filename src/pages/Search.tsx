@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link, useLocation } from 'react-router-dom';
-import { Search as SearchIcon, X, Clock, Play } from 'lucide-react';
+import { Search as SearchIcon, X, Clock, Play, Library as LibraryIcon } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useProvider } from '@/services/provider';
 import { useAsync, useDebounced } from '@/lib/hooks';
 import { useLibrary } from '@/stores/library';
-import type { MediaItem, SearchFilter } from '@/core/types';
+import type { MediaItem, SearchFilter, Track } from '@/core/types';
 import { TrackList } from '@/components/TrackRow';
 import { MediaCard, Shelf, mediaHref, resolveTracks } from '@/components/MediaCard';
 import { ErrorState, ListSkeleton, ShelfSkeleton } from '@/components/States';
 import { Artwork } from '@/components/Artwork';
 import { usePlayer } from '@/player/store';
 import { artistNames, cn } from '@/lib/utils';
-import { parseYouTubeLink } from '@/lib/ytLinks';
+import { parseMusicLink } from '@/lib/ytLinks';
 import { LinkResult } from '@/components/LinkResult';
 
 const FILTERS: SearchFilter[] = ['all', 'tracks', 'albums', 'artists', 'playlists'];
@@ -34,6 +34,11 @@ export default function Search() {
   const recent = useLibrary((s) => s.recentSearches);
   const addRecent = useLibrary((s) => s.addRecentSearch);
   const clearRecent = useLibrary((s) => s.clearRecentSearches);
+  const liked = useLibrary((s) => s.liked);
+  const localTracks = useLibrary((s) => s.localTracks);
+  const playlists = useLibrary((s) => s.playlists);
+  const savedAlbums = useLibrary((s) => s.albums);
+  const followedArtists = useLibrary((s) => s.artists);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -47,9 +52,40 @@ export default function Search() {
   }, [q]);
 
   const suggestQuery = useDebounced(input, 150);
-  const link = useMemo(() => parseYouTubeLink(input), [input]);
+  const link = useMemo(() => parseMusicLink(input), [input]);
   const results = useAsync(() => provider.search(q, filter), [q, filter, provider], q.length > 0 && !link);
   const suggestions = useAsync(() => provider.suggestions?.(suggestQuery) ?? Promise.resolve([]), [suggestQuery, provider], focused && input.trim().length > 1 && !!provider.suggestions && !link);
+
+  const libraryMatches = useMemo(() => {
+    const needle = q.toLowerCase();
+    if (!needle || link) return { tracks: [] as Track[], playlists: [] as typeof playlists, albums: [] as typeof savedAlbums, artists: [] as typeof followedArtists };
+    const hit = (text: string | undefined) => !!text && text.toLowerCase().includes(needle);
+    const seen = new Set<string>();
+    const tracks: Track[] = [];
+    const consider = (tr: Track) => {
+      if (seen.has(tr.id)) return;
+      if (hit(tr.title) || hit(artistNames(tr.artists)) || hit(tr.album?.name) || hit(tr.format)) {
+        seen.add(tr.id);
+        tracks.push(tr);
+      }
+    };
+    for (const tr of localTracks) consider(tr);
+    for (const l of liked) consider(l.track);
+    for (const p of playlists) for (const tr of p.tracks) consider(tr);
+
+    return {
+      tracks: tracks.slice(0, 12),
+      playlists: playlists.filter((p) => hit(p.name) || hit(p.description)).slice(0, 8),
+      albums: savedAlbums.filter((a) => hit(a.album.title) || hit(artistNames(a.album.artists))).slice(0, 8),
+      artists: followedArtists.filter((a) => hit(a.artist.name)).slice(0, 8),
+    };
+  }, [q, link, localTracks, liked, playlists, savedAlbums, followedArtists]);
+
+  const showLibTracks = (filter === 'all' || filter === 'tracks') && libraryMatches.tracks.length > 0;
+  const showLibPlaylists = (filter === 'all' || filter === 'playlists') && libraryMatches.playlists.length > 0;
+  const showLibAlbums = (filter === 'all' || filter === 'albums') && libraryMatches.albums.length > 0;
+  const showLibArtists = (filter === 'all' || filter === 'artists') && libraryMatches.artists.length > 0;
+  const hasLibraryHits = showLibTracks || showLibPlaylists || showLibAlbums || showLibArtists;
 
   useEffect(() => {
     if (results.data && q) addRecent(q);
@@ -124,9 +160,47 @@ export default function Search() {
             <p className="text-[var(--fg-muted)]">{t('search.browse')}</p>
           )
         )}
+        {q && hasLibraryHits && (
+          <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]/40 p-4">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+              <LibraryIcon className="h-4 w-4 accent-text" /> {t('search.inLibrary')}
+            </h2>
+            {showLibTracks && (
+              <TrackList tracks={libraryMatches.tracks.slice(0, filter === 'tracks' ? 12 : 4)} showAlbum={false} contextLabel={t('search.inLibrary')} />
+            )}
+            {(showLibPlaylists || showLibAlbums || showLibArtists) && (
+              <div className="flex flex-wrap gap-2">
+                {showLibPlaylists && libraryMatches.playlists.map((p) => (
+                  <Link key={p.id} to={`/playlist/${p.id}`} className="flex items-center gap-2.5 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm transition-colors hover:bg-[var(--surface-hover)]">
+                    <Artwork src={p.coverUrl ?? p.tracks[0]?.artwork} kind="playlist" size={64} className="h-9 w-9 shrink-0" rounded="rounded-md" />
+                    <div className="min-w-0">
+                      <div className="max-w-[180px] truncate font-medium">{p.name}</div>
+                      <div className="text-xs text-[var(--fg-muted)]">{t('common.songs', { n: p.tracks.length })}</div>
+                    </div>
+                  </Link>
+                ))}
+                {showLibAlbums && libraryMatches.albums.map((a) => (
+                  <Link key={a.album.id} to={`/album/${a.album.id}`} className="flex items-center gap-2.5 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm transition-colors hover:bg-[var(--surface-hover)]">
+                    <Artwork src={a.album.artwork} size={64} className="h-9 w-9 shrink-0" rounded="rounded-md" />
+                    <div className="min-w-0">
+                      <div className="max-w-[180px] truncate font-medium">{a.album.title}</div>
+                      <div className="max-w-[180px] truncate text-xs text-[var(--fg-muted)]">{artistNames(a.album.artists)}</div>
+                    </div>
+                  </Link>
+                ))}
+                {showLibArtists && libraryMatches.artists.map((a) => (
+                  <Link key={a.artist.id} to={`/artist/${a.artist.id}`} className="flex items-center gap-2.5 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm transition-colors hover:bg-[var(--surface-hover)]">
+                    <Artwork src={a.artist.artwork} kind="artist" size={64} className="h-9 w-9 shrink-0" rounded="rounded-full" />
+                    <div className="max-w-[160px] truncate font-medium">{a.artist.name}</div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         {q && results.loading && !data && (filter === 'tracks' ? <ListSkeleton /> : <><ListSkeleton rows={4} /><ShelfSkeleton /></>)}
         {q && !!results.error && <ErrorState error={results.error} onRetry={results.reload} />}
-        {q && empty && !results.loading && <p className="py-10 text-center text-[var(--fg-muted)]">{t('search.noResults', { q })}</p>}
+        {q && empty && !hasLibraryHits && !results.loading && <p className="py-10 text-center text-[var(--fg-muted)]">{t('search.noResults', { q })}</p>}
         {data && !empty && (
           <div className={cn('space-y-8 transition-opacity', results.loading && 'opacity-60')}>
             {filter === 'all' && (

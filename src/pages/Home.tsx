@@ -9,7 +9,7 @@ import { usePlayer } from '@/player/store';
 import { Shelf } from '@/components/MediaCard';
 import { ShelfSkeleton, ErrorState } from '@/components/States';
 import { Artwork } from '@/components/Artwork';
-import { computeStats } from '@/services/stats';
+import { topArtistsRecent } from '@/services/stats';
 import { WeekCard } from '@/components/stats/WeekCard';
 import type { MediaItem, Track } from '@/core/types';
 import { artistNames } from '@/lib/utils';
@@ -34,7 +34,7 @@ export default function Home() {
     return out;
   }, [history]);
   const seed = recentTracks[0] ?? liked[0]?.track;
-  const stats = useMemo(() => computeStats(history, 30), [history]);
+  const topArtists = useMemo(() => topArtistsRecent(history, 30, 10), [history]);
 
   const radio = useAsync(() => (seed && provider.getRadio ? provider.getRadio(seed) : Promise.resolve([])), [seed?.id, provider]);
   const feed = useAsync(() => (provider.getHomeFeed ? provider.getHomeFeed() : Promise.resolve([])), [provider]);
@@ -75,10 +75,10 @@ export default function Home() {
       {seed && (radio.loading ? <ShelfSkeleton /> : radio.data && radio.data.length > 0 && (
         <Shelf title={t('home.becauseYou', { name: `${seed.title} · ${artistNames(seed.artists)}` })} items={toItems(radio.data.slice(0, 20))} />
       ))}
-      {stats.topArtists.length >= 3 && provider.capabilities.artists && (
+      {topArtists.length >= 3 && provider.capabilities.artists && (
         <Shelf
           title={t('home.topArtists')}
-          items={stats.topArtists.filter((a) => a.artist.id).map((a) => ({ type: 'artist', item: { id: a.artist.id!, provider: provider.id, name: a.artist.name, artwork: a.artwork } }))}
+          items={topArtists.filter((a) => a.artist.id).map((a) => ({ type: 'artist', item: { id: a.artist.id!, provider: provider.id, name: a.artist.name, artwork: a.artwork } }))}
         />
       )}
       {charts.loading ? <ShelfSkeleton /> : charts.error ? null : charts.data?.map((s) => <Shelf key={`c-${s.id}`} title={s.title} items={s.items} />)}

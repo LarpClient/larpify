@@ -41,6 +41,14 @@ function PlayerBarInner() {
   const isTopBar = useSettings((s) => s.layout === 'topbar');
   const [popover, setPopover] = useState<'speed' | 'sleep' | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  const [sleepNow, setSleepNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (sleepTimer.mode !== 'time') return;
+    setSleepNow(Date.now());
+    const id = window.setInterval(() => setSleepNow(Date.now()), 15_000);
+    return () => window.clearInterval(id);
+  }, [sleepTimer]);
 
   useEffect(() => {
     if (!popover) return;
@@ -52,7 +60,7 @@ function PlayerBarInner() {
   }, [popover]);
 
   const sleepActive = sleepTimer.mode !== 'off';
-  const sleepRemainingMin = sleepTimer.mode === 'time' ? Math.max(1, Math.ceil((sleepTimer.endsAt - Date.now()) / 60_000)) : null;
+  const sleepRemainingMin = sleepTimer.mode === 'time' ? Math.max(1, Math.ceil((sleepTimer.endsAt - sleepNow) / 60_000)) : null;
 
   return (
     <footer className="player-bar hidden h-[84px] shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] items-center gap-4 px-3 md:grid" aria-label="Player">

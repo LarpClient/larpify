@@ -3,6 +3,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Album, Artist, HistoryEntry, Playlist, Track } from '@/core/types';
 import { uid } from '@/lib/utils';
 import { idbStorage } from '@/lib/idbStorage';
+import { env } from '@/lib/platform';
+import { findDuplicateTrackIndices } from '@/lib/playlistTools';
 
 /**
  * Local-first library. Every mutation also appends an operation to `outbox`,
@@ -25,6 +27,22 @@ export interface SavedAlbum { album: Album; savedAt: string }
 export interface FollowedArtist { artist: Artist; followedAt: string }
 
 const HISTORY_LIMIT = 6000;
+const OUTBOX_LIMIT = 1000;
+
+function isSyncConfigured(): boolean {
+  return Boolean(env.supabaseUrl && env.supabaseAnonKey);
+}
+
+/** Checks whether `filePath` is strictly inside `folder` (respecting path separator boundaries). */
+export function isPathInFolder(filePath: string, folder: string): boolean {
+  const normDir = folder.trim().replace(/[\\/]+$/, '').toLowerCase();
+  if (!normDir) return false;
+  const normFile = filePath.toLowerCase();
+  if (normFile === normDir) return true;
+  if (!normFile.startsWith(normDir)) return false;
+  const sep = normFile[normDir.length];
+  return sep === '\\' || sep === '/';
+}
 
 interface LibraryState {
   playlists: Playlist[];
@@ -44,6 +62,8 @@ interface LibraryState {
   /** Like (or unlike) many tracks at once; returns how many actually changed. */
   setLikedMany: (tracks: Track[], liked: boolean) => number;
   createPlaylist: (name: string, tracks?: Track[], extra?: Partial<Playlist>) => Playlist;
+  duplicatePlaylist: (id: string, copySuffix?: string) => Playlist | null;
+  deduplicatePlaylist: (id: string) => number;
   updatePlaylist: (id: string, patch: Partial<Pick<Playlist, 'name' | 'description' | 'coverUrl'>>) => void;
   deletePlaylist: (id: string) => void;
   addToPlaylist: (id: string, tracks: Track[]) => number;
@@ -65,7 +85,8 @@ interface LibraryState {
   removeLocalFolder: (dir: string) => void;
   clearLocalTracks: () => void;
   /** Used by sync: replace state with merged remote data without generating ops. */
-  hydrate: (patch: Partial<Pick<LibraryState, 'playlists' | 'liked' | 'albums' | 'artists' | 'history'>>) => void;
+  hydrate: (patch: Partial<Pick<LibraryState, 'playlists' | 'liked' | 'albums' | 'artists' | 'history' | 'localTracks' | 'localFolders'>>) => void;
+  enqueueOps: (ops: SyncOp[]) => void;
   drainOutbox: (count: number) => void;
 }
 
@@ -79,7 +100,16 @@ const buildLikedIds = (liked: LikedTrack[]): Record<string, true> => {
 export const useLibrary = create<LibraryState>()(
   persist(
     (set, get) => {
-      const op = (o: SyncOp) => set({ outbox: [...get().outbox, o] });
+      const op = (o: SyncOp) => {
+        if (!isSyncConfigured()) return;
+        const prev = get().outbox;
+        const base =
+          o.kind === 'playlist_upsert'
+            ? prev.filter((x) => !(x.kind === 'playlist_upsert' && x.playlistId === o.playlistId))
+            : prev;
+        const next = [...base, o];
+        set({ outbox: next.length > OUTBOX_LIMIT ? next.slice(-OUTBOX_LIMIT) : next });
+      };
       const touch = (id: string, fn: (p: Playlist) => Playlist) => {
         set({ playlists: get().playlists.map((p) => (p.id === id ? { ...fn(p), updatedAt: now() } : p)) });
         op({ kind: 'playlist_upsert', playlistId: id, at: now() });
@@ -136,6 +166,31 @@ export const useLibrary = create<LibraryState>()(
           set({ playlists: [p, ...get().playlists] });
           op({ kind: 'playlist_upsert', playlistId: p.id, at: now() });
           return p;
+        },
+        duplicatePlaylist: (id, copySuffix = 'kopia') => {
+          const src = get().playlists.find((p) => p.id === id);
+          if (!src) return null;
+          const copy: Playlist = {
+            id: uid(),
+            name: `${src.name} (${copySuffix})`,
+            description: src.description,
+            coverUrl: src.coverUrl,
+            tracks: src.tracks.slice(),
+            createdAt: now(),
+            updatedAt: now(),
+          };
+          set({ playlists: [copy, ...get().playlists] });
+          op({ kind: 'playlist_upsert', playlistId: copy.id, at: now() });
+          return copy;
+        },
+        deduplicatePlaylist: (id) => {
+          const src = get().playlists.find((p) => p.id === id);
+          if (!src) return 0;
+          const dupIndices = findDuplicateTrackIndices(src.tracks);
+          if (!dupIndices.length) return 0;
+          const drop = new Set(dupIndices);
+          touch(id, (p) => ({ ...p, tracks: p.tracks.filter((_, i) => !drop.has(i)) }));
+          return dupIndices.length;
         },
         updatePlaylist: (id, patch) => touch(id, (p) => ({ ...p, ...patch })),
         deletePlaylist: (id) => {
@@ -217,10 +272,12 @@ export const useLibrary = create<LibraryState>()(
               added++;
               existing.set(t.id, t);
             } else {
-              // Preserve user-edited metadata (title, artists, album, artwork) on rescan.
+              // Preserve user-edited metadata (title, artists, album, artwork) on rescan,
+              // while backfilling newly extracted duration & embedded artwork.
               existing.set(t.id, {
                 ...prev,
                 durationSec: prev.durationSec ?? t.durationSec,
+                artwork: prev.artwork ?? t.artwork,
                 format: t.format ?? prev.format,
                 source: t.source,
               });
@@ -253,17 +310,22 @@ export const useLibrary = create<LibraryState>()(
           set({ localFolders: [...get().localFolders, norm] });
         },
         removeLocalFolder: (dir) => {
-          const lower = dir.toLowerCase();
+          const normDir = dir.trim().replace(/[\\/]+$/, '').toLowerCase();
           set({
-            localFolders: get().localFolders.filter((f) => f.toLowerCase() !== lower),
+            localFolders: get().localFolders.filter((f) => f.trim().replace(/[\\/]+$/, '').toLowerCase() !== normDir),
             localTracks: get().localTracks.filter((t) => {
               if (t.source.kind !== 'local') return true;
-              return !t.source.path.toLowerCase().startsWith(lower);
+              return !isPathInFolder(t.source.path, dir);
             }),
           });
         },
         clearLocalTracks: () => set({ localTracks: [], localFolders: [] }),
         hydrate: (patch) => set({ ...patch, ...(patch.liked ? { likedIds: buildLikedIds(patch.liked) } : {}) }),
+        enqueueOps: (ops) => {
+          if (!isSyncConfigured() || !ops.length) return;
+          const combined = [...get().outbox, ...ops];
+          set({ outbox: combined.length > OUTBOX_LIMIT ? combined.slice(-OUTBOX_LIMIT) : combined });
+        },
         drainOutbox: (count) => set({ outbox: get().outbox.slice(count) }),
       };
     },
@@ -287,6 +349,8 @@ export const useLibrary = create<LibraryState>()(
           state.likedIds = buildLikedIds(state.liked);
           if (!Array.isArray(state.localTracks)) state.localTracks = [];
           if (!Array.isArray(state.localFolders)) state.localFolders = [];
+          if (!isSyncConfigured()) state.outbox = [];
+          else if (state.outbox.length > OUTBOX_LIMIT) state.outbox = state.outbox.slice(-OUTBOX_LIMIT);
         }
       },
     },

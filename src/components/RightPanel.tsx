@@ -22,14 +22,15 @@ export function RightPanel() {
 function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
   const t = useT();
   const setPanel = useUi((s) => s.setRightPanel);
+  const fullscreen = useUi((s) => s.fullscreen);
   const track = usePlayer((s) => s.queue[s.index]);
   const dockVideo = useSettings((s) => s.dockVideoInSidebar);
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
   const videoDockedLeft = dockVideo && !sidebarCollapsed && !isSpotifyProvider;
   const showRightVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider && !videoDockedLeft;
-  const color = useDominantColor(panel === 'nowPlaying' ? track?.artwork : undefined);
   const artworkGradient = useSettings((s) => s.artworkGradient);
+  const color = useDominantColor(panel === 'nowPlaying' && artworkGradient ? track?.artwork : undefined);
   const nowPlayingLyrics = useSettings((s) => s.nowPlayingLyrics);
   const setSettings = useSettings((s) => s.set);
   const tabs: Array<{ id: Exclude<Panel, null>; label: string; icon: typeof ListMusic }> = [
@@ -48,8 +49,8 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
         <button onClick={() => setPanel(null)} className="btn-ghost ml-auto p-1.5" aria-label={t('common.close')}><X className="h-4 w-4" /></button>
       </div>
       <div className={cn('min-h-0 flex-1', panel !== 'lyrics' && 'scroll-area')}>
-        {panel === 'queue' && <QueueList />}
-        {panel === 'lyrics' && <LyricsView track={track} />}
+        {panel === 'queue' && !fullscreen && <QueueList />}
+        {panel === 'lyrics' && !fullscreen && <LyricsView track={track} />}
         {panel === 'nowPlaying' && (
           <div className="space-y-4 p-4" style={artworkGradient ? { background: `linear-gradient(180deg, ${color}55, transparent 320px)` } : undefined}>
             {track ? (
@@ -104,7 +105,7 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
                       </div>
                     </div>
                     <div className="h-[260px]">
-                      <LyricsView track={track} compact />
+                      {!fullscreen && <LyricsView track={track} compact />}
                     </div>
                   </div>
                 )}

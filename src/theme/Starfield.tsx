@@ -1,15 +1,31 @@
 import { useEffect, useRef } from 'react';
 import { useSettings } from '@/stores/settings';
+import { useUi } from '@/stores/ui';
+import { useNotifications } from '@/stores/notifications';
+
+const STAR_COLORS = ['#eff2ff', '#c8b8ff'] as const;
+
+interface Star {
+  x: number;
+  y: number;
+  r: number;
+  base: number;
+  speed: number;
+  phase: number;
+  colorIdx: 0 | 1;
+  glow: boolean;
+}
 
 /**
- * Animated night sky for the Cosmos theme.
- * Optimized for low CPU/RAM: 1x backing resolution, pre-computed colors,
- * CSS nebula gradients (not redrawn per frame), ~20 FPS throttle, and
- * automatic pause when the window is hidden/minimized.
+ * Animated night sky for Cosmos / Cyberpunk themes.
+ * Ultra-low CPU/GPU: 1x backing resolution, 2 pre-batched color buckets,
+ * fast fillRect for sub-pixel stars, ~15 FPS throttle, and automatic pause
+ * when hidden or completely occluded by Fullscreen Player / Wrapped.
  */
 export function Starfield() {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduceMotion = useSettings((s) => s.reduceMotion);
+  const occluded = useUi((s) => s.fullscreen) || useNotifications((s) => !!s.activeWrapped);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -20,19 +36,17 @@ export function Starfield() {
     let lastDraw = 0;
     let w = 0;
     let h = 0;
-    let stars: Array<{ x: number; y: number; r: number; base: number; speed: number; phase: number; color: string; glow: boolean }> = [];
+    let stars: Star[] = [];
 
     const seed = () => {
       w = window.innerWidth;
       h = window.innerHeight;
-      // 1x backing store avoids 4x VRAM/fill cost on HiDPI displays for soft stars.
       canvas.width = w;
       canvas.height = h;
-      const count = Math.min(260, Math.max(60, Math.round((w * h) / 7000)));
+      const count = Math.min(180, Math.max(55, Math.round((w * h) / 9500)));
       stars = Array.from({ length: count }, () => {
         const big = Math.random() < 0.06;
-        const hue = Math.random() < 0.25 ? 255 + Math.round(Math.random() * 30) : 230;
-        const r = big ? 1.1 + Math.random() * 0.8 : 0.4 + Math.random() * 0.65;
+        const r = big ? 1.1 + Math.random() * 0.8 : 0.45 + Math.random() * 0.65;
         return {
           x: Math.random() * w,
           y: Math.random() * h,
@@ -40,39 +54,51 @@ export function Starfield() {
           base: 0.35 + Math.random() * 0.6,
           speed: 0.4 + Math.random() * 1.4,
           phase: Math.random() * Math.PI * 2,
-          color: `hsl(${hue} 90% ${hue > 240 ? 82 : 96}%)`,
+          colorIdx: Math.random() < 0.25 ? 1 : 0,
           glow: r > 1.1,
         };
       });
+      // Group by color bucket so fillStyle is set only twice per frame.
+      stars.sort((a, b) => a.colorIdx - b.colorIdx);
     };
 
     const drawFrame = (t: number) => {
       const time = t / 1000;
       ctx.clearRect(0, 0, w, h);
-      for (const s of stars) {
+      let activeColor = -1;
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        if (s.colorIdx !== activeColor) {
+          activeColor = s.colorIdx;
+          ctx.fillStyle = STAR_COLORS[activeColor];
+        }
         const tw = reduceMotion ? 1 : 0.55 + 0.45 * Math.sin(time * s.speed + s.phase);
         const x = reduceMotion ? s.x : (s.x + time * s.r * 2.2) % w;
         ctx.globalAlpha = s.base * tw;
-        ctx.fillStyle = s.color;
-        ctx.beginPath();
-        ctx.arc(x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
-        if (s.glow) {
-          ctx.globalAlpha = s.base * tw * 0.25;
+        if (s.r <= 1.05) {
+          const d = s.r * 2;
+          ctx.fillRect(x - s.r, s.y - s.r, d, d);
+        } else {
           ctx.beginPath();
-          ctx.arc(x, s.y, s.r * 3.0, 0, Math.PI * 2);
+          ctx.arc(x, s.y, s.r, 0, Math.PI * 2);
           ctx.fill();
+          if (s.glow) {
+            ctx.globalAlpha = s.base * tw * 0.25;
+            ctx.beginPath();
+            ctx.arc(x, s.y, s.r * 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
       ctx.globalAlpha = 1;
     };
 
     const loop = (t: number) => {
-      if (document.hidden) {
+      if (document.hidden || occluded) {
         raf = 0;
         return;
       }
-      if (t - lastDraw >= 50) { // ~20 FPS is indistinguishable for slow drifting stars
+      if (t - lastDraw >= 66) { // ~15 FPS — smooth for gentle star drift, ~25% less CPU/GPU
         lastDraw = t;
         drawFrame(t);
       }
@@ -80,7 +106,7 @@ export function Starfield() {
     };
 
     const start = () => {
-      if (raf) return;
+      if (raf || occluded) return;
       if (reduceMotion) drawFrame(0);
       else if (!document.hidden) raf = requestAnimationFrame(loop);
     };
@@ -100,12 +126,12 @@ export function Starfield() {
       resizeTimer = window.setTimeout(() => {
         seed();
         drawFrame(performance.now());
-      }, 120);
+      }, 150);
     };
 
     seed();
     drawFrame(0);
-    if (!reduceMotion && !document.hidden) raf = requestAnimationFrame(loop);
+    if (!reduceMotion && !document.hidden && !occluded) raf = requestAnimationFrame(loop);
     window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
@@ -114,7 +140,7 @@ export function Starfield() {
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [reduceMotion]);
+  }, [reduceMotion, occluded]);
 
   return (
     <canvas

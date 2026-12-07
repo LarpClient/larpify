@@ -1,12 +1,16 @@
-import { useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Music2, User, ListMusic } from 'lucide-react';
 import { artworkUrl, cn } from '@/lib/utils';
 
-export function Artwork({
+export const Artwork = memo(function Artwork({
   src, alt = '', size = 544, className, rounded = 'rounded-lg', kind = 'track', eager,
 }: { src?: string; alt?: string; size?: number; className?: string; rounded?: string; kind?: 'track' | 'artist' | 'playlist'; eager?: boolean }) {
-  const [failed, setFailed] = useState(false);
   const url = artworkUrl(src, size);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (failedUrl && failedUrl !== url) setFailedUrl(null);
+  }, [url, failedUrl]);
+  const failed = !!url && failedUrl === url;
   const Icon = kind === 'artist' ? User : kind === 'playlist' ? ListMusic : Music2;
   return (
     <div className={cn('relative overflow-hidden bg-[var(--surface-2)] shrink-0', rounded, className)}>
@@ -17,7 +21,7 @@ export function Artwork({
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(url)}
           className="h-full w-full object-cover"
           draggable={false}
         />
@@ -28,4 +32,4 @@ export function Artwork({
       )}
     </div>
   );
-}
+});

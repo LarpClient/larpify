@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { History as HistoryIcon, Trash2 } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useLibrary } from '@/stores/library';
@@ -10,8 +11,11 @@ export default function HistoryPage() {
   const lang = useSettings((s) => s.language);
   const history = useLibrary((s) => s.history);
   const clearHistory = useLibrary((s) => s.clearHistory);
-  const fmt = new Intl.DateTimeFormat(lang === 'pl' ? 'pl-PL' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
-  const tracks = history.slice(0, 500).map((h) => h.track);
+  const fmt = useMemo(
+    () => new Intl.DateTimeFormat(lang === 'pl' ? 'pl-PL' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+    [lang],
+  );
+  const tracks = useMemo(() => history.slice(0, 500).map((h) => h.track), [history]);
   return (
     <div className="px-2 pb-10 pt-6 sm:px-4">
       <div className="mb-4 flex items-center justify-between px-2">

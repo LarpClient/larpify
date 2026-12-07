@@ -67,22 +67,51 @@ export function periodBounds(kind: PeriodKind, offset: number, now = new Date())
 export const artistKey = (a: ArtistRef): string => a.id ?? a.name.trim().toLowerCase();
 
 function inRange(h: HistoryEntry, start: number, end: number): boolean {
-  const t = new Date(h.playedAt).getTime();
+  const t = Date.parse(h.playedAt);
   return t >= start && t < end;
 }
 
 /** Map artistKey → timestamp of first ever play. */
 export function firstPlays(history: HistoryEntry[]): Map<string, number> {
   const first = new Map<string, number>();
-  for (const h of history) {
+  for (let i = 0; i < history.length; i++) {
+    const h = history[i];
     const a = h.track.artists[0];
     if (!a) continue;
     const k = artistKey(a);
-    const t = new Date(h.playedAt).getTime();
+    const t = Date.parse(h.playedAt);
     const prev = first.get(k);
     if (prev === undefined || t < prev) first.set(k, t);
   }
   return first;
+}
+
+/** Fast single-pass top artists helper for the Home page (avoids full timeline/session/firstPlays work). */
+export function topArtistsRecent(
+  history: HistoryEntry[],
+  rangeDays: number,
+  limit = 10,
+  now = new Date(),
+): Array<{ artist: ArtistRef; plays: number; ms: number; artwork?: string }> {
+  const cutoff = now.getTime() - rangeDays * DAY;
+  const map = new Map<string, { artist: ArtistRef; plays: number; ms: number; artwork?: string }>();
+  for (let i = 0; i < history.length; i++) {
+    const h = history[i];
+    if (Date.parse(h.playedAt) < cutoff) continue;
+    const main = h.track.artists[0];
+    if (!main) continue;
+    const k = artistKey(main);
+    const agg = map.get(k);
+    const ms = Math.max(0, h.msPlayed);
+    if (agg) {
+      agg.plays++;
+      agg.ms += ms;
+      if (!agg.artwork && h.track.artwork) agg.artwork = h.track.artwork;
+    } else {
+      map.set(k, { artist: main, plays: 1, ms, artwork: h.track.artwork });
+    }
+  }
+  return [...map.values()].sort((a, b) => b.ms - a.ms || b.plays - a.plays).slice(0, limit);
 }
 
 export function computePeriod(history: HistoryEntry[], start: Date, end: Date, first?: Map<string, number>): PeriodStats {
@@ -135,11 +164,15 @@ export function computePeriod(history: HistoryEntry[], start: Date, end: Date, f
   let peakDay: PeriodStats['peakDay'];
   for (const [date, minutes] of byDay) if (!peakDay || minutes > peakDay.minutes) peakDay = { date, minutes };
 
-  const firstMap = first ?? firstPlays(history);
-  const newArtists = artistList.filter((a) => {
-    const f = firstMap.get(a.key);
-    return f !== undefined && f >= s && f < e;
-  });
+  const newArtists = artistList.length
+    ? (() => {
+        const firstMap = first ?? firstPlays(history);
+        return artistList.filter((a) => {
+          const f = firstMap.get(a.key);
+          return f !== undefined && f >= s && f < e;
+        });
+      })()
+    : [];
 
   return {
     start, end, totalMs,
@@ -162,7 +195,7 @@ export function computePeriod(history: HistoryEntry[], start: Date, end: Date, f
 /** Continuous listening: plays separated by gaps under 10 minutes form one session. */
 export function longestSession(entries: HistoryEntry[]): number {
   if (!entries.length) return 0;
-  const sorted = entries.map((h) => ({ end: new Date(h.playedAt).getTime(), ms: h.msPlayed })).sort((a, b) => a.end - b.end);
+  const sorted = entries.map((h) => ({ end: Date.parse(h.playedAt), ms: h.msPlayed })).sort((a, b) => a.end - b.end);
   let best = 0;
   let cur = 0;
   let lastEnd = -Infinity;

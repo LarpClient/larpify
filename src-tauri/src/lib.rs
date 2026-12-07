@@ -9,12 +9,12 @@ mod hotkeys;
 mod local_files;
 
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::LazyLock;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const ALLOWED_HOSTS: [&str; 3] = ["www.youtube.com", "music.youtube.com", "youtubei.googleapis.com"];
 const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -25,8 +25,8 @@ static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
         .user_agent(UA)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
-        .pool_max_idle_per_host(2)
-        .pool_idle_timeout(Duration::from_secs(30))
+        .pool_max_idle_per_host(1)
+        .pool_idle_timeout(Duration::from_secs(15))
         .build()
         .expect("failed to build HTTP client")
 });
@@ -130,8 +130,154 @@ fn set_global_shortcuts(enabled: bool) {
 }
 
 #[tauri::command]
+fn set_global_hotkey(action: String, mods: u32, vk: u32) {
+    hotkeys::set_action_hotkey(&action, mods, vk);
+}
+
+#[tauri::command]
 fn set_multitap_hotkey(mods: u32, vk: u32) {
     hotkeys::set_multitap_hotkey(mods, vk);
+}
+
+#[cfg(windows)]
+mod autostart {
+    const HKEY_CURRENT_USER: isize = -2147483647; // 0x80000001
+    const KEY_READ: u32 = 0x20019;
+    const KEY_SET_VALUE: u32 = 0x0002;
+    const REG_SZ: u32 = 1;
+    const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    const VALUE_NAME: &str = "Larpify";
+
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn RegOpenKeyExW(hkey: isize, sub_key: *const u16, options: u32, sam: u32, result: *mut isize) -> i32;
+        fn RegQueryValueExW(hkey: isize, name: *const u16, reserved: *const u32, ty: *mut u32, data: *mut u8, len: *mut u32) -> i32;
+        fn RegSetValueExW(hkey: isize, name: *const u16, reserved: u32, ty: u32, data: *const u8, len: u32) -> i32;
+        fn RegDeleteValueW(hkey: isize, name: *const u16) -> i32;
+        fn RegCloseKey(hkey: isize) -> i32;
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    pub fn is_enabled() -> bool {
+        let sub = wide(RUN_SUBKEY);
+        let name = wide(VALUE_NAME);
+        unsafe {
+            let mut hkey: isize = 0;
+            if RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
+                return false;
+            }
+            let mut ty: u32 = 0;
+            let mut len: u32 = 0;
+            let status = RegQueryValueExW(hkey, name.as_ptr(), std::ptr::null(), &mut ty, std::ptr::null_mut(), &mut len);
+            let _ = RegCloseKey(hkey);
+            status == 0 && len > 2
+        }
+    }
+
+    pub fn set_enabled(enabled: bool) -> Result<(), String> {
+        let sub = wide(RUN_SUBKEY);
+        let name = wide(VALUE_NAME);
+        unsafe {
+            let mut hkey: isize = 0;
+            let open = RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, KEY_SET_VALUE, &mut hkey);
+            if open != 0 {
+                return Err(format!("Cannot open Run registry key (code {open})"));
+            }
+            let res = if enabled {
+                let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+                let cmd = format!("\"{}\"", exe.to_string_lossy());
+                let data = wide(&cmd);
+                let byte_len = (data.len() * 2) as u32;
+                let st = RegSetValueExW(hkey, name.as_ptr(), 0, REG_SZ, data.as_ptr() as *const u8, byte_len);
+                if st == 0 { Ok(()) } else { Err(format!("RegSetValueExW failed (code {st})")) }
+            } else {
+                let st = RegDeleteValueW(hkey, name.as_ptr());
+                // ERROR_FILE_NOT_FOUND (2) is fine when already disabled.
+                if st == 0 || st == 2 { Ok(()) } else { Err(format!("RegDeleteValueW failed (code {st})")) }
+            };
+            let _ = RegCloseKey(hkey);
+            res
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod autostart {
+    use std::path::PathBuf;
+
+    fn desktop_path() -> Option<PathBuf> {
+        let home = std::env::var_os("HOME")?;
+        Some(PathBuf::from(home).join(".config/autostart/larpify.desktop"))
+    }
+
+    pub fn is_enabled() -> bool {
+        desktop_path().is_some_and(|p| p.is_file())
+    }
+
+    pub fn set_enabled(enabled: bool) -> Result<(), String> {
+        let path = desktop_path().ok_or_else(|| "HOME not set".to_string())?;
+        if enabled {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            let content = format!(
+                "[Desktop Entry]\nType=Application\nName=Larpify\nExec=\"{}\"\nX-GNOME-Autostart-enabled=true\n",
+                exe.to_string_lossy()
+            );
+            std::fs::write(&path, content).map_err(|e| e.to_string())
+        } else if path.is_file() {
+            std::fs::remove_file(&path).map_err(|e| e.to_string())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod autostart {
+    use std::path::PathBuf;
+
+    fn plist_path() -> Option<PathBuf> {
+        let home = std::env::var_os("HOME")?;
+        Some(PathBuf::from(home).join("Library/LaunchAgents/app.larpify.desktop.plist"))
+    }
+
+    pub fn is_enabled() -> bool {
+        plist_path().is_some_and(|p| p.is_file())
+    }
+
+    pub fn set_enabled(enabled: bool) -> Result<(), String> {
+        let path = plist_path().ok_or_else(|| "HOME not set".to_string())?;
+        if enabled {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            let content = format!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict><key>Label</key><string>app.larpify.desktop</string><key>ProgramArguments</key><array><string>{}</string></array><key>RunAtLoad</key><true/></dict></plist>\n",
+                exe.to_string_lossy()
+            );
+            std::fs::write(&path, content).map_err(|e| e.to_string())
+        } else if path.is_file() {
+            std::fs::remove_file(&path).map_err(|e| e.to_string())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+#[tauri::command]
+fn get_autostart() -> bool {
+    autostart::is_enabled()
+}
+
+#[tauri::command]
+fn set_autostart(enabled: bool) -> Result<(), String> {
+    autostart::set_enabled(enabled)
 }
 
 #[tauri::command]
@@ -259,6 +405,77 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
+mod single_instance {
+    use tauri::AppHandle;
+
+    const ERROR_ALREADY_EXISTS: u32 = 183;
+    const EVENT_MODIFY_STATE: u32 = 0x0002;
+    const INFINITE: u32 = 0xFFFF_FFFF;
+
+    extern "system" {
+        fn CreateMutexW(attrs: *const u8, initial_owner: i32, name: *const u16) -> isize;
+        fn CreateEventW(attrs: *const u8, manual_reset: i32, initial_state: i32, name: *const u16) -> isize;
+        fn OpenEventW(desired_access: u32, inherit_handle: i32, name: *const u16) -> isize;
+        fn SetEvent(handle: isize) -> i32;
+        fn WaitForSingleObject(handle: isize, milliseconds: u32) -> u32;
+        fn CloseHandle(handle: isize) -> i32;
+        fn GetLastError() -> u32;
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    /// Ensures only one desktop instance of Larpify runs at a time.
+    /// Returns `Some(event_handle)` for the primary instance (which should spawn `watch`),
+    /// or `None` after signaling the already-running instance to show & focus its window.
+    pub fn acquire() -> Option<isize> {
+        let mutex_name = wide("Local\\app.larpify.desktop.single_instance");
+        let event_name = wide("Local\\app.larpify.desktop.show_window");
+        unsafe {
+            let mutex = CreateMutexW(std::ptr::null(), 0, mutex_name.as_ptr());
+            if mutex != 0 && GetLastError() == ERROR_ALREADY_EXISTS {
+                let ev = OpenEventW(EVENT_MODIFY_STATE, 0, event_name.as_ptr());
+                if ev != 0 {
+                    let _ = SetEvent(ev);
+                    let _ = CloseHandle(ev);
+                }
+                let _ = CloseHandle(mutex);
+                return None;
+            }
+            // Keep `mutex` handle alive for the lifetime of the process (OS cleans it up on exit).
+            let ev = CreateEventW(std::ptr::null(), 0, 0, event_name.as_ptr());
+            Some(ev)
+        }
+    }
+
+    pub fn watch(ev: isize, app: AppHandle) {
+        if ev == 0 {
+            return;
+        }
+        std::thread::spawn(move || unsafe {
+            loop {
+                if WaitForSingleObject(ev, INFINITE) == 0 {
+                    super::show_main(&app);
+                } else {
+                    break;
+                }
+            }
+        });
+    }
+}
+
+#[cfg(not(windows))]
+mod single_instance {
+    use tauri::AppHandle;
+    pub fn acquire() -> Option<isize> { Some(0) }
+    pub fn watch(_ev: isize, _app: AppHandle) {}
+}
+
+/// Generation counter so a new Spotify OAuth attempt cancels any lingering listener on port 43821.
+static OAUTH_GEN: AtomicU64 = AtomicU64::new(0);
+
 #[tauri::command]
 async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
     let parsed = reqwest::Url::parse(&auth_url).map_err(|e| format!("invalid url: {e}"))?;
@@ -266,9 +483,27 @@ async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
         return Err("invalid spotify auth url".into());
     }
 
-    let listener = std::net::TcpListener::bind("127.0.0.1:43821")
-        .map_err(|e| format!("cannot bind loopback port 43821: {e}"))?;
-    listener.set_nonblocking(false).ok();
+    let my_gen = OAUTH_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+
+    // Give any previous listener a moment to observe the new generation and drop port 43821.
+    let mut listener = None;
+    let mut last_err = String::new();
+    for _ in 0..12 {
+        match std::net::TcpListener::bind("127.0.0.1:43821") {
+            Ok(l) => {
+                listener = Some(l);
+                break;
+            }
+            Err(e) => {
+                last_err = e.to_string();
+                tokio::time::sleep(Duration::from_millis(60)).await;
+            }
+        }
+    }
+    let listener = listener.ok_or_else(|| format!("cannot bind loopback port 43821: {last_err}"))?;
+    listener
+        .set_nonblocking(true)
+        .map_err(|e| format!("failed to configure oauth listener: {e}"))?;
 
     // Open system browser to Spotify login without cmd.exe (cmd splits URLs on '&'!).
     #[cfg(windows)]
@@ -286,10 +521,26 @@ async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
         let _ = std::process::Command::new("xdg-open").arg(&auth_url).spawn();
     }
 
-    // Wait for the single OAuth callback in a blocking thread so we don't stall tokio.
+    // Wait for the single OAuth callback with a 3-minute timeout and cooperative cancellation.
     tokio::task::spawn_blocking(move || -> Result<String, String> {
-        use std::io::{Read, Write};
-        let (mut stream, _) = listener.accept().map_err(|e| format!("accept failed: {e}"))?;
+        use std::io::{ErrorKind, Read, Write};
+        let deadline = Instant::now() + Duration::from_secs(180);
+        let mut stream = loop {
+            if OAUTH_GEN.load(Ordering::SeqCst) != my_gen {
+                return Err("Spotify login cancelled".into());
+            }
+            if Instant::now() >= deadline {
+                return Err("Spotify login timed out — please try again".into());
+            }
+            match listener.accept() {
+                Ok((s, _)) => break s,
+                Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Err(e) => return Err(format!("accept failed: {e}")),
+            }
+        };
+        let _ = stream.set_nonblocking(false);
         let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
         let mut buf = [0u8; 4096];
         let n = stream.read(&mut buf).map_err(|e| format!("read failed: {e}"))?;
@@ -339,37 +590,54 @@ async fn pick_local_files() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
-async fn scan_local_folder(dir: String) -> Result<Vec<local_files::LocalTrackMeta>, String> {
-    tokio::task::spawn_blocking(move || local_files::scan_folder(&dir))
+async fn scan_local_folder(app: AppHandle, dir: String) -> Result<Vec<local_files::LocalTrackMeta>, String> {
+    let cache_dir = app.path().app_cache_dir().ok().map(|d| d.join("art-cache"));
+    tokio::task::spawn_blocking(move || local_files::scan_folder(&dir, cache_dir.as_deref()))
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn inspect_local_files(paths: Vec<String>) -> Result<Vec<local_files::LocalTrackMeta>, String> {
-    tokio::task::spawn_blocking(move || local_files::inspect_paths(&paths))
+async fn inspect_local_files(app: AppHandle, paths: Vec<String>) -> Result<Vec<local_files::LocalTrackMeta>, String> {
+    let cache_dir = app.path().app_cache_dir().ok().map(|d| d.join("art-cache"));
+    tokio::task::spawn_blocking(move || local_files::inspect_paths(&paths, cache_dir.as_deref()))
         .await
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn read_local_lrc(audio_path: String) -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(move || local_files::read_sidecar_lrc(&audio_path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let Some(show_event) = single_instance::acquire() else {
+        return;
+    };
+
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             yt_fetch,
             set_close_to_tray,
             set_tray_tooltip,
             set_global_shortcuts,
+            set_global_hotkey,
             set_multitap_hotkey,
+            get_autostart,
+            set_autostart,
             set_discord_presence,
             download_and_install_update,
             spotify_oauth_listen,
             pick_local_folder,
             pick_local_files,
             scan_local_folder,
-            inspect_local_files
+            inspect_local_files,
+            read_local_lrc
         ])
-        .setup(|app| {
+        .setup(move |app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
@@ -379,19 +647,28 @@ pub fn run() {
             }
             build_tray(app)?;
             hotkeys::start(app.handle().clone());
+            single_instance::watch(show_event, app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" && CLOSE_TO_TRAY.load(Ordering::Relaxed) {
-                    api.prevent_close();
-                    let _ = window.hide();
-                    let _ = window.app_handle().emit("tray-hidden", true);
-                    std::thread::spawn(|| {
-                        std::thread::sleep(Duration::from_millis(1500));
-                        trim_working_set();
-                    });
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    if window.label() == "main" && CLOSE_TO_TRAY.load(Ordering::Relaxed) {
+                        api.prevent_close();
+                        let _ = window.hide();
+                        let _ = window.app_handle().emit("tray-hidden", true);
+                        std::thread::spawn(|| {
+                            std::thread::sleep(Duration::from_millis(1500));
+                            trim_working_set();
+                        });
+                    }
                 }
+                WindowEvent::Resized(_) => {
+                    if window.label() == "main" && window.is_minimized().unwrap_or(false) {
+                        trim_working_set();
+                    }
+                }
+                _ => {}
             }
         })
         .run(tauri::generate_context!())

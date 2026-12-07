@@ -11,6 +11,8 @@ import { Toasts } from '@/components/Toasts';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { NotificationBell } from '@/components/NotificationBell';
 import { checkWrappedTriggers } from '@/services/wrapped';
+import { scanLocalFolder } from '@/services/localFiles';
+import { useLibrary } from '@/stores/library';
 import { SplashScreen } from '@/components/SplashScreen';
 import { Spinner } from '@/components/States';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -22,6 +24,7 @@ import { registerMediaKeys, startClock, usePlayer } from '@/player/store';
 import { startSync } from '@/services/sync';
 import { currentProvider } from '@/services/provider';
 import { useOnline } from '@/lib/hooks';
+import { pruneAllCaches } from '@/lib/cache';
 import { isTauri } from '@/lib/platform';
 import { useT } from '@/i18n';
 import { registerShortcuts } from '@/lib/shortcuts';
@@ -166,18 +169,38 @@ export default function App() {
     registerMediaKeys();
     // Check for Monthly (1st of month) / Yearly (Jan 1) Larpify Wrapped after IDB hydration.
     const wrappedTimer = window.setTimeout(() => checkWrappedTriggers(), 1800);
+    // Silently rescan saved local music folders on desktop startup (after IDB hydration).
+    const localScanTimer = isTauri()
+      ? window.setTimeout(() => {
+          if (!useSettings.getState().autoScanLocalFolders) return;
+          const folders = useLibrary.getState().localFolders;
+          if (!folders.length) return;
+          void (async () => {
+            for (const dir of folders) {
+              try {
+                const tracks = await scanLocalFolder(dir);
+                if (tracks.length) useLibrary.getState().addLocalTracks(tracks);
+              } catch { /* folder may be offline/disconnected */ }
+            }
+          })();
+        }, 2800)
+      : 0;
     // Warm up the catalog session during the splash animation.
     const warm = currentProvider().init().catch(() => {});
     if (!useSettings.getState().skipSplash) {
       const minDelay = new Promise((r) => setTimeout(r, 1400));
       void Promise.race([Promise.all([warm, minDelay]), new Promise((r) => setTimeout(r, 3500))]).then(() => setSplash(false));
     }
-    const onVis = () => document.body.classList.toggle('app-hidden', document.hidden);
+    const onVis = () => {
+      document.body.classList.toggle('app-hidden', document.hidden);
+      if (document.hidden) pruneAllCaches();
+    };
     onVis();
     document.addEventListener('visibilitychange', onVis);
     return () => {
       document.removeEventListener('visibilitychange', onVis);
       window.clearTimeout(wrappedTimer);
+      if (localScanTimer) window.clearTimeout(localScanTimer);
       stopClock(); stopSync(); stopKeys(); stopDesktop();
     };
   }, []);

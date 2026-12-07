@@ -13,7 +13,10 @@ type Tab = 'playlists' | 'albums' | 'artists';
 export default function LibraryPage() {
   const t = useT();
   const [tab, setTab] = useState<Tab>('playlists');
-  const { playlists, albums, artists, liked } = useLibrary();
+  const playlists = useLibrary((s) => s.playlists);
+  const albums = useLibrary((s) => s.albums);
+  const artists = useLibrary((s) => s.artists);
+  const liked = useLibrary((s) => s.liked);
   const empty = !playlists.length && !albums.length && !artists.length && !liked.length;
 
   return (

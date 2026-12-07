@@ -179,7 +179,17 @@ export function VideoHost() {
     ro?.observe(best.el);
     ro?.observe(document.body);
     window.addEventListener('resize', schedule, { passive: true });
-    window.addEventListener('scroll', schedule, { passive: true, capture: true });
+    // Only listen to scroll on actual scrollable ancestors of the slot (avoids forced reflows
+    // when scrolling unrelated panes like Main while video is docked in Sidebar).
+    const scrollParents: HTMLElement[] = [];
+    let p = best.el.parentElement;
+    while (p && p !== document.body) {
+      if (p.classList.contains('scroll-area')) {
+        scrollParents.push(p);
+        p.addEventListener('scroll', schedule, { passive: true });
+      }
+      p = p.parentElement;
+    }
 
     return () => {
       if (raf) cancelAnimationFrame(raf);
@@ -187,7 +197,7 @@ export function VideoHost() {
       window.clearTimeout(t2);
       ro?.disconnect();
       window.removeEventListener('resize', schedule);
-      window.removeEventListener('scroll', schedule, { capture: true });
+      for (const sp of scrollParents) sp.removeEventListener('scroll', schedule);
     };
   }, [slots]);
 

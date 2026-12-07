@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Repeat1, Volume2, Volume1, VolumeX, Loader2 } from 'lucide-react';
 import { usePlayer, useClock } from '@/player/store';
 import { useSettings } from '@/stores/settings';
@@ -62,12 +62,39 @@ export function ProgressBar({ className }: { className?: string }) {
   const showRemaining = useSettings((s) => s.showRemainingTime);
   const setSettings = useSettings((s) => s.set);
   const [drag, setDrag] = useState<number | null>(null);
+  const dragRef = useRef<number | null>(null);
+  dragRef.current = drag;
   const [hover, setHover] = useState<{ pct: number; sec: number } | null>(null);
   const value = drag ?? position;
   const pct = duration > 0 ? Math.min(100, (value / duration) * 100) : 0;
   const rightLabel = duration > 0
     ? (showRemaining ? `-${formatTime(Math.max(0, duration - value))}` : formatTime(duration))
     : formatTime(undefined);
+
+  const commitDrag = () => {
+    if (dragRef.current !== null) {
+      const target = dragRef.current;
+      dragRef.current = null;
+      setDrag(null);
+      seek(target);
+    }
+  };
+
+  useEffect(() => {
+    if (drag === null) return;
+    const onUp = () => commitDrag();
+    const onCancel = () => {
+      dragRef.current = null;
+      setDrag(null);
+    };
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    return () => {
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag !== null]);
 
   return (
     <div className={cn('flex w-full items-center gap-2 text-xs tabular-nums text-[var(--fg-muted)]', className)}>
@@ -99,9 +126,15 @@ export function ProgressBar({ className }: { className?: string }) {
           step={0.5}
           value={value}
           style={{ '--pct': `${pct}%` } as React.CSSProperties}
-          onChange={(e) => setDrag(Number(e.target.value))}
-          onPointerUp={() => { if (drag !== null) { seek(drag); setDrag(null); } }}
-          onKeyUp={() => { if (drag !== null) { seek(drag); setDrag(null); } }}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            dragRef.current = v;
+            setDrag(v);
+          }}
+          onPointerUp={commitDrag}
+          onPointerCancel={() => { dragRef.current = null; setDrag(null); }}
+          onBlur={commitDrag}
+          onKeyUp={commitDrag}
         />
       </div>
       <button

@@ -31,7 +31,7 @@ export class YtMusicProvider implements MusicProvider {
 
   private yt: Innertube | null = null;
   private initPromise: Promise<void> | null = null;
-  private cache = new TtlCache<unknown>(5 * 60 * 1000, 60);
+  private cache = new TtlCache<unknown>(5 * 60 * 1000, 40);
   private limiter = new RateLimiter(8, 1000);
 
   constructor(private opts: { lang?: string; location?: string } = {}) {}

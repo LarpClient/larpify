@@ -4,16 +4,90 @@ import { isTauri } from '@/lib/platform';
 import type { EngineEvents, PlaybackEngine } from './engine';
 
 /**
- * In-memory registry of Web File object URLs (browser fallback when not running in Tauri).
+ * In-memory registry of Web File object URLs (browser & HTML5 drop fallback).
  * Keys use the `webfile://...` scheme stored in `PlaybackSource.path`.
+ * Handles are also persisted in IndexedDB so dropped files/folders survive restarts.
  */
 const webFileUrls = new Map<string, string>();
+const HANDLE_DB = 'larpify-file-handles';
+const HANDLE_STORE = 'handles';
 
-export function registerWebLocalFile(key: string, file: File): string {
+interface PermissionHandle extends FileSystemFileHandle {
+  queryPermission?: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<'granted' | 'denied' | 'prompt'>;
+  requestPermission?: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<'granted' | 'denied' | 'prompt'>;
+}
+
+function openHandleDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(HANDLE_DB, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(HANDLE_STORE)) {
+          req.result.createObjectStore(HANDLE_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function persistWebFileHandle(key: string, handle: FileSystemFileHandle): Promise<void> {
+  const db = await openHandleDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(HANDLE_STORE, 'readwrite');
+      tx.objectStore(HANDLE_STORE).put(handle, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function readWebFileHandle(key: string): Promise<PermissionHandle | null> {
+  const db = await openHandleDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(HANDLE_STORE, 'readonly');
+      const req = tx.objectStore(HANDLE_STORE).get(key);
+      req.onsuccess = () => resolve((req.result as PermissionHandle | undefined) ?? null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function clearWebFileHandles(): Promise<void> {
+  for (const url of webFileUrls.values()) URL.revokeObjectURL(url);
+  webFileUrls.clear();
+  const db = await openHandleDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(HANDLE_STORE, 'readwrite');
+      tx.objectStore(HANDLE_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export function registerWebLocalFile(key: string, file: File, handle?: FileSystemFileHandle): string {
   const existing = webFileUrls.get(key);
   if (existing) URL.revokeObjectURL(existing);
   const url = URL.createObjectURL(file);
   webFileUrls.set(key, url);
+  if (handle) void persistWebFileHandle(key, handle);
   return url;
 }
 
@@ -30,6 +104,25 @@ export function resolveLocalAudioUrl(path: string): string | null {
   return null;
 }
 
+export async function restoreWebLocalFile(path: string, allowPrompt: boolean): Promise<string | null> {
+  const existing = webFileUrls.get(path);
+  if (existing) return existing;
+  if (!path.startsWith('webfile://')) return null;
+  const handle = await readWebFileHandle(path);
+  if (!handle) return null;
+  try {
+    let perm = handle.queryPermission ? await handle.queryPermission({ mode: 'read' }) : 'granted';
+    if (perm !== 'granted' && allowPrompt && handle.requestPermission) {
+      perm = await handle.requestPermission({ mode: 'read' });
+    }
+    if (perm !== 'granted') return null;
+    const file = await handle.getFile();
+    return registerWebLocalFile(path, file);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Native HTML5 `<audio>` engine for local files — plays full lossless FLAC
  * (16-bit & 24-bit), WAV, OGG, OPUS, M4A, AAC, MP3 directly from disk via Tauri's
@@ -43,6 +136,7 @@ export class LocalAudioEngine implements PlaybackEngine {
   private muted = false;
   private rate = 1;
   private pendingStartSec = 0;
+  private loadSeq = 0;
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
     this.events = events;
@@ -81,27 +175,45 @@ export class LocalAudioEngine implements PlaybackEngine {
   load(source: PlaybackSource, opts: { autoplay: boolean; startSec?: number }): void {
     if (source.kind !== 'local') return;
     if (!this.audio) return;
+    const seq = ++this.loadSeq;
+    const startLoad = (url: string) => {
+      if (!this.audio || seq !== this.loadSeq) return;
+      this.pendingStartSec = Math.max(0, opts.startSec ?? 0);
+      this.audio.pause();
+      this.audio.src = url;
+      this.audio.volume = Math.max(0, Math.min(1, this.volume / 100));
+      this.audio.muted = this.muted;
+      this.audio.playbackRate = this.rate;
+      this.audio.load();
+
+      if (opts.autoplay) {
+        this.events?.onState('loading');
+        void this.audio.play().catch(() => {
+          this.events?.onState('paused');
+        });
+      } else {
+        this.events?.onState('paused');
+      }
+    };
+
     const url = resolveLocalAudioUrl(source.path);
-    if (!url) {
-      this.events?.onError({ code: 'not_found' });
+    if (url) {
+      startLoad(url);
       return;
     }
-    this.pendingStartSec = Math.max(0, opts.startSec ?? 0);
-    this.audio.pause();
-    this.audio.src = url;
-    this.audio.volume = Math.max(0, Math.min(1, this.volume / 100));
-    this.audio.muted = this.muted;
-    this.audio.playbackRate = this.rate;
-    this.audio.load();
 
-    if (opts.autoplay) {
-      this.events?.onState('loading');
-      void this.audio.play().catch(() => {
-        this.events?.onState('paused');
+    if (source.path.startsWith('webfile://')) {
+      this.events?.onState(opts.autoplay ? 'loading' : 'paused');
+      void restoreWebLocalFile(source.path, opts.autoplay).then((restored) => {
+        if (seq !== this.loadSeq) return;
+        if (restored) startLoad(restored);
+        else if (opts.autoplay) this.events?.onError({ code: 'not_found' });
+        else this.events?.onState('paused');
       });
-    } else {
-      this.events?.onState('paused');
+      return;
     }
+
+    this.events?.onError({ code: 'not_found' });
   }
 
   play(): void {

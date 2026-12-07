@@ -1,6 +1,6 @@
 [package]
 name = "larpify"
-version = "0.2.11"
+version = "1.0.0"
 description = "Larpify — Your music. Your rules."
 authors = ["Larpify"]
 license = "MIT"
@@ -20,6 +20,7 @@ serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
 tauri-plugin-log = "2"
+rfd = "0.15"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli"] }
 tokio = { version = "1", features = ["time"] }
 

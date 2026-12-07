@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { ProviderId } from '@/core/types';
 import type { ThemeId } from '@/theme/themes';
 import type { LayoutId } from '@/theme/layouts';
-import type { HotkeyBinding } from '@/lib/hotkey';
+import { DEFAULT_GLOBAL_HOTKEYS, type GlobalHotkeys, type HotkeyBinding } from '@/lib/hotkey';
 
 export type Theme = 'dark' | 'light' | 'system';
 export type ShuffleMode = 'smart' | 'true';
@@ -35,8 +35,12 @@ export interface SettingsState {
   discordRpc: boolean;
   discordClientId: string;
   globalShortcuts: boolean;
+  /** User-customizable global hotkeys (toggle, next, prev, like). */
+  globalHotkeys: GlobalHotkeys;
   /** Custom multi-tap media button (1x play/pause, 2x next, 3x prev). */
   mediaButtonKey: HotkeyBinding | null;
+  /** Automatically rescan saved local music folders on desktop startup. */
+  autoScanLocalFolders: boolean;
   listenBrainzToken: string;
   lastFmApiKey: string;
   lastFmApiSecret: string;
@@ -77,7 +81,9 @@ export const useSettings = create<SettingsState>()(
       discordRpc: true,
       discordClientId: '',
       globalShortcuts: true,
+      globalHotkeys: DEFAULT_GLOBAL_HOTKEYS,
       mediaButtonKey: null,
+      autoScanLocalFolders: true,
       listenBrainzToken: '',
       lastFmApiKey: '',
       lastFmApiSecret: '',

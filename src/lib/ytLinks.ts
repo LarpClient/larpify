@@ -1,11 +1,20 @@
-/** Recognises YouTube / YouTube Music links pasted into Larpify. */
+/** Recognises YouTube / YouTube Music and Spotify links pasted into Larpify. */
 export type YtLink =
   | { kind: 'video'; videoId: string; playlistId?: string }
   | { kind: 'playlist'; playlistId: string }
   | { kind: 'album'; browseId: string }
   | { kind: 'artist'; channelId: string };
 
+export type SpotifyLink =
+  | { kind: 'spotify_track'; id: string; url: string }
+  | { kind: 'spotify_album'; id: string; url: string }
+  | { kind: 'spotify_playlist'; id: string; url: string }
+  | { kind: 'spotify_artist'; id: string; url: string };
+
+export type MusicLink = YtLink | SpotifyLink;
+
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
 const HOSTS = /^(?:www\.|m\.|music\.)?(?:youtube\.com|youtube-nocookie\.com)$/;
 
 export function parseYouTubeLink(input: string): YtLink | null {
@@ -36,4 +45,45 @@ export function parseYouTubeLink(input: string): YtLink | null {
   if (path[0] === 'browse' && path[1]?.startsWith('MPRE')) return { kind: 'album', browseId: path[1] };
   if (path[0] === 'channel' && path[1]?.startsWith('UC')) return { kind: 'artist', channelId: path[1] };
   return null;
+}
+
+export function parseSpotifyLink(input: string): SpotifyLink | null {
+  const raw = input.trim();
+  if (!raw || /\s/.test(raw)) return null;
+
+  const uriMatch = /^spotify:(track|album|playlist|artist):([A-Za-z0-9]{22})$/i.exec(raw);
+  if (uriMatch) {
+    const kind = uriMatch[1].toLowerCase() as 'track' | 'album' | 'playlist' | 'artist';
+    const id = uriMatch[2];
+    const url = `https://open.spotify.com/${kind}/${id}`;
+    return { kind: `spotify_${kind}`, id, url } as SpotifyLink;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (host !== 'open.spotify.com' && host !== 'play.spotify.com') return null;
+
+  // Strip optional locale segment like /intl-pl/track/...
+  const parts = url.pathname.split('/').filter(Boolean);
+  const offset = parts[0]?.startsWith('intl-') ? 1 : 0;
+  const type = parts[offset]?.toLowerCase();
+  const id = parts[offset + 1];
+  if (!id || !SPOTIFY_ID.test(id)) return null;
+  if (type === 'track' || type === 'album' || type === 'playlist' || type === 'artist') {
+    return {
+      kind: `spotify_${type}`,
+      id,
+      url: `https://open.spotify.com/${type}/${id}`,
+    } as SpotifyLink;
+  }
+  return null;
+}
+
+export function parseMusicLink(input: string): MusicLink | null {
+  return parseYouTubeLink(input) ?? parseSpotifyLink(input);
 }

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { MicVocal, Minus, Plus } from 'lucide-react';
 import type { Track } from '@/core/types';
 import { fetchLyrics } from '@/lyrics/lrclib';
-import { activeLineIndex } from '@/lyrics/lrc';
+import { activeLineIndex, type LyricLine } from '@/lyrics/lrc';
 import { useAsync } from '@/lib/hooks';
 import { useClock, usePlayer } from '@/player/store';
 import { useSettings } from '@/stores/settings';
@@ -11,37 +11,26 @@ import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { Spinner } from './States';
 
-/** Synced lyrics with karaoke-style 60 FPS word highlighting and per-track sync offset. */
-export function LyricsView({ track, large = false, compact = false }: { track: Track | undefined; large?: boolean; compact?: boolean }) {
-  const t = useT();
-  const { data, loading } = useAsync(async () => {
-    if (!track) return null;
-    const lrc = await fetchLyrics(track).catch(() => null);
-    if (lrc && (lrc.synced || lrc.plain || lrc.instrumental)) return lrc;
-    const plain = await currentProvider().getPlainLyrics?.(track);
-    return plain ? { synced: null, plain: plain.text, wordSynced: false, instrumental: false, source: plain.source ?? 'YouTube Music' } : null;
-  }, [track?.id]);
+const LOOKAHEAD_SEC = 0.15;
 
+/**
+ * Isolated 30 FPS word-karaoke renderer mounted ONLY for the single active line.
+ * Keeps all other 80–120 lyric lines completely static (0 re-renders per frame).
+ */
+function ActiveWordLine({ words, offset }: { words: NonNullable<LyricLine['words']>; offset: number }) {
   const clockPosition = useClock((c) => c.position);
   const playing = usePlayer((s) => s.status === 'playing');
   const playbackRate = usePlayer((s) => s.playbackRate);
-  const seek = usePlayer((s) => s.seek);
-  const offset = useSettings((s) => (track ? (s.lyricsOffsets[track.id] ?? 0) : 0));
-  const setLyricsOffset = useSettings((s) => s.setLyricsOffset);
-  const lines = data?.synced ?? null;
-
-  // Smooth ~30 FPS interpolation ONLY for word-synced karaoke while visible & playing.
-  // Line-synced lyrics use the 250ms clock directly (zero unnecessary re-renders).
-  const wordSynced = !!data?.wordSynced;
   const [smoothPos, setSmoothPos] = useState(clockPosition);
   const anchorRef = useRef({ pos: clockPosition, at: performance.now() });
-  useEffect(() => {
-    anchorRef.current = { pos: clockPosition, at: performance.now() };
-    if (wordSynced) setSmoothPos(clockPosition);
-  }, [clockPosition, wordSynced]);
 
   useEffect(() => {
-    if (!playing || !wordSynced) return;
+    anchorRef.current = { pos: clockPosition, at: performance.now() };
+    setSmoothPos(clockPosition);
+  }, [clockPosition]);
+
+  useEffect(() => {
+    if (!playing) return;
     let raf = 0;
     let last = 0;
     const tick = (t: number) => {
@@ -65,14 +54,92 @@ export function LyricsView({ track, large = false, compact = false }: { track: T
       if (raf) cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [playing, wordSynced, playbackRate]);
+  }, [playing, playbackRate]);
 
-  // small look-ahead compensates for polling latency + user's per-track offset
-  const now = (playing && wordSynced ? smoothPos : clockPosition) + 0.15 + offset;
-  const active = useMemo(() => (lines ? activeLineIndex(lines, now) : -1), [lines, now]);
+  const now = (playing ? smoothPos : clockPosition) + LOOKAHEAD_SEC + offset;
+  return (
+    <>
+      {words.map((w, wi) => (
+        <span key={wi} className={cn('transition-colors duration-75', now >= w.time ? 'accent-text' : 'text-[var(--fg)] opacity-60')}>
+          {w.text}
+        </span>
+      ))}
+    </>
+  );
+}
+
+const LyricLineRow = memo(function LyricLineRow({
+  line,
+  index,
+  state,
+  compact,
+  large,
+  textSize,
+  offset,
+  onSeek,
+  registerRef,
+}: {
+  line: LyricLine;
+  index: number;
+  state: 'past' | 'active' | 'future';
+  compact: boolean;
+  large: boolean;
+  textSize: string;
+  offset: number;
+  onSeek: (time: number) => void;
+  registerRef: (index: number, el: HTMLParagraphElement | null) => void;
+}) {
+  const isActive = state === 'active';
+  const past = state === 'past';
+  return (
+    <p
+      ref={(el) => registerRef(index, el)}
+      onClick={() => onSeek(line.time)}
+      className={cn(
+        'lyric-line cursor-pointer font-display font-bold leading-snug',
+        compact ? 'mb-2.5' : 'mb-4',
+        textSize,
+        isActive ? 'text-[var(--fg)] scale-[1.02]' : past ? 'text-[var(--fg-subtle)] opacity-70' : 'text-[var(--fg-muted)] opacity-50 hover:opacity-80',
+        !isActive && large && 'blur-[0.5px]',
+      )}
+    >
+      {isActive && line.words ? <ActiveWordLine words={line.words} offset={offset} /> : (line.text || '♪')}
+    </p>
+  );
+});
+
+/** Synced lyrics with isolated karaoke highlighting and zero re-renders between line changes. */
+export function LyricsView({ track, large = false, compact = false }: { track: Track | undefined; large?: boolean; compact?: boolean }) {
+  const t = useT();
+  const { data, loading } = useAsync(async () => {
+    if (!track) return null;
+    const lrc = await fetchLyrics(track).catch(() => null);
+    if (lrc && (lrc.synced || lrc.plain || lrc.instrumental)) return lrc;
+    const plain = await currentProvider().getPlainLyrics?.(track);
+    return plain ? { synced: null, plain: plain.text, wordSynced: false, instrumental: false, source: plain.source ?? 'YouTube Music' } : null;
+  }, [track?.id]);
+
+  const seek = usePlayer((s) => s.seek);
+  const offset = useSettings((s) => (track ? (s.lyricsOffsets[track.id] ?? 0) : 0));
+  const setLyricsOffset = useSettings((s) => s.setLyricsOffset);
+  const lines = data?.synced ?? null;
+
+  // Subscribes ONLY to the derived active line index (primitive number),
+  // so LyricsView re-renders only when the active line actually changes (~every 3–5s instead of 2–30x/s).
+  const active = useClock((c) => (lines ? activeLineIndex(lines, c.position + LOOKAHEAD_SEC + offset) : -1));
+
   const containerRef = useRef<HTMLDivElement>(null);
   const lineRefs = useRef<Array<HTMLParagraphElement | null>>([]);
   const userScrolled = useRef(0);
+
+  const registerRef = useCallback((i: number, el: HTMLParagraphElement | null) => {
+    lineRefs.current[i] = el;
+  }, []);
+
+  const handleSeek = useCallback(
+    (lineTime: number) => seek(Math.max(0, lineTime - offset)),
+    [seek, offset],
+  );
 
   useEffect(() => {
     if (active < 0 || Date.now() - userScrolled.current < 3000) return;
@@ -106,32 +173,20 @@ export function LyricsView({ track, large = false, compact = false }: { track: T
         style={{ maskImage: 'linear-gradient(transparent, black 12%, black 80%, transparent)' }}
       >
         {lines ? (
-          lines.map((l, i) => {
-            const isActive = i === active;
-            const past = i < active;
-            return (
-              <p
-                key={i}
-                ref={(el) => { lineRefs.current[i] = el; }}
-                onClick={() => seek(Math.max(0, l.time - offset))}
-                className={cn(
-                  'lyric-line cursor-pointer font-display font-bold leading-snug',
-                  compact ? 'mb-2.5' : 'mb-4',
-                  textSize,
-                  isActive ? 'text-[var(--fg)] scale-[1.02]' : past ? 'text-[var(--fg-subtle)] opacity-70' : 'text-[var(--fg-muted)] opacity-50 hover:opacity-80',
-                  !isActive && large && 'blur-[0.5px]',
-                )}
-              >
-                {isActive && l.words ? (
-                  l.words.map((w, wi) => (
-                    <span key={wi} className={cn('transition-colors duration-75', now >= w.time ? 'accent-text' : 'text-[var(--fg)] opacity-60')}>{w.text}</span>
-                  ))
-                ) : (
-                  l.text || '♪'
-                )}
-              </p>
-            );
-          })
+          lines.map((l, i) => (
+            <LyricLineRow
+              key={i}
+              line={l}
+              index={i}
+              state={i === active ? 'active' : i < active ? 'past' : 'future'}
+              compact={compact}
+              large={large}
+              textSize={textSize}
+              offset={offset}
+              onSeek={handleSeek}
+              registerRef={registerRef}
+            />
+          ))
         ) : (
           <pre className={cn('whitespace-pre-wrap font-sans font-semibold leading-relaxed text-[var(--fg-muted)]', large ? 'text-2xl' : compact ? 'text-sm' : 'text-lg')}>{data.plain}</pre>
         )}

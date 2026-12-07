@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseYouTubeLink } from '@/lib/ytLinks';
+import { parseMusicLink, parseSpotifyLink, parseYouTubeLink } from '@/lib/ytLinks';
 
 describe('parseYouTubeLink', () => {
   it('parses watch, short and youtu.be links', () => {
@@ -17,5 +17,33 @@ describe('parseYouTubeLink', () => {
     expect(parseYouTubeLink('daft punk get lucky')).toBeNull();
     expect(parseYouTubeLink('https://evil.com/watch?v=4D7u5KF7SP8')).toBeNull();
     expect(parseYouTubeLink('https://www.youtube.com/watch?v=short')).toBeNull();
+  });
+});
+
+describe('parseSpotifyLink & parseMusicLink', () => {
+  it('parses Spotify track, album, playlist, artist URLs and URIs', () => {
+    expect(parseSpotifyLink('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=123')).toEqual({
+      kind: 'spotify_track',
+      id: '4cOdK2wGLETKBW3PvgPWqT',
+      url: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+    });
+    expect(parseSpotifyLink('https://open.spotify.com/intl-pl/album/4aawyAB9vmqN3uQ7FjRGTy')).toEqual({
+      kind: 'spotify_album',
+      id: '4aawyAB9vmqN3uQ7FjRGTy',
+      url: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy',
+    });
+    expect(parseSpotifyLink('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M')).toEqual({
+      kind: 'spotify_playlist',
+      id: '37i9dQZF1DXcBWIGoYBM5M',
+      url: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M',
+    });
+    expect(parseSpotifyLink('spotify:artist:4tZwfgrHOc3mvqYlEYSvVi')).toEqual({
+      kind: 'spotify_artist',
+      id: '4tZwfgrHOc3mvqYlEYSvVi',
+      url: 'https://open.spotify.com/artist/4tZwfgrHOc3mvqYlEYSvVi',
+    });
+    expect(parseMusicLink('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT')?.kind).toBe('spotify_track');
+    expect(parseMusicLink('https://youtu.be/4D7u5KF7SP8')?.kind).toBe('video');
+    expect(parseSpotifyLink('https://open.spotify.com/track/invalid')).toBeNull();
   });
 });
