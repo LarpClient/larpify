@@ -4,6 +4,7 @@ import type { ProviderId } from '@/core/types';
 import type { ThemeId } from '@/theme/themes';
 
 export type Theme = 'dark' | 'light' | 'system';
+export type ShuffleMode = 'smart' | 'true';
 
 export interface SettingsState {
   theme: Theme;
@@ -14,6 +15,7 @@ export interface SettingsState {
   spotifyClientId: string;
   region: string;
   autoplay: boolean;
+  shuffleMode: ShuffleMode;
   visualizer: boolean;
   reduceMotion: boolean;
   closeToTray: boolean;
@@ -49,6 +51,7 @@ export const useSettings = create<SettingsState>()(
       spotifyClientId: '',
       region: defaultLang() === 'pl' ? 'PL' : 'US',
       autoplay: true,
+      shuffleMode: 'smart',
       visualizer: true,
       reduceMotion: false,
       closeToTray: true,

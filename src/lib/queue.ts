@@ -24,12 +24,15 @@ export const emptyQueue: QueueState = {
   repeat: 'off',
 };
 
-export function setQueue(state: QueueState, tracks: Track[], startIndex = 0, rand?: () => number): QueueState {
+export type ShuffleFn = (tracks: Track[], current?: Track) => Track[];
+
+export function setQueue(state: QueueState, tracks: Track[], startIndex = 0, rand?: () => number, shuffleFn?: ShuffleFn): QueueState {
   if (!tracks.length) return { ...state, queue: [], originalQueue: null, index: -1, priorityCount: 0 };
   const start = Math.min(Math.max(startIndex, 0), tracks.length - 1);
   if (!state.shuffle) return { ...state, queue: tracks.slice(), originalQueue: null, index: start, priorityCount: 0 };
   const current = tracks[start];
-  const rest = shuffleArray(tracks.filter((_, i) => i !== start), rand);
+  const remaining = tracks.filter((_, i) => i !== start);
+  const rest = shuffleFn ? shuffleFn(remaining, current) : shuffleArray(remaining, rand);
   return { ...state, queue: [current, ...rest], originalQueue: tracks.slice(), index: 0, priorityCount: 0 };
 }
 
@@ -67,14 +70,14 @@ export function selectIndex(state: QueueState, targetIndex: number): QueueState 
   return { ...state, index: targetIndex, priorityCount };
 }
 
-export function toggleShuffle(state: QueueState, rand?: () => number): QueueState {
+export function toggleShuffle(state: QueueState, rand?: () => number, shuffleFn?: ShuffleFn): QueueState {
   if (!state.queue.length) return { ...state, shuffle: !state.shuffle };
   const current = state.queue[state.index];
   const pc = state.priorityCount ?? 0;
   const priority = state.queue.slice(state.index + 1, state.index + 1 + pc);
   if (!state.shuffle) {
     const contextRest = state.queue.filter((_, i) => i !== state.index && (i <= state.index || i > state.index + pc));
-    const rest = shuffleArray(contextRest, rand);
+    const rest = shuffleFn ? shuffleFn(contextRest, current) : shuffleArray(contextRest, rand);
     return {
       ...state,
       shuffle: true,

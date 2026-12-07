@@ -371,6 +371,10 @@ export const en = {
   'settings.spotifyConnected': 'Connected to Spotify',
   'settings.spotifyDisconnect': 'Disconnect',
   'settings.spotifyPremiumRequired': 'Spotify Web Playback SDK requires a Spotify Premium account.',
+  'settings.shuffleMode': 'Shuffle algorithm',
+  'settings.shuffleModeHint': 'Smart shuffle spreads artists evenly and prioritizes songs you haven’t heard recently (no repeats until full cycle).',
+  'settings.shuffle.smart': 'Smart (Balanced)',
+  'settings.shuffle.true': 'True random',
 } as const;
 
 export type MessageKey = keyof typeof en;

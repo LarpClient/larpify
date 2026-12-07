@@ -87,7 +87,11 @@ export class SpotifyProvider implements MusicProvider {
       });
       if (res.status === 401) throw new ProviderError('Sesja Spotify wygasła — zaloguj się ponownie w Ustawieniach', 'config');
       if (res.status === 429) throw new ProviderError('Spotify rate limit', 'rate_limit');
-      if (!res.ok) throw new ProviderError(`Spotify API ${res.status}`, 'network');
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        const detail = body?.error?.message ? `: ${body.error.message}` : '';
+        throw new ProviderError(`Spotify API ${res.status}${detail}`, 'network');
+      }
       return res.json() as Promise<T>;
     }) as Promise<T>;
   }
@@ -102,7 +106,8 @@ export class SpotifyProvider implements MusicProvider {
       artists: 'artist',
       playlists: 'playlist',
     };
-    const data = await this.api<any>(`/search?q=${encodeURIComponent(q)}&type=${typeMap[filter]}&limit=20`);
+    // Spotify Dev Mode caps /v1/search limit to 10 (limit > 10 returns HTTP 400).
+    const data = await this.api<any>(`/search?q=${encodeURIComponent(q)}&type=${typeMap[filter]}&limit=10`);
     const tracks = (data.tracks?.items ?? []).map((t: any) => mapTrack(t)).filter(Boolean) as Track[];
     const albums = (data.albums?.items ?? []).filter(Boolean).map(mapAlbum);
     const artists = (data.artists?.items ?? []).filter(Boolean).map(mapArtist);
@@ -133,8 +138,8 @@ export class SpotifyProvider implements MusicProvider {
   async getArtist(id: string): Promise<ArtistPage> {
     const [artistData, topData, albumsData] = await Promise.all([
       this.api<any>(`/artists/${encodeURIComponent(id)}`),
-      this.api<any>(`/artists/${encodeURIComponent(id)}/top-tracks`),
-      this.api<any>(`/artists/${encodeURIComponent(id)}/albums?include_groups=album,single&limit=20`),
+      this.api<any>(`/artists/${encodeURIComponent(id)}/top-tracks`).catch(() => ({ tracks: [] })),
+      this.api<any>(`/artists/${encodeURIComponent(id)}/albums?include_groups=album,single&limit=10`),
     ]);
     const allAlbums = (albumsData.items ?? []).map(mapAlbum);
     return {
@@ -160,8 +165,8 @@ export class SpotifyProvider implements MusicProvider {
     const shelves: Shelf[] = [];
     try {
       const [playlists, saved] = await Promise.all([
-        this.api<any>('/me/playlists?limit=12').catch(() => null),
-        this.api<any>('/me/tracks?limit=15').catch(() => null),
+        this.api<any>('/me/playlists?limit=10').catch(() => null),
+        this.api<any>('/me/tracks?limit=10').catch(() => null),
       ]);
       if (saved?.items?.length) {
         const tracks = saved.items.map((it: any) => mapTrack(it?.track)).filter(Boolean) as Track[];

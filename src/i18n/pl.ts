@@ -373,4 +373,8 @@ export const pl: Record<MessageKey, string> = {
   'settings.spotifyConnected': 'Połączono ze Spotify',
   'settings.spotifyDisconnect': 'Rozłącz',
   'settings.spotifyPremiumRequired': 'Spotify Web Playback SDK wymaga konta Spotify Premium.',
+  'settings.shuffleMode': 'Algorytm losowania',
+  'settings.shuffleModeHint': 'Inteligentne losowanie równomiernie rozrzuca wykonawców i faworyzuje dawno niesłuchane utwory (zero powtórek do końca playlisty).',
+  'settings.shuffle.smart': 'Inteligentne',
+  'settings.shuffle.true': 'Czysto losowe',
 };

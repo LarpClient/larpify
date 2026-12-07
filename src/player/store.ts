@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Track } from '@/core/types';
 import * as Q from '@/lib/queue';
+import { smartShuffleTracks } from '@/lib/smartShuffle';
 import { MultiEngine } from './multiEngine';
 import type { EngineState } from './engine';
 import { useLibrary } from '@/stores/library';
@@ -114,6 +115,12 @@ export const usePlayer = create<PlayerState>()(
         void maybeExtendWithRadio();
       };
 
+      const activeShuffleFn = (): Q.ShuffleFn | undefined => {
+        if (useSettings.getState().shuffleMode === 'true') return undefined;
+        const history = useLibrary.getState().history;
+        return (tracks, current) => smartShuffleTracks(tracks, { history, currentTrack: current });
+      };
+
       const maybeExtendWithRadio = async () => {
         const s = get();
         if (!useSettings.getState().autoplay || s.repeat !== 'off' || s.radioLoading) return;
@@ -136,7 +143,7 @@ export const usePlayer = create<PlayerState>()(
 
         playTracks: (tracks, startIndex = 0, contextLabel) => {
           if (!tracks.length) return;
-          set({ ...Q.setQueue(get(), tracks, startIndex), contextLabel });
+          set({ ...Q.setQueue(get(), tracks, startIndex, undefined, activeShuffleFn()), contextLabel });
           loadIndex(get().index);
         },
         jumpTo: (index) => loadIndex(index),
@@ -204,7 +211,7 @@ export const usePlayer = create<PlayerState>()(
             toast(translate(lang, 'player.sleepSet', { label: translate(lang, 'player.sleepMinutes', { n: mode }) }));
           }
         },
-        toggleShuffle: () => set(Q.toggleShuffle(get())),
+        toggleShuffle: () => set(Q.toggleShuffle(get(), undefined, activeShuffleFn())),
         cycleRepeat: () => set({ repeat: Q.cycleRepeat(get().repeat) }),
         playNext: (tracks) => {
           const wasEmpty = get().index < 0;

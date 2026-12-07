@@ -169,6 +169,21 @@ export default function SettingsPage() {
           </Row>
         )}
         <Row label={t('settings.autoplay')}><Toggle checked={s.autoplay} onChange={(v) => s.set({ autoplay: v })} label={t('settings.autoplay')} /></Row>
+        <Row label={t('settings.shuffleMode')} hint={t('settings.shuffleModeHint')}>
+          <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
+            {(['smart', 'true'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                data-active={s.shuffleMode === mode}
+                onClick={() => s.set({ shuffleMode: mode })}
+                className="chip !bg-transparent data-[active=true]:!bg-[var(--accent)]"
+              >
+                {t(`settings.shuffle.${mode}` as const)}
+              </button>
+            ))}
+          </div>
+        </Row>
       </section>
 
       <section className="card divide-y divide-[var(--border)] px-5">
