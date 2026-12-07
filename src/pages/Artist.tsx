@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { ProviderError } from '@/providers/types';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { useT } from '@/i18n';
 import { useProvider } from '@/services/provider';
+import { getProvider } from '@/providers/registry';
+import { useSettings } from '@/stores/settings';
 import { useAsync, useDominantColor } from '@/lib/hooks';
 import { TrackList } from '@/components/TrackRow';
 import { PlayButtons } from '@/components/Hero';
@@ -12,11 +14,32 @@ import { useLibrary } from '@/stores/library';
 import { artworkUrl } from '@/lib/utils';
 import type { MediaItem } from '@/core/types';
 
+const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
+
 export default function ArtistPage() {
   const { id = '' } = useParams();
+  const location = useLocation();
+  const hintName = (location.state as { name?: string } | null)?.name;
   const t = useT();
   const provider = useProvider();
-  const { data, error, loading, reload } = useAsync(() => provider.getArtist!(id), [id, provider], !!provider.getArtist);
+  const { data, error, loading, reload } = useAsync(async () => {
+    // Handle cross-provider IDs cleanly (e.g. clicking a YouTube UC... artist while Spotify is active).
+    if (provider.id === 'spotify' && !SPOTIFY_ID.test(id)) {
+      if (hintName) {
+        const found = await provider.search(hintName, 'artists').catch(() => null);
+        const match = found?.artists[0];
+        if (match?.id) return provider.getArtist!(match.id);
+      }
+      const s = useSettings.getState();
+      const yt = getProvider({ id: 'ytmusic', region: s.region, lang: s.language });
+      return yt.getArtist!(id);
+    }
+    if (provider.id !== 'spotify' && SPOTIFY_ID.test(id) && !id.startsWith('UC')) {
+      const sp = getProvider({ id: 'spotify' });
+      return sp.getArtist!(id);
+    }
+    return provider.getArtist!(id);
+  }, [id, hintName, provider], !!provider.getArtist);
   const following = useLibrary((s) => s.artists.some((a) => a.artist.id === id));
   const toggleArtist = useLibrary((s) => s.toggleArtist);
   const color = useDominantColor(data?.artist.artwork);

@@ -139,12 +139,18 @@ export class SpotifyProvider implements MusicProvider {
     const [artistData, topData, albumsData] = await Promise.all([
       this.api<any>(`/artists/${encodeURIComponent(id)}`),
       this.api<any>(`/artists/${encodeURIComponent(id)}/top-tracks`).catch(() => ({ tracks: [] })),
-      this.api<any>(`/artists/${encodeURIComponent(id)}/albums?include_groups=album,single&limit=10`),
+      this.api<any>(`/artists/${encodeURIComponent(id)}/albums?include_groups=album,single&limit=10`).catch(() => ({ items: [] })),
     ]);
+    const artist = mapArtist(artistData);
+    let topTracks = (topData.tracks ?? []).map((t: any) => mapTrack(t)).filter(Boolean) as Track[];
+    if (!topTracks.length && artist.name) {
+      const res = await this.search(artist.name, 'tracks').catch(() => ({ tracks: [] }));
+      topTracks = res.tracks;
+    }
     const allAlbums = (albumsData.items ?? []).map(mapAlbum);
     return {
-      artist: mapArtist(artistData),
-      topTracks: (topData.tracks ?? []).map((t: any) => mapTrack(t)).filter(Boolean) as Track[],
+      artist,
+      topTracks,
       albums: allAlbums.filter((a: Album) => a.kind === 'album'),
       singles: allAlbums.filter((a: Album) => a.kind !== 'album'),
       related: [],

@@ -23,8 +23,8 @@ export function ArtistLinks({ track, className }: { track: Track; className?: st
       {track.artists.map((a, i) => (
         <span key={`${a.name}-${i}`}>
           {i > 0 && ', '}
-          {a.id && track.provider === 'ytmusic' ? (
-            <Link to={`/artist/${a.id}`} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">
+          {a.id && (track.provider === 'ytmusic' || track.provider === 'spotify') ? (
+            <Link to={`/artist/${a.id}`} state={{ name: a.name }} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">
               {a.name}
             </Link>
           ) : (

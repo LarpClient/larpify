@@ -3,6 +3,8 @@ import { ProviderError } from '@/providers/types';
 import { Heart, ListPlus, ListEnd } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useProvider } from '@/services/provider';
+import { getProvider } from '@/providers/registry';
+import { useSettings } from '@/stores/settings';
 import { useAsync } from '@/lib/hooks';
 import { Hero } from '@/components/Hero';
 import { TrackList } from '@/components/TrackRow';
@@ -12,11 +14,22 @@ import { usePlayer } from '@/player/store';
 import { useUi } from '@/stores/ui';
 import { cn, formatTime } from '@/lib/utils';
 
+const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
+
 export default function AlbumPage() {
   const { id = '' } = useParams();
   const t = useT();
   const provider = useProvider();
-  const { data, error, loading, reload } = useAsync(() => provider.getAlbum!(id), [id, provider], !!provider.getAlbum);
+  const { data, error, loading, reload } = useAsync(async () => {
+    if (provider.id === 'spotify' && !SPOTIFY_ID.test(id)) {
+      const s = useSettings.getState();
+      return getProvider({ id: 'ytmusic', region: s.region, lang: s.language }).getAlbum!(id);
+    }
+    if (provider.id !== 'spotify' && SPOTIFY_ID.test(id) && !id.startsWith('MPRE')) {
+      return getProvider({ id: 'spotify' }).getAlbum!(id);
+    }
+    return provider.getAlbum!(id);
+  }, [id, provider], !!provider.getAlbum);
   const saved = useLibrary((s) => s.albums.some((a) => a.album.id === id));
   const toggleAlbum = useLibrary((s) => s.toggleAlbum);
 

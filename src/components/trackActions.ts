@@ -22,7 +22,9 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
     { label: t('common.startRadio'), icon: Radio, onClick: () => void usePlayer.getState().playRadio(track), divider: true },
   ];
   const artist = track.artists.find((a) => a.id);
-  if (artist?.id && track.provider === 'ytmusic') items.push({ label: t('common.goToArtist'), icon: UserRound, onClick: () => navigate(`/artist/${artist.id}`) });
+  if (artist?.id && (track.provider === 'ytmusic' || track.provider === 'spotify')) {
+    items.push({ label: t('common.goToArtist'), icon: UserRound, onClick: () => navigate(`/artist/${artist.id}`) });
+  }
   if (track.album?.id) items.push({ label: t('common.goToAlbum'), icon: Disc3, onClick: () => navigate(`/album/${track.album!.id}`) });
   const shareUrl =
     track.source.kind === 'spotify'
