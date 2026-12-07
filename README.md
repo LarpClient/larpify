@@ -12,7 +12,7 @@ Katalog YouTube Music, teksty na żywo, 11 motywów, paleta <kbd>Ctrl</kbd>+<kbd
 <p>
   <a href="https://github.com/LarpClient/larpify/releases/latest"><img src="https://img.shields.io/github/v/release/LarpClient/larpify?style=for-the-badge&color=b5ff65&labelColor=0b0c0f&label=wersja" alt="Wersja" /></a>
   <a href="https://github.com/LarpClient/larpify/releases"><img src="https://img.shields.io/github/downloads/LarpClient/larpify/total?style=for-the-badge&color=7b3fe4&labelColor=0b0c0f&label=pobrania" alt="Pobrania" /></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-00a4ef?style=for-the-badge&labelColor=0b0c0f" alt="Windows" />
+  <img src="https://img.shields.io/badge/platforma-Windows%2010%2F11-00a4ef?style=for-the-badge&labelColor=0b0c0f" alt="Windows" />
   <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri-~2.5%20MB-ff6b2c?style=for-the-badge&labelColor=0b0c0f" alt="Rust + Tauri" />
 </p>
 
