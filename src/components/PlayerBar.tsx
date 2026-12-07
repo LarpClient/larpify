@@ -50,8 +50,22 @@ export function PlayerBar() {
               <Maximize2 className="absolute inset-0 m-auto h-5 w-5 text-white opacity-0 drop-shadow transition-opacity group-hover:opacity-100" />
             </button>
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold">
-                {track.album?.id ? <Link to={`/album/${track.album.id}`} className="hover:underline">{track.title}</Link> : track.title}
+              <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                <span className="truncate">
+                  {track.album?.id ? <Link to={`/album/${track.album.id}`} className="hover:underline">{track.title}</Link> : track.title}
+                </span>
+                {track.format && (
+                  <span
+                    className={cn(
+                      'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
+                      track.format.startsWith('FLAC') || track.format.startsWith('WAV') || track.format.startsWith('AIFF')
+                        ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
+                        : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
+                    )}
+                  >
+                    {track.format}
+                  </span>
+                )}
               </div>
               <ArtistLinks track={track} className="block text-xs text-[var(--fg-muted)]" />
             </div>

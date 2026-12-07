@@ -92,9 +92,21 @@ export const TrackRow = memo(function TrackRow({
       <div className="flex min-w-0 items-center gap-3">
         {showArtwork && <Artwork src={track.artwork} size={120} className="h-10 w-10" rounded="rounded-md" />}
         <div className="min-w-0">
-          <div className={cn('truncate font-medium', isCurrent && 'accent-text')}>
-            {track.title}
-            {track.explicit && <span className="ml-2 rounded bg-[var(--surface-hover)] px-1 text-[10px] font-bold text-[var(--fg-muted)]">E</span>}
+          <div className={cn('flex items-center gap-1.5 truncate font-medium', isCurrent && 'accent-text')}>
+            <span className="truncate">{track.title}</span>
+            {track.explicit && <span className="shrink-0 rounded bg-[var(--surface-hover)] px-1 text-[10px] font-bold text-[var(--fg-muted)]">E</span>}
+            {track.format && (
+              <span
+                className={cn(
+                  'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
+                  track.format.startsWith('FLAC') || track.format.startsWith('WAV') || track.format.startsWith('AIFF')
+                    ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
+                    : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
+                )}
+              >
+                {track.format}
+              </span>
+            )}
           </div>
           <ArtistLinks track={track} className="block text-sm text-[var(--fg-muted)]" />
         </div>

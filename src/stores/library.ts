@@ -35,6 +35,8 @@ interface LibraryState {
   artists: FollowedArtist[];
   history: HistoryEntry[];
   recentSearches: string[];
+  localTracks: Track[];
+  localFolders: string[];
   outbox: SyncOp[];
 
   isLiked: (trackId: string) => boolean;
@@ -53,6 +55,12 @@ interface LibraryState {
   clearHistory: () => void;
   addRecentSearch: (q: string) => void;
   clearRecentSearches: () => void;
+  addLocalTracks: (tracks: Track[]) => number;
+  removeLocalTrack: (id: string) => void;
+  removeManyLocalTracks: (ids: string[]) => void;
+  addLocalFolder: (dir: string) => void;
+  removeLocalFolder: (dir: string) => void;
+  clearLocalTracks: () => void;
   /** Used by sync: replace state with merged remote data without generating ops. */
   hydrate: (patch: Partial<Pick<LibraryState, 'playlists' | 'liked' | 'albums' | 'artists' | 'history'>>) => void;
   drainOutbox: (count: number) => void;
@@ -81,6 +89,8 @@ export const useLibrary = create<LibraryState>()(
         artists: [],
         history: [],
         recentSearches: [],
+        localTracks: [],
+        localFolders: [],
         outbox: [],
 
         isLiked: (trackId) => !!get().likedIds[trackId],
@@ -173,6 +183,39 @@ export const useLibrary = create<LibraryState>()(
           set({ recentSearches: [v, ...get().recentSearches.filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 12) });
         },
         clearRecentSearches: () => set({ recentSearches: [] }),
+        addLocalTracks: (tracks) => {
+          if (!tracks.length) return 0;
+          const existing = new Map(get().localTracks.map((t) => [t.id, t]));
+          let added = 0;
+          for (const t of tracks) {
+            if (!existing.has(t.id)) added++;
+            existing.set(t.id, t);
+          }
+          set({ localTracks: Array.from(existing.values()) });
+          return added;
+        },
+        removeLocalTrack: (id) => set({ localTracks: get().localTracks.filter((t) => t.id !== id) }),
+        removeManyLocalTracks: (ids) => {
+          const drop = new Set(ids);
+          set({ localTracks: get().localTracks.filter((t) => !drop.has(t.id)) });
+        },
+        addLocalFolder: (dir) => {
+          const norm = dir.trim();
+          if (!norm) return;
+          if (get().localFolders.some((f) => f.toLowerCase() === norm.toLowerCase())) return;
+          set({ localFolders: [...get().localFolders, norm] });
+        },
+        removeLocalFolder: (dir) => {
+          const lower = dir.toLowerCase();
+          set({
+            localFolders: get().localFolders.filter((f) => f.toLowerCase() !== lower),
+            localTracks: get().localTracks.filter((t) => {
+              if (t.source.kind !== 'local') return true;
+              return !t.source.path.toLowerCase().startsWith(lower);
+            }),
+          });
+        },
+        clearLocalTracks: () => set({ localTracks: [], localFolders: [] }),
         hydrate: (patch) => set({ ...patch, ...(patch.liked ? { likedIds: buildLikedIds(patch.liked) } : {}) }),
         drainOutbox: (count) => set({ outbox: get().outbox.slice(count) }),
       };
@@ -188,10 +231,16 @@ export const useLibrary = create<LibraryState>()(
         artists: s.artists,
         history: s.history,
         recentSearches: s.recentSearches,
+        localTracks: s.localTracks,
+        localFolders: s.localFolders,
         outbox: s.outbox,
       }),
       onRehydrateStorage: () => (state) => {
-        if (state) state.likedIds = buildLikedIds(state.liked);
+        if (state) {
+          state.likedIds = buildLikedIds(state.liked);
+          if (!Array.isArray(state.localTracks)) state.localTracks = [];
+          if (!Array.isArray(state.localFolders)) state.localFolders = [];
+        }
       },
     },
   ),

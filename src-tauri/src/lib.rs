@@ -6,6 +6,7 @@
 
 mod discord;
 mod hotkeys;
+mod local_files;
 
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -301,6 +302,34 @@ async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
     .map_err(|e| format!("oauth task failed: {e}"))?
 }
 
+#[tauri::command]
+async fn pick_local_folder() -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(local_files::pick_folder_dialog)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn pick_local_files() -> Result<Vec<String>, String> {
+    tokio::task::spawn_blocking(local_files::pick_files_dialog)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn scan_local_folder(dir: String) -> Result<Vec<local_files::LocalTrackMeta>, String> {
+    tokio::task::spawn_blocking(move || local_files::scan_folder(&dir))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn inspect_local_files(paths: Vec<String>) -> Result<Vec<local_files::LocalTrackMeta>, String> {
+    tokio::task::spawn_blocking(move || local_files::inspect_paths(&paths))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -311,7 +340,11 @@ pub fn run() {
             set_global_shortcuts,
             set_discord_presence,
             download_and_install_update,
-            spotify_oauth_listen
+            spotify_oauth_listen,
+            pick_local_folder,
+            pick_local_files,
+            scan_local_folder,
+            inspect_local_files
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

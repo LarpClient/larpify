@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Search, Music, ListMusic, Heart, Disc3, UserRound, Palette, Moon, Gauge, MicVocal, Maximize2, Keyboard, Settings, BarChart3, Import, PanelLeft, MonitorPlay, PictureInPicture2 } from 'lucide-react';
+import { Search, Music, ListMusic, Heart, Disc3, UserRound, Palette, Moon, Gauge, MicVocal, Maximize2, Keyboard, Settings, BarChart3, Import, HardDrive, PanelLeft, MonitorPlay, PictureInPicture2 } from 'lucide-react';
 import { useUi } from '@/stores/ui';
 import { useLibrary } from '@/stores/library';
 import { usePlayer } from '@/player/store';
@@ -37,6 +37,7 @@ export function CommandPalette() {
   const albums = useLibrary((s) => s.albums);
   const artists = useLibrary((s) => s.artists);
   const likedCount = useLibrary((s) => s.liked.length);
+  const localTracks = useLibrary((s) => s.localTracks);
 
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -76,6 +77,37 @@ export function CommandPalette() {
           icon: Heart,
           run: () => { navigate('/liked'); close(); },
         });
+      }
+      if (match(t('nav.local'))) {
+        out.push({
+          id: 'lib-local',
+          group: 'library',
+          title: t('nav.local'),
+          subtitle: t('common.songs', { n: localTracks.length }),
+          icon: HardDrive,
+          run: () => { navigate('/local'); close(); },
+        });
+      }
+      if (cleanQ.length >= 1) {
+        let localHits = 0;
+        for (const tr of localTracks) {
+          if (localHits >= 5) break;
+          if (match(`${tr.title} ${artistNames(tr.artists)} ${tr.album?.name ?? ''} ${tr.format ?? ''}`)) {
+            localHits++;
+            out.push({
+              id: `loc-${tr.id}`,
+              group: 'library',
+              title: tr.title,
+              subtitle: [artistNames(tr.artists), tr.format].filter(Boolean).join(' · '),
+              icon: HardDrive,
+              track: tr,
+              run: () => {
+                usePlayer.getState().playTracks([tr], 0, t('local.title'));
+                close();
+              },
+            });
+          }
+        }
       }
       for (const p of playlists) {
         if (match(p.name)) {
@@ -170,7 +202,7 @@ export function CommandPalette() {
 
     return out.slice(0, 18);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cleanQ, isCommandOnly, playlists, albums, artists, likedCount, catalog.data, t, navigate]);
+  }, [cleanQ, isCommandOnly, playlists, albums, artists, likedCount, localTracks, catalog.data, t, navigate]);
 
   useEffect(() => {
     setActiveIdx(0);

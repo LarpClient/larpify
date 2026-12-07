@@ -2,20 +2,26 @@ import type { PlaybackSource } from '@/core/types';
 import type { EngineEvents, PlaybackEngine } from './engine';
 import { YouTubeEngine } from './youtubeEngine';
 import { SpotifyEngine } from './spotifyEngine';
+import { LocalAudioEngine } from './localEngine';
+
+type EngineKind = 'youtube' | 'spotify' | 'local';
 
 /**
- * Multi-engine dispatcher: routes each track to YouTubeEngine or SpotifyEngine
- * based on `source.kind`, pausing the inactive engine cleanly.
+ * Multi-engine dispatcher: routes each track to YouTubeEngine, SpotifyEngine,
+ * or LocalAudioEngine (lossless FLAC/WAV/etc.) based on `source.kind`,
+ * pausing and tearing down inactive engines cleanly.
  */
 export class MultiEngine implements PlaybackEngine {
   readonly kind = 'youtube' as const;
   private yt = new YouTubeEngine();
   private sp = new SpotifyEngine();
-  private active: 'youtube' | 'spotify' = 'youtube';
+  private local = new LocalAudioEngine();
+  private active: EngineKind = 'youtube';
   private events: EngineEvents | null = null;
   private container: HTMLElement | null = null;
   private ytMounted = false;
   private spMounted = false;
+  private localMounted = false;
   private volume = 80;
   private muted = false;
   private rate = 1;
@@ -34,7 +40,7 @@ export class MultiEngine implements PlaybackEngine {
     }
   }
 
-  private wrapEvents(kind: 'youtube' | 'spotify'): EngineEvents {
+  private wrapEvents(kind: EngineKind): EngineEvents {
     return {
       onReady: () => {
         if (this.active === kind) this.events?.onReady();
@@ -49,15 +55,17 @@ export class MultiEngine implements PlaybackEngine {
   }
 
   private currentEngine(): PlaybackEngine {
-    return this.active === 'spotify' ? this.sp : this.yt;
+    if (this.active === 'spotify') return this.sp;
+    if (this.active === 'local') return this.local;
+    return this.yt;
   }
 
   load(source: PlaybackSource, opts: { autoplay: boolean; startSec?: number }): void {
     const nextKind = source.kind;
     if (this.active !== nextKind) {
       this.currentEngine().pause();
-      if (this.active === 'youtube' && nextKind === 'spotify' && this.ytMounted) {
-        // Tear down YouTube iframe so it never lingers in RAM alongside Spotify SDK.
+      if (this.active === 'youtube' && nextKind !== 'youtube' && this.ytMounted) {
+        // Tear down YouTube iframe so it never lingers in RAM alongside Spotify SDK or Local FLAC.
         this.yt.destroy();
         this.ytMounted = false;
       }
@@ -71,6 +79,15 @@ export class MultiEngine implements PlaybackEngine {
       this.sp.setVolume(this.volume);
       this.sp.setMuted(this.muted);
       this.sp.load(source, opts);
+    } else if (nextKind === 'local') {
+      if (!this.localMounted && this.events) {
+        this.localMounted = true;
+        void this.local.mount(this.container ?? document.body, this.wrapEvents('local'));
+      }
+      this.local.setVolume(this.volume);
+      this.local.setMuted(this.muted);
+      this.local.setPlaybackRate(this.rate);
+      this.local.load(source, opts);
     } else {
       if (!this.ytMounted && this.container && this.events) {
         this.ytMounted = true;
@@ -91,17 +108,20 @@ export class MultiEngine implements PlaybackEngine {
     this.volume = v;
     this.yt.setVolume(v);
     this.sp.setVolume(v);
+    this.local.setVolume(v);
   }
 
   setMuted(m: boolean): void {
     this.muted = m;
     this.yt.setMuted(m);
     this.sp.setMuted(m);
+    this.local.setMuted(m);
   }
 
   setPlaybackRate(rate: number): void {
     this.rate = rate;
     this.yt.setPlaybackRate(rate);
+    this.local.setPlaybackRate(rate);
   }
 
   currentTime(): number { return this.currentEngine().currentTime(); }

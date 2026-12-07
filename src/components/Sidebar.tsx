@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Home, Search, Library, Heart, History, BarChart3, Import, Settings, Plus, LogIn, Pin, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { Home, Search, Library, Heart, History, BarChart3, Import, HardDrive, Settings, Plus, LogIn, Pin, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { Logo, LogoMark } from '@/brand/Logo';
 import { useT } from '@/i18n';
 import { useLibrary } from '@/stores/library';
@@ -78,6 +78,7 @@ export function Sidebar() {
     { to: '/library', icon: Library, label: t('nav.library') },
   ];
   const more = [
+    { to: '/local', icon: HardDrive, label: t('nav.local') },
     { to: '/history', icon: History, label: t('nav.history') },
     { to: '/stats', icon: BarChart3, label: t('nav.stats') },
     { to: '/import', icon: Import, label: t('nav.import') },

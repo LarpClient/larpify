@@ -43,6 +43,7 @@ const Liked = lazy(() => import('@/pages/Liked'));
 const History = lazy(() => import('@/pages/History'));
 const Stats = lazy(() => import('@/pages/Stats'));
 const Import = lazy(() => import('@/pages/Import'));
+const LocalFiles = lazy(() => import('@/pages/LocalFiles'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const Auth = lazy(() => import('@/pages/Auth'));
 
@@ -92,6 +93,7 @@ function Main() {
             <Route path="/history" element={<History />} />
             <Route path="/stats" element={<Stats />} />
             <Route path="/import" element={<Import />} />
+            <Route path="/local" element={<LocalFiles />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="*" element={<Home />} />

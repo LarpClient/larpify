@@ -174,7 +174,7 @@ export const usePlayer = create<PlayerState>()(
         if (!useSettings.getState().autoplay || s.repeat !== 'off' || s.radioLoading) return;
         if (s.queue.length === 0 || s.index < s.queue.length - 2) return;
         const seed = s.queue[s.index];
-        if (seed) await get().startRadio(seed);
+        if (seed && seed.source.kind !== 'local') await get().startRadio(seed);
       };
 
       return {

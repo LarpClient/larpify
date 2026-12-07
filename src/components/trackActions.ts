@@ -19,8 +19,10 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
     { label: t('common.addToQueue'), icon: ListEnd, onClick: () => { usePlayer.getState().addToQueue([track]); ui.toast(t('queue.added'), 'success'); } },
     { label: t('common.addToPlaylist'), icon: ListPlus, onClick: () => ui.openPlaylistPicker([track]) },
     { label: liked ? t('common.unlike') : t('common.like'), icon: liked ? HeartOff : Heart, onClick: () => useLibrary.getState().toggleLike(track) },
-    { label: t('common.startRadio'), icon: Radio, onClick: () => void usePlayer.getState().playRadio(track), divider: true },
   ];
+  if (track.source.kind !== 'local') {
+    items.push({ label: t('common.startRadio'), icon: Radio, onClick: () => void usePlayer.getState().playRadio(track), divider: true });
+  }
   const artist = track.artists.find((a) => a.id);
   if (artist?.id && (track.provider === 'ytmusic' || track.provider === 'spotify')) {
     items.push({ label: t('common.goToArtist'), icon: UserRound, onClick: () => navigate(`/artist/${artist.id}`) });
@@ -29,7 +31,9 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
   const shareUrl =
     track.source.kind === 'spotify'
       ? `https://open.spotify.com/track/${track.externalId}`
-      : `https://music.youtube.com/watch?v=${track.source.videoId}`;
+      : track.source.kind === 'local'
+        ? track.source.path
+        : `https://music.youtube.com/watch?v=${track.source.videoId}`;
   items.push({
     label: t('common.copyLink'), icon: Link2,
     onClick: () => void navigator.clipboard?.writeText(shareUrl).then(() => ui.toast(t('common.copied'))),

@@ -375,6 +375,18 @@ export const en = {
   'settings.shuffleModeHint': 'Smart shuffle spreads artists evenly and prioritizes songs you haven’t heard recently (no repeats until full cycle).',
   'settings.shuffle.smart': 'Smart (Balanced)',
   'settings.shuffle.true': 'True random',
+  'nav.local': 'Local files',
+  'local.title': 'Local files',
+  'local.losslessBadge': 'Lossless FLAC & Hi-Res Audio',
+  'local.losslessCount': '{n} lossless',
+  'local.addFolder': 'Add folder',
+  'local.addFiles': 'Add files',
+  'local.rescan': 'Rescan',
+  'local.clear': 'Clear',
+  'local.empty': 'No local files yet',
+  'local.hint': 'Add a folder or drop FLAC, WAV, MP3, OGG, OPUS, M4A files here. Full lossless FLAC (up to 24-bit/192kHz) plays directly from disk with zero transcoding and works with playlists, queue & synced lyrics.',
+  'local.addedCount': 'Added {n} local tracks',
+  'local.rescanDone': 'Folders rescanned (+{n} new)',
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -1,6 +1,6 @@
 /** Provider-agnostic domain model used everywhere in Larpify. */
 
-export type ProviderId = 'ytmusic' | 'youtube-data' | 'spotify';
+export type ProviderId = 'ytmusic' | 'youtube-data' | 'spotify' | 'local';
 
 export interface ArtistRef {
   id?: string;
@@ -15,7 +15,8 @@ export interface AlbumRef {
 /** How a track is actually played. */
 export type PlaybackSource =
   | { kind: 'youtube'; videoId: string }
-  | { kind: 'spotify'; uri: string };
+  | { kind: 'spotify'; uri: string }
+  | { kind: 'local'; path: string; format?: string };
 
 export interface Track {
   /** Stable Larpify id: `${provider}:${externalId}` */
@@ -28,6 +29,8 @@ export interface Track {
   durationSec?: number;
   artwork?: string;
   explicit?: boolean;
+  /** Audio format badge for local/lossless files, e.g. 'FLAC 24-bit/96kHz', 'FLAC', 'WAV', 'MP3'. */
+  format?: string;
   source: PlaybackSource;
 }
 
