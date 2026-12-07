@@ -87,6 +87,7 @@ function Main() {
   }, [location.pathname]);
   return (
     <main ref={ref} className="card scroll-area relative min-w-0 flex-1 overflow-x-hidden">
+      <div key={location.pathname} className="cozy-page">
       <ErrorBoundary key={location.pathname}>
         <Suspense fallback={<div className="flex h-64 items-center justify-center"><Spinner /></div>}>
           <Routes>
@@ -108,6 +109,7 @@ function Main() {
           </Routes>
         </Suspense>
       </ErrorBoundary>
+      </div>
     </main>
   );
 }

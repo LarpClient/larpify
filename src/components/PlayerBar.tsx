@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, ListMusic, MicVocal, Maximize2, Disc3, Play, Pause, Moon, Gauge, PictureInPicture2 } from 'lucide-react';
 import { usePlayer, useClock } from '@/player/store';
+import { LikeHeart } from './LikeHeart';
 import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
 import { useSettings } from '@/stores/settings';
@@ -20,6 +21,7 @@ export function PlayerBar() {
   const t = useT();
   const track = usePlayer((s) => s.queue[s.index]);
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
+  const playing = usePlayer((s) => s.status === 'playing');
   const toggleLike = useLibrary((s) => s.toggleLike);
   const playbackRate = usePlayer((s) => s.playbackRate);
   const setPlaybackRate = usePlayer((s) => s.setPlaybackRate);
@@ -47,11 +49,11 @@ export function PlayerBar() {
       <div className="flex min-w-0 items-center gap-3">
         {track ? (
           <>
-            <button onClick={() => setFullscreen(true)} aria-label={t('common.fullscreen')} className="group relative">
+            <button key={track.id} onClick={() => setFullscreen(true)} aria-label={t('common.fullscreen')} className={cn('cozy-swap group relative rounded-md', playing && 'cozy-breathe')}>
               <Artwork src={track.artwork} size={120} className="h-14 w-14 shadow-md" rounded="rounded-md" />
               <Maximize2 className="absolute inset-0 m-auto h-5 w-5 text-white opacity-0 drop-shadow transition-opacity group-hover:opacity-100" />
             </button>
-            <div className="min-w-0">
+            <div key={`info-${track.id}`} className="cozy-swap cozy-swap-late min-w-0">
               <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
                 <span className="truncate">
                   {track.album?.id ? <Link to={`/album/${track.album.id}`} className="hover:underline">{track.title}</Link> : track.title}
@@ -72,7 +74,7 @@ export function PlayerBar() {
               <ArtistLinks track={track} className="block text-xs text-[var(--fg-muted)]" />
             </div>
             <button aria-label={liked ? t('common.unlike') : t('common.like')} onClick={() => toggleLike(track)} className={cn('btn-ghost p-2', liked && 'accent-text')}>
-              <Heart className="h-4 w-4" fill={liked ? 'currentColor' : 'none'} />
+              <LikeHeart liked={liked} className="h-4 w-4" />
             </button>
           </>
         ) : (
@@ -193,7 +195,7 @@ export function MiniPlayer() {
           <div className="truncate text-xs text-white/70">{track.artists.map((a) => a.name).join(', ')}</div>
         </div>
         <button aria-label={liked ? t('common.unlike') : t('common.like')} onClick={(e) => { e.stopPropagation(); toggleLike(track); }} className="p-2 text-white">
-          <Heart className="h-5 w-5" fill={liked ? 'currentColor' : 'none'} />
+          <LikeHeart liked={liked} className="h-5 w-5" />
         </button>
         <button aria-label={playing ? t('common.pause') : t('common.play')} onClick={(e) => { e.stopPropagation(); togglePlay(); }} className="p-2 text-white">
           {playing ? <Pause className="h-6 w-6" fill="currentColor" /> : <Play className="h-6 w-6" fill="currentColor" />}

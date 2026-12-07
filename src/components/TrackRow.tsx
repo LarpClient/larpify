@@ -11,6 +11,7 @@ import { openMenuFromEvent } from './Menu';
 import { trackMenuItems } from './trackActions';
 import { useT } from '@/i18n';
 import { Equalizer } from './Equalizer';
+import { LikeHeart } from './LikeHeart';
 
 export const TRACK_DRAG_MIME = 'application/x-larpify-tracks';
 const ROW_HEIGHT = 56;
@@ -71,7 +72,9 @@ export const TrackRow = memo(function TrackRow({
       onDoubleClick={onPlay}
       onKeyDown={(e) => e.key === 'Enter' && onPlay()}
       onContextMenu={(e) => openMenuFromEvent(e, trackMenuItems(track, navigate, { onRemove }))}
+      style={index < 18 ? ({ '--i': index } as React.CSSProperties) : undefined}
       className={cn(
+        index < 18 && 'cozy-row',
         'group grid h-14 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] outline-none',
         selected && 'bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]',
         showAlbum ? 'grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(0,4fr)_minmax(0,3fr)_auto]' : 'grid-cols-[2rem_minmax(0,1fr)_auto]',
@@ -124,7 +127,7 @@ export const TrackRow = memo(function TrackRow({
           onClick={(e) => { e.stopPropagation(); toggleLike(track); }}
           className={cn('btn-ghost p-1.5', liked ? 'accent-text' : 'opacity-0 group-hover:opacity-100 focus:opacity-100')}
         >
-          <Heart className="h-4 w-4" fill={liked ? 'currentColor' : 'none'} />
+          <LikeHeart liked={liked} className="h-4 w-4" />
         </button>
         <span className="w-12 text-right text-sm tabular-nums text-[var(--fg-muted)]">{track.durationSec ? formatTime(track.durationSec) : ''}</span>
         <button
@@ -219,6 +222,8 @@ export function TrackList({
 
   const selectedIndices = useMemo(() => [...selected].sort((a, b) => a - b), [selected]);
   const selectedTracks = useMemo(() => selectedIndices.map((i) => tracks[i]).filter(Boolean), [selectedIndices, tracks]);
+  const likedIds = useLibrary((s) => s.likedIds);
+  const allSelectedLiked = selectedTracks.length > 0 && selectedTracks.every((tr) => likedIds[tr.id]);
 
   // Windowed virtualization for large lists (> 80 rows) inside nearest `.scroll-area`.
   const listRef = useRef<HTMLDivElement>(null);
@@ -324,7 +329,7 @@ export function TrackList({
       {bottomPad > 0 && <div style={{ height: bottomPad }} aria-hidden />}
 
       {selectedTracks.length > 1 && (
-        <div className="glass fixed bottom-24 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs shadow-[var(--shadow)]">
+        <div className="glass fixed bottom-24 left-1/2 z-[70] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1.5 overflow-x-auto whitespace-nowrap rounded-full border border-[var(--border)] px-3 py-1.5 text-xs shadow-[var(--shadow)]">
           <span className="px-2 font-semibold accent-text">{t('common.selected', { n: selectedTracks.length })}</span>
           <button
             type="button"
@@ -347,6 +352,18 @@ export function TrackList({
             className="btn-ghost flex items-center gap-1 px-2.5 py-1.5"
           >
             <ListEnd className="h-3.5 w-3.5" /> {t('common.addToQueue')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const lib = useLibrary.getState();
+              const n = lib.setLikedMany(selectedTracks, !allSelectedLiked);
+              useUi.getState().toast(t(allSelectedLiked ? 'list.unlikedMany' : 'list.likedMany', { n }), 'success');
+              setSelected(new Set());
+            }}
+            className={cn('btn-ghost flex items-center gap-1 px-2.5 py-1.5', allSelectedLiked && 'accent-text')}
+          >
+            <Heart className="h-3.5 w-3.5" fill={allSelectedLiked ? 'currentColor' : 'none'} /> {t(allSelectedLiked ? 'common.unlike' : 'common.like')}
           </button>
           <button
             type="button"

@@ -1,3 +1,4 @@
+import { create } from 'zustand';
 import type { PlaybackSource } from '@/core/types';
 import type { EngineEvents, PlaybackEngine } from './engine';
 import { YouTubeEngine } from './youtubeEngine';
@@ -5,6 +6,9 @@ import { SpotifyEngine } from './spotifyEngine';
 import { LocalAudioEngine } from './localEngine';
 
 type EngineKind = 'youtube' | 'spotify' | 'local';
+
+/** Which engine was last asked to load a track (null until the first load). Drives YouTube iframe visibility. */
+export const useLoadedEngine = create<{ kind: EngineKind | null }>()(() => ({ kind: null }));
 
 /**
  * Multi-engine dispatcher: routes each track to YouTubeEngine, SpotifyEngine,
@@ -62,6 +66,7 @@ export class MultiEngine implements PlaybackEngine {
 
   load(source: PlaybackSource, opts: { autoplay: boolean; startSec?: number }): void {
     const nextKind = source.kind;
+    if (useLoadedEngine.getState().kind !== nextKind) useLoadedEngine.setState({ kind: nextKind });
     if (this.active !== nextKind) {
       this.currentEngine().pause();
       if (this.active === 'youtube' && nextKind !== 'youtube' && this.ytMounted) {

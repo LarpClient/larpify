@@ -72,7 +72,7 @@ export function MediaCard({ media, className }: { media: MediaItem; className?: 
           src={media.item.artwork}
           size={400}
           kind={isArtist ? 'artist' : media.type === 'playlist' ? 'playlist' : 'track'}
-          className="aspect-square w-full shadow-lg"
+          className="cozy-art aspect-square w-full shadow-lg"
           rounded={isArtist ? 'rounded-full' : 'rounded-lg'}
         />
         <button

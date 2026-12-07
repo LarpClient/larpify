@@ -317,3 +317,68 @@ html[data-layout="focus"] .player-bar {
 .wr-wipe { clip-path: inset(0 0 0 100%); animation: wr-wipe .6s cubic-bezier(.65,0,.35,1) forwards; }
 .wr-wipe-rev { clip-path: inset(0 100% 0 0); animation-name: wr-wipe-rev; }
 .reduce-motion .wr-wipe { display: none; }
+
+/* ── Cozy motion ───────────────────────────────────────────
+   Small, soft animations. All of them are switched off by "Reduce motion"
+   (the .reduce-motion rule above) and by the OS prefers-reduced-motion setting. */
+@keyframes cozy-page-in {
+  from { opacity: 0; transform: translateY(10px); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.cozy-page { animation: cozy-page-in .5s cubic-bezier(.16, 1, .3, 1) both; }
+
+@keyframes cozy-row-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.cozy-row { animation: cozy-row-in .45s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i, 0) * 28ms + 60ms); }
+
+/* Artwork drifts in a little when you hover a card */
+.cozy-art img { transition: transform .7s cubic-bezier(.16, 1, .3, 1); }
+.group:hover .cozy-art img { transform: scale(1.06); }
+
+/* Now-playing artwork gently breathes while music plays */
+@keyframes cozy-breathe {
+  0%, 100% { transform: scale(1); box-shadow: 0 4px 14px -6px rgb(0 0 0 / .5); }
+  50% { transform: scale(1.04); box-shadow: 0 8px 22px -6px color-mix(in srgb, var(--accent) 45%, transparent); }
+}
+.cozy-breathe { animation: cozy-breathe 4.5s ease-in-out infinite; }
+
+/* Track change: artwork and title slide softly into place */
+@keyframes cozy-swap-in {
+  from { opacity: 0; transform: translateY(6px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+.cozy-swap { animation: cozy-swap-in .45s cubic-bezier(.16, 1, .3, 1) both; }
+.cozy-swap.cozy-breathe { animation: cozy-swap-in .45s cubic-bezier(.16, 1, .3, 1) both, cozy-breathe 4.5s ease-in-out .45s infinite; }
+.cozy-swap-late { animation-delay: .06s; }
+
+/* Play / pause icon swap */
+@keyframes cozy-icon-in {
+  from { opacity: 0; transform: scale(.6) rotate(-25deg); }
+  to { opacity: 1; transform: none; }
+}
+.cozy-icon-in { animation: cozy-icon-in .28s cubic-bezier(.34, 1.56, .64, 1) both; }
+
+/* Like: heart pops with a soft ring */
+@keyframes heart-pop {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.4); }
+  55% { transform: scale(.88); }
+  100% { transform: scale(1); }
+}
+.heart-pop { animation: heart-pop .5s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes heart-burst {
+  from { transform: scale(.3); opacity: .9; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+.heart-burst {
+  position: absolute; inset: 0; border-radius: 999px; pointer-events: none;
+  border: 2px solid currentColor;
+  animation: heart-burst .55s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cozy-page, .cozy-row, .cozy-breathe, .cozy-swap, .cozy-icon-in, .heart-pop, .heart-burst { animation: none !important; }
+  .group:hover .cozy-art img { transform: none; }
+}

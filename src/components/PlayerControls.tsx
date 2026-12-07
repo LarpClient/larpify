@@ -30,9 +30,9 @@ export function TransportControls({ size = 'md' }: { size?: 'md' | 'lg' }) {
         {buffering && s.index >= 0 ? (
           <Loader2 className={cn('animate-spin', big ? 'h-7 w-7' : 'h-5 w-5')} />
         ) : playing ? (
-          <Pause className={big ? 'h-7 w-7' : 'h-5 w-5'} fill="currentColor" />
+          <Pause key="pause" className={cn('cozy-icon-in', big ? 'h-7 w-7' : 'h-5 w-5')} fill="currentColor" />
         ) : (
-          <Play className={cn('ml-0.5', big ? 'h-7 w-7' : 'h-5 w-5')} fill="currentColor" />
+          <Play key="play" className={cn('cozy-icon-in ml-0.5', big ? 'h-7 w-7' : 'h-5 w-5')} fill="currentColor" />
         )}
       </button>
       <button aria-label={t('common.next')} onClick={() => s.next(true)} className="btn-ghost p-2 text-[var(--fg)]">

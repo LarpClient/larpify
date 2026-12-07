@@ -52,6 +52,9 @@ export class SpotifyEngine implements PlaybackEngine {
   private lastUpdateAt = 0;
   private paused = true;
   private lastTrackUri = '';
+  /** URI we already reported 'ended' for, so the end is signalled exactly once per track. */
+  private endedUri = '';
+  private endTimer: number | null = null;
   private pending: { uri: string; autoplay: boolean; startSec?: number } | null = null;
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
@@ -112,33 +115,7 @@ export class SpotifyEngine implements PlaybackEngine {
           reject(new Error('Spotify DRM/EME initialization error'));
         });
 
-        player.addListener('player_state_changed', (state: any) => {
-          if (!state) return;
-          const prevPaused = this.paused;
-          const prevPos = this.lastPosMs;
-          const prevDur = this.lastDurMs;
-          const curUri: string = state.track_window?.current_track?.uri ?? '';
-
-          this.paused = !!state.paused;
-          this.lastPosMs = Number(state.position ?? 0);
-          this.lastDurMs = Number(state.duration ?? 0);
-          this.lastUpdateAt = performance.now();
-
-          // Detect natural end of track: was playing near end, now paused at 0 on same track.
-          const ended =
-            !prevPaused &&
-            this.paused &&
-            this.lastPosMs === 0 &&
-            curUri === this.lastTrackUri &&
-            prevDur > 0 &&
-            prevPos >= prevDur - 3000;
-
-          if (ended) {
-            this.events?.onState('ended');
-          } else {
-            this.events?.onState(this.paused ? 'paused' : 'playing');
-          }
-        });
+        player.addListener('player_state_changed', (state: any) => this.handleState(state));
 
         void player.connect();
       });
@@ -146,8 +123,95 @@ export class SpotifyEngine implements PlaybackEngine {
     return this.initPromise;
   }
 
+  /** @internal exposed for tests */
+  handleState(state: any): void {
+    if (!state) return;
+    // The SDK only emits on changes, so the last reported position is usually from the start
+    // of the track. Extrapolate it to know where playback really was just before this event.
+    const estPrevPos = this.estimatePosMs();
+    const prevDur = this.lastDurMs;
+
+    this.paused = !!state.paused;
+    this.lastPosMs = Number(state.position ?? 0);
+    this.lastDurMs = Number(state.duration ?? 0);
+    this.lastUpdateAt = performance.now();
+
+    if (this.isEndState(state, estPrevPos, prevDur)) {
+      this.signalEnded();
+      return;
+    }
+    this.events?.onState(this.paused ? 'paused' : 'playing');
+    this.scheduleEndCheck();
+  }
+
+  private estimatePosMs(): number {
+    const elapsed = this.paused ? 0 : Math.max(0, performance.now() - this.lastUpdateAt);
+    return this.lastPosMs + elapsed;
+  }
+
+  /** A natural end: paused back at 0 (or at the very end) right after playback reached the end of this track. */
+  private isEndState(state: any, estPrevPos: number, prevDur: number): boolean {
+    if (!state.paused || !this.lastTrackUri || this.endedUri === this.lastTrackUri) return false;
+    const pos = Number(state.position ?? 0);
+    const dur = Number(state.duration ?? prevDur);
+    const atStartOrEnd = pos === 0 || (dur > 0 && pos >= dur - 1000);
+    const curUri: string = state.track_window?.current_track?.uri ?? '';
+    const prevUris: string[] = (state.track_window?.previous_tracks ?? []).map((t: any) => t?.uri);
+    const sameTrack = curUri === this.lastTrackUri || prevUris.includes(this.lastTrackUri);
+    const refDur = prevDur || dur;
+    return atStartOrEnd && sameTrack && refDur > 0 && estPrevPos >= refDur - 4000;
+  }
+
+  private signalEnded(): void {
+    this.clearEndCheck();
+    this.endedUri = this.lastTrackUri;
+    this.paused = true;
+    this.lastPosMs = 0;
+    this.events?.onState('ended');
+  }
+
+  private clearEndCheck(): void {
+    if (this.endTimer !== null) {
+      window.clearTimeout(this.endTimer);
+      this.endTimer = null;
+    }
+  }
+
+  /**
+   * Watchdog: the SDK sometimes never sends a final state when a track finishes. Shortly after the
+   * expected end, ask the player directly and advance if it has stopped.
+   */
+  private scheduleEndCheck(): void {
+    this.clearEndCheck();
+    if (this.paused || this.lastDurMs <= 0) return;
+    const remaining = Math.max(0, this.lastDurMs - this.estimatePosMs());
+    const uri = this.lastTrackUri;
+    this.endTimer = window.setTimeout(async () => {
+      this.endTimer = null;
+      if (uri !== this.lastTrackUri || this.endedUri === uri) return;
+      let state: any = null;
+      try { state = await this.player?.getCurrentState?.(); } catch { /* treat as stopped */ }
+      if (uri !== this.lastTrackUri || this.endedUri === uri) return;
+      const stopped = !state || state.paused;
+      const pos = Number(state?.position ?? 0);
+      const dur = Number(state?.duration ?? this.lastDurMs);
+      if (stopped && (pos === 0 || pos >= dur - 1500)) {
+        this.signalEnded();
+      } else if (state && !state.paused) {
+        // Still playing (e.g. after a seek or buffering) — re-sync and check again later.
+        this.lastPosMs = pos;
+        this.lastDurMs = dur;
+        this.lastUpdateAt = performance.now();
+        this.paused = false;
+        this.scheduleEndCheck();
+      }
+    }, remaining + 1500);
+  }
+
   private async startUri(uri: string, autoplay: boolean, startSec?: number): Promise<void> {
     if (!this.deviceId) return;
+    this.clearEndCheck();
+    this.endedUri = '';
     const token = await getSpotifyAccessToken();
     if (!token) {
       this.events?.onError({ code: 'unknown' });
@@ -196,6 +260,7 @@ export class SpotifyEngine implements PlaybackEngine {
   }
 
   pause(): void {
+    this.clearEndCheck();
     if (this.ready) void this.player?.pause?.();
   }
 
@@ -203,6 +268,8 @@ export class SpotifyEngine implements PlaybackEngine {
     if (!this.ready) return;
     this.lastPosMs = sec * 1000;
     this.lastUpdateAt = performance.now();
+    if (this.endedUri === this.lastTrackUri) this.endedUri = '';
+    this.scheduleEndCheck();
     void this.player?.seek?.(Math.round(sec * 1000));
   }
 

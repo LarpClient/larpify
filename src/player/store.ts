@@ -306,7 +306,10 @@ export const usePlayer = create<PlayerState>()(
           engine.setMuted(get().muted);
           engine.setPlaybackRate(get().playbackRate);
           const cur = get().current();
-          if (cur) {
+          // In Spotify mode a YouTube-sourced track is resolved to Spotify on play (loadIndex);
+          // cueing it in the YouTube iframe here would pop up the video card for nothing.
+          const resolvesToSpotify = cur?.source.kind === 'youtube' && useSettings.getState().provider === 'spotify' && isSpotifySignedIn();
+          if (cur && !resolvesToSpotify && get().status === 'idle') {
             const startSec = readSavedPos();
             listenTrack = cur;
             useClock.setState({ position: startSec, duration: cur.durationSec ?? 0 });

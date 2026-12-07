@@ -41,6 +41,8 @@ interface LibraryState {
 
   isLiked: (trackId: string) => boolean;
   toggleLike: (track: Track) => boolean;
+  /** Like (or unlike) many tracks at once; returns how many actually changed. */
+  setLikedMany: (tracks: Track[], liked: boolean) => number;
   createPlaylist: (name: string, tracks?: Track[], extra?: Partial<Playlist>) => Playlist;
   updatePlaylist: (id: string, patch: Partial<Pick<Playlist, 'name' | 'description' | 'coverUrl'>>) => void;
   deletePlaylist: (id: string) => void;
@@ -107,6 +109,27 @@ export const useLibrary = create<LibraryState>()(
           set({ liked: [{ track, likedAt: now() }, ...get().liked], likedIds: { ...get().likedIds, [track.id]: true } });
           op({ kind: 'like', track, at: now() });
           return true;
+        },
+        setLikedMany: (tracks, liked) => {
+          const ids = get().likedIds;
+          const at = now();
+          if (liked) {
+            const seen = new Set<string>();
+            const fresh = tracks.filter((t) => !ids[t.id] && !seen.has(t.id) && seen.add(t.id));
+            if (!fresh.length) return 0;
+            const nextIds = { ...ids };
+            for (const t of fresh) nextIds[t.id] = true;
+            set({ liked: [...fresh.map((track) => ({ track, likedAt: at })), ...get().liked], likedIds: nextIds });
+            for (const track of fresh) op({ kind: 'like', track, at });
+            return fresh.length;
+          }
+          const drop = new Set(tracks.filter((t) => ids[t.id]).map((t) => t.id));
+          if (!drop.size) return 0;
+          const nextIds = { ...ids };
+          for (const id of drop) delete nextIds[id];
+          set({ liked: get().liked.filter((l) => !drop.has(l.track.id)), likedIds: nextIds });
+          for (const trackId of drop) op({ kind: 'unlike', trackId, at });
+          return drop.size;
         },
         createPlaylist: (name, tracks = [], extra = {}) => {
           const p: Playlist = { id: uid(), name: name.trim() || 'Playlist', tracks, createdAt: now(), updatedAt: now(), ...extra };

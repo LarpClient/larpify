@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { MonitorPlay, Move } from 'lucide-react';
 import { engine, usePlayer } from '@/player/store';
+import { useLoadedEngine } from '@/player/multiEngine';
+import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { useSettings } from '@/stores/settings';
 import { useT } from '@/i18n';
 import { cn, uid } from '@/lib/utils';
@@ -46,8 +48,13 @@ export function VideoHost() {
   });
   const isIdle = usePlayer((s) => s.status === 'idle');
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
+  const loadedKind = useLoadedEngine((s) => s.kind);
   // Don't spawn YouTube iframe on idle startup if the user switched their provider to Spotify.
   const shouldMountYt = hasTrack && !(isSpotifyProvider && isIdle);
+  // Only show the card while the YouTube engine is the one actually playing. In Spotify mode a
+  // YouTube-sourced queue entry is resolved to Spotify on play, so until something has been loaded
+  // (or while the next track is being resolved) the previous engine's kind is what counts.
+  const ytVisible = hasTrack && (loadedKind ? loadedKind === 'youtube' : !(isSpotifyProvider && isSpotifySignedIn()));
   const [floating, setFloating] = useState(true);
   // Floating card position (free drag). null = default spot above the player bar.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {
@@ -192,7 +199,7 @@ export function VideoHost() {
       className={cn(
         'fixed z-[60] overflow-hidden bg-black shadow-[var(--shadow)] transition-opacity',
         floating && cn('h-[200px] w-[200px] rounded-xl border border-[var(--border)] md:w-[356px]', !pos && 'bottom-[9.5rem] right-3 md:bottom-28'),
-        !hasTrack && 'pointer-events-none opacity-0',
+        !ytVisible && 'pointer-events-none opacity-0',
       )}
     >
       {floating && (

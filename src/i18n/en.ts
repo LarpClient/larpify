@@ -307,6 +307,8 @@ export const en = {
   'common.undo': 'Undo',
   'common.artwork': 'Artwork',
   'common.selected': '{n} selected',
+  'list.likedMany': 'Added {n} tracks to Liked',
+  'list.unlikedMany': 'Removed {n} tracks from Liked',
   'common.clearSelection': 'Clear',
   'player.speed': 'Playback speed',
   'player.sleepTimer': 'Sleep timer',

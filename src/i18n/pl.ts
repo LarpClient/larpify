@@ -309,6 +309,8 @@ export const pl: Record<MessageKey, string> = {
   'common.undo': 'Cofnij',
   'common.artwork': 'Okładka',
   'common.selected': 'Zaznaczono: {n}',
+  'list.likedMany': 'Dodano do polubionych: {n}',
+  'list.unlikedMany': 'Usunięto z polubionych: {n}',
   'common.clearSelection': 'Odznacz',
   'player.speed': 'Prędkość odtwarzania',
   'player.sleepTimer': 'Wyłącznik czasowy',
