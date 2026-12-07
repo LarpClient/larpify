@@ -1,0 +1,33 @@
+import { Heart, HeartOff, ListPlus, ListEnd, ListStart, Radio, Disc3, UserRound, Link2, Trash2 } from 'lucide-react';
+import type { Track } from '@/core/types';
+import type { MenuItem } from './Menu';
+import { usePlayer } from '@/player/store';
+import { useLibrary } from '@/stores/library';
+import { useUi } from '@/stores/ui';
+import { translate, type MessageKey } from '@/i18n';
+import { useSettings } from '@/stores/settings';
+
+type Nav = (to: string) => void;
+
+export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?: () => void }): MenuItem[] {
+  const t = (k: MessageKey, v?: Record<string, string | number>) => translate(useSettings.getState().language, k, v);
+  const lib = useLibrary.getState();
+  const liked = lib.isLiked(track.id);
+  const ui = useUi.getState();
+  const items: MenuItem[] = [
+    { label: t('common.playNext'), icon: ListStart, onClick: () => { usePlayer.getState().playNext([track]); ui.toast(t('queue.added'), 'success'); } },
+    { label: t('common.addToQueue'), icon: ListEnd, onClick: () => { usePlayer.getState().addToQueue([track]); ui.toast(t('queue.added'), 'success'); } },
+    { label: t('common.addToPlaylist'), icon: ListPlus, onClick: () => ui.openPlaylistPicker([track]) },
+    { label: liked ? t('common.unlike') : t('common.like'), icon: liked ? HeartOff : Heart, onClick: () => useLibrary.getState().toggleLike(track) },
+    { label: t('common.startRadio'), icon: Radio, onClick: () => void usePlayer.getState().playRadio(track), divider: true },
+  ];
+  const artist = track.artists.find((a) => a.id);
+  if (artist?.id && track.provider === 'ytmusic') items.push({ label: t('common.goToArtist'), icon: UserRound, onClick: () => navigate(`/artist/${artist.id}`) });
+  if (track.album?.id) items.push({ label: t('common.goToAlbum'), icon: Disc3, onClick: () => navigate(`/album/${track.album!.id}`) });
+  items.push({
+    label: t('common.copyLink'), icon: Link2,
+    onClick: () => void navigator.clipboard?.writeText(`https://music.youtube.com/watch?v=${track.source.videoId}`).then(() => ui.toast(t('common.copied'))),
+  });
+  if (extra?.onRemove) items.push({ label: t('common.removeFromPlaylist'), icon: Trash2, onClick: extra.onRemove, danger: true, divider: true });
+  return items;
+}

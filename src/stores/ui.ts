@@ -1,0 +1,70 @@
+import { create } from 'zustand';
+import { uid } from '@/lib/utils';
+
+export type RightPanel = 'queue' | 'lyrics' | 'nowPlaying' | null;
+
+export interface Toast {
+  id: string;
+  message: string;
+  tone?: 'info' | 'error' | 'success';
+  action?: { label: string; onClick: () => void };
+}
+
+interface UiState {
+  rightPanel: RightPanel;
+  fullscreen: boolean;
+  miniMode: boolean;
+  commandPaletteOpen: boolean;
+  toasts: Toast[];
+  playlistPickerFor: import('@/core/types').Track[] | null;
+  newPlaylistOpen: boolean;
+  shortcutsOpen: boolean;
+  setNewPlaylistOpen: (v: boolean) => void;
+  newPlaylistDraft: { tracks: import('@/core/types').Track[]; name?: string } | null;
+  openNewPlaylist: (draft?: { tracks: import('@/core/types').Track[]; name?: string }) => void;
+  setShortcutsOpen: (v: boolean) => void;
+  setCommandPaletteOpen: (v: boolean) => void;
+  setMiniMode: (v: boolean) => void;
+  setRightPanel: (p: RightPanel) => void;
+  toggleRightPanel: (p: Exclude<RightPanel, null>) => void;
+  /** Toggles a side panel, or opens the full screen player on that tab when the window is too narrow. */
+  openPanel: (p: 'lyrics' | 'queue') => void;
+  fullscreenTab: 'lyrics' | 'queue' | null;
+  setFullscreen: (v: boolean) => void;
+  toast: (message: string, tone?: Toast['tone'], action?: Toast['action']) => void;
+  dismiss: (id: string) => void;
+  openPlaylistPicker: (tracks: import('@/core/types').Track[] | null) => void;
+}
+
+export const useUi = create<UiState>()((set, get) => ({
+  rightPanel: typeof window !== 'undefined' && window.innerWidth >= 1280 ? 'nowPlaying' : null,
+  fullscreen: false,
+  miniMode: false,
+  commandPaletteOpen: false,
+  toasts: [],
+  playlistPickerFor: null,
+  newPlaylistOpen: false,
+  shortcutsOpen: false,
+  setNewPlaylistOpen: (v) => set(v ? { newPlaylistOpen: true } : { newPlaylistOpen: false, newPlaylistDraft: null }),
+  newPlaylistDraft: null,
+  openNewPlaylist: (draft) => set({ newPlaylistOpen: true, newPlaylistDraft: draft ?? null }),
+  setShortcutsOpen: (v) => set({ shortcutsOpen: v }),
+  setCommandPaletteOpen: (v) => set({ commandPaletteOpen: v }),
+  setMiniMode: (v) => set({ miniMode: v }),
+  setRightPanel: (p) => set({ rightPanel: p }),
+  toggleRightPanel: (p) => set({ rightPanel: get().rightPanel === p ? null : p }),
+  fullscreenTab: null,
+  openPanel: (p) => {
+    if (window.innerWidth >= 1024) get().toggleRightPanel(p);
+    else if (get().fullscreen && get().fullscreenTab === p) set({ fullscreen: false });
+    else set({ fullscreen: true, fullscreenTab: p });
+  },
+  setFullscreen: (v) => set({ fullscreen: v }),
+  toast: (message, tone = 'info', action) => {
+    const id = uid();
+    set({ toasts: [...get().toasts.slice(-3), { id, message, tone, action }] });
+    setTimeout(() => get().dismiss(id), action ? 5500 : 3800);
+  },
+  dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
+  openPlaylistPicker: (tracks) => set({ playlistPickerFor: tracks }),
+}));

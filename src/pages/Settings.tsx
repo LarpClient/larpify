@@ -1,0 +1,243 @@
+import { useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard } from 'lucide-react';
+import { useT } from '@/i18n';
+import { useSettings, type Theme } from '@/stores/settings';
+import { useAuth } from '@/stores/auth';
+import { useSync, syncNow } from '@/services/sync';
+import { useLibrary } from '@/stores/library';
+import { useUi } from '@/stores/ui';
+import { PROVIDERS } from '@/providers/registry';
+import { Toggle } from '@/components/QueueList';
+import { Logo } from '@/brand/Logo';
+import { ThemePicker } from '@/theme/ThemePicker';
+import { getTheme } from '@/theme/themes';
+import { env, isTauri } from '@/lib/platform';
+import type { ProviderId } from '@/core/types';
+
+const REGIONS = ['PL', 'US', 'GB', 'DE', 'FR', 'ES', 'IT', 'NL', 'SE', 'UA', 'CZ', 'BR', 'JP', 'KR', 'IN'];
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <div className="font-medium">{label}</div>
+        {hint && <div className="mt-0.5 max-w-xl text-sm text-[var(--fg-muted)]">{hint}</div>}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+export default function SettingsPage() {
+  const t = useT();
+  const s = useSettings();
+  const { user, configured, signOut } = useAuth();
+  const sync = useSync();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const lang = s.language;
+
+  const exportLibrary = () => {
+    const { playlists, liked, albums, artists, history } = useLibrary.getState();
+    const blob = new Blob([JSON.stringify({ app: 'larpify', version: 1, exportedAt: new Date().toISOString(), playlists, liked, albums, artists, history }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `larpify-library-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const importLibrary = async (file: File) => {
+    try {
+      const data = JSON.parse(await file.text());
+      if (data?.app !== 'larpify') throw new Error('Not a Larpify export');
+      const lib = useLibrary.getState();
+      const byId = <T,>(arr: T[], key: (x: T) => string) => [...new Map(arr.map((x) => [key(x), x])).values()];
+      lib.hydrate({
+        playlists: byId([...lib.playlists, ...(data.playlists ?? [])], (p) => p.id),
+        liked: byId([...lib.liked, ...(data.liked ?? [])], (l) => l.track.id),
+        albums: byId([...lib.albums, ...(data.albums ?? [])], (a) => a.album.id),
+        artists: byId([...lib.artists, ...(data.artists ?? [])], (a) => a.artist.id),
+        history: byId([...lib.history, ...(data.history ?? [])], (h) => h.id).sort((a, b) => b.playedAt.localeCompare(a.playedAt)),
+      });
+      for (const p of data.playlists ?? []) useLibrary.setState({ outbox: [...useLibrary.getState().outbox, { kind: 'playlist_upsert', playlistId: p.id, at: new Date().toISOString() }] });
+      useUi.getState().toast(t('common.saved'), 'success');
+    } catch (e) {
+      useUi.getState().toast(String((e as Error).message), 'error');
+    }
+  };
+
+  const themes: Array<{ id: Theme; icon: typeof Moon; label: string }> = [
+    { id: 'dark', icon: Moon, label: t('settings.theme.dark') },
+    { id: 'light', icon: Sun, label: t('settings.theme.light') },
+    { id: 'system', icon: Monitor, label: t('settings.theme.system') },
+  ];
+  const providerInfo = PROVIDERS.find((p) => p.id === s.provider)!;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 px-4 pb-10 pt-6 sm:px-6">
+      <h1 className="font-display text-3xl font-bold">{t('settings.title')}</h1>
+
+      <section className="card divide-y divide-[var(--border)] px-5">
+        <h2 className="py-4 font-display text-lg font-bold">{t('settings.account')}</h2>
+        {!configured ? (
+          <p className="py-4 text-sm text-[var(--fg-muted)]">{t('settings.supabaseMissing')}</p>
+        ) : user ? (
+          <>
+            <Row label={t('settings.signedInAs', { email: user.email ?? '' })} hint={sync.lastSync ? t('settings.lastSync', { time: new Date(sync.lastSync).toLocaleTimeString(lang) }) : undefined}>
+              <div className="flex gap-2">
+                <button onClick={() => void syncNow()} className="chip flex items-center gap-2" disabled={sync.syncing}>
+                  <RefreshCw className={sync.syncing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /> {t('settings.syncNow')}
+                </button>
+                <button onClick={() => void signOut()} className="chip flex items-center gap-2"><LogOut className="h-4 w-4" /> {t('auth.signOut')}</button>
+              </div>
+            </Row>
+            {sync.error && <p className="py-3 text-sm text-red-400">{sync.error}</p>}
+          </>
+        ) : (
+          <Row label={t('settings.syncOff')}>
+            <Link to="/auth" className="btn-accent inline-block px-5 py-2 text-sm">{t('auth.signIn')}</Link>
+          </Row>
+        )}
+      </section>
+
+      <section className="card divide-y divide-[var(--border)] px-5">
+        <h2 className="py-4 font-display text-lg font-bold">{t('settings.appearance')}</h2>
+        <div>
+          <div className="pt-3 font-medium">{t('settings.colorTheme')}</div>
+          <ThemePicker />
+        </div>
+        <Row label={t('settings.theme')} hint={getTheme(s.colorTheme).light ? undefined : t('settings.lightNote')}>
+          <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
+            {themes.map((th) => (
+              <button key={th.id} data-active={s.theme === th.id} onClick={() => s.set({ theme: th.id })} className="chip flex items-center gap-1.5 !bg-transparent data-[active=true]:!bg-[var(--accent)]">
+                <th.icon className="h-4 w-4" /> {th.label}
+              </button>
+            ))}
+          </div>
+        </Row>
+        <Row label={t('settings.language')}>
+          <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
+            {(['pl', 'en'] as const).map((l) => (
+              <button key={l} data-active={s.language === l} onClick={() => s.set({ language: l })} className="chip !bg-transparent data-[active=true]:!bg-[var(--accent)]">
+                {l === 'pl' ? 'Polski' : 'English'}
+              </button>
+            ))}
+          </div>
+        </Row>
+        <Row label={t('settings.visualizer')}><Toggle checked={s.visualizer} onChange={(v) => s.set({ visualizer: v })} label={t('settings.visualizer')} /></Row>
+        <Row label={t('settings.reduceMotion')}><Toggle checked={s.reduceMotion} onChange={(v) => s.set({ reduceMotion: v })} label={t('settings.reduceMotion')} /></Row>
+        <Row label={t('settings.skipSplash')} hint={t('settings.skipSplashHint')}><Toggle checked={s.skipSplash} onChange={(v) => s.set({ skipSplash: v })} label={t('settings.skipSplash')} /></Row>
+        <Row label={t('settings.dockVideo')} hint={t('settings.dockVideoHint')}><Toggle checked={s.dockVideoInSidebar} onChange={(v) => s.set({ dockVideoInSidebar: v })} label={t('settings.dockVideo')} /></Row>
+      </section>
+
+      <section className="card divide-y divide-[var(--border)] px-5">
+        <h2 className="py-4 font-display text-lg font-bold">{t('settings.playback')}</h2>
+        <Row label={t('shortcuts.title')}>
+          <button onClick={() => useUi.getState().setShortcutsOpen(true)} className="chip flex items-center gap-2"><Keyboard className="h-4 w-4" /> {t('shortcuts.open')}</button>
+        </Row>
+        {isTauri() && (
+          <Row label={t('settings.closeToTray')} hint={t('settings.closeToTrayHint')}>
+            <Toggle checked={s.closeToTray} onChange={(v) => s.set({ closeToTray: v })} label={t('settings.closeToTray')} />
+          </Row>
+        )}
+        <Row label={t('settings.autoplay')}><Toggle checked={s.autoplay} onChange={(v) => s.set({ autoplay: v })} label={t('settings.autoplay')} /></Row>
+      </section>
+
+      <section className="card divide-y divide-[var(--border)] px-5">
+        <h2 className="py-4 font-display text-lg font-bold">{t('settings.integrations')}</h2>
+        {isTauri() && (
+          <>
+            <Row label={t('settings.discordRpc')} hint={t('settings.discordRpcHint')}>
+              <Toggle checked={s.discordRpc} onChange={(v) => s.set({ discordRpc: v })} label={t('settings.discordRpc')} />
+            </Row>
+            <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
+              <Toggle checked={s.globalShortcuts} onChange={(v) => s.set({ globalShortcuts: v })} label={t('settings.globalShortcuts')} />
+            </Row>
+          </>
+        )}
+        <Row label={t('settings.listenBrainz')} hint={t('settings.listenBrainzHint')}>
+          <input
+            type="password"
+            autoComplete="off"
+            className="input sm:!w-72"
+            value={s.listenBrainzToken}
+            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+            onChange={(e) => s.set({ listenBrainzToken: e.target.value.trim() })}
+          />
+        </Row>
+        <div className="space-y-3 py-3">
+          <div>
+            <div className="font-medium">Last.fm</div>
+            <div className="mt-0.5 text-sm text-[var(--fg-muted)]">{t('settings.lastFmHint')}</div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <input
+              type="password"
+              autoComplete="off"
+              className="input text-xs"
+              value={s.lastFmApiKey}
+              placeholder={t('settings.lastFmKey')}
+              onChange={(e) => s.set({ lastFmApiKey: e.target.value.trim() })}
+            />
+            <input
+              type="password"
+              autoComplete="off"
+              className="input text-xs"
+              value={s.lastFmApiSecret}
+              placeholder={t('settings.lastFmSecret')}
+              onChange={(e) => s.set({ lastFmApiSecret: e.target.value.trim() })}
+            />
+            <input
+              type="password"
+              autoComplete="off"
+              className="input text-xs"
+              value={s.lastFmSessionKey}
+              placeholder={t('settings.lastFmSession')}
+              onChange={(e) => s.set({ lastFmSessionKey: e.target.value.trim() })}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="card divide-y divide-[var(--border)] px-5">
+        <h2 className="py-4 font-display text-lg font-bold">{t('settings.source')}</h2>
+        <Row label={t('settings.provider')} hint={t(`settings.providerHint.${s.provider}` as 'settings.providerHint.ytmusic')}>
+          <select className="input !w-auto" value={s.provider} onChange={(e) => s.set({ provider: e.target.value as ProviderId })}>
+            {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </Row>
+        <div className="flex items-start gap-2 py-3 text-xs text-[var(--fg-muted)]">
+          {providerInfo.official ? <ShieldCheck className="h-4 w-4 shrink-0 accent-text" /> : <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />}
+          <span>{providerInfo.official ? 'Official API — covered by YouTube API Services Terms.' : 'Unofficial API — not covered by YouTube API Services Terms; see docs/INTEGRATION.md.'}</span>
+        </div>
+        {s.provider === 'youtube-data' && (
+          <Row label={t('settings.apiKey')} hint={env.youtubeApiKey ? 'VITE_YOUTUBE_API_KEY is set in .env' : undefined}>
+            <input type="password" autoComplete="off" className="input sm:!w-72" value={s.youtubeApiKey} placeholder={env.youtubeApiKey ? '••••••••' : 'AIza…'} onChange={(e) => s.set({ youtubeApiKey: e.target.value.trim() })} />
+          </Row>
+        )}
+        <Row label={t('settings.region')}>
+          <select className="input !w-auto" value={s.region} onChange={(e) => s.set({ region: e.target.value })}>
+            {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </Row>
+      </section>
+
+      <section className="card divide-y divide-[var(--border)] px-5">
+        <h2 className="py-4 font-display text-lg font-bold">{t('settings.data')}</h2>
+        <Row label={t('settings.export')}><button onClick={exportLibrary} className="chip flex items-center gap-2"><Download className="h-4 w-4" /> JSON</button></Row>
+        <Row label={t('settings.importJson')}>
+          <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importLibrary(f); e.target.value = ''; }} />
+          <button onClick={() => fileRef.current?.click()} className="chip flex items-center gap-2"><Upload className="h-4 w-4" /> JSON</button>
+        </Row>
+      </section>
+
+      <section className="card space-y-3 p-5">
+        <h2 className="font-display text-lg font-bold">{t('settings.about')}</h2>
+        <Logo size={36} />
+        <p className="text-sm text-[var(--fg-muted)]">Larpify 0.1.0 — {t('app.tagline')}</p>
+        <p className="text-sm text-[var(--fg-muted)]">{t('settings.legal')}</p>
+      </section>
+    </div>
+  );
+}

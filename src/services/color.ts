@@ -1,0 +1,67 @@
+import { TtlCache } from '@/lib/cache';
+
+/** Extracts a vivid dominant colour from artwork for dynamic gradients. */
+const cache = new TtlCache<string>(30 * 60 * 1000, 120);
+export const FALLBACK = '#2a3a1c';
+
+export function dominantColor(url: string | undefined): Promise<string> {
+  if (!url) return Promise.resolve(FALLBACK);
+  return cache.wrap(url, () => new Promise<string>((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      try {
+        const size = 24;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return resolve(FALLBACK);
+        ctx.drawImage(img, 0, 0, size, size);
+        const { data } = ctx.getImageData(0, 0, size, size);
+        resolve(pickColor(data));
+      } catch {
+        resolve(hashColor(url));
+      }
+    };
+    img.onerror = () => resolve(hashColor(url));
+    img.src = url;
+  }));
+}
+
+/** Weighted by saturation so vivid colours win over greys. */
+export function pickColor(data: Uint8ClampedArray | number[]): string {
+  let r = 0, g = 0, b = 0, w = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const R = data[i], G = data[i + 1], B = data[i + 2];
+    const max = Math.max(R, G, B), min = Math.min(R, G, B);
+    const l = (max + min) / 2;
+    if (l < 20 || l > 235) continue;
+    const sat = max === 0 ? 0 : (max - min) / max;
+    const weight = 0.15 + sat * sat * 3;
+    r += R * weight; g += G * weight; b += B * weight; w += weight;
+  }
+  if (!w) return FALLBACK;
+  return toneDown(r / w, g / w, b / w);
+}
+
+/** Keeps gradients readable behind white text. */
+function toneDown(r: number, g: number, b: number): string {
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const k = lum > 120 ? 120 / lum : 1;
+  const h = (n: number) => Math.round(Math.min(255, n * k)).toString(16).padStart(2, '0');
+  return `#${h(r)}${h(g)}${h(b)}`;
+}
+
+function hashColor(s: string): string {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  const hue = h % 360;
+  const f = (n: number) => {
+    const k = (n + hue / 30) % 12;
+    const c = 0.28 - 0.45 * Math.min(0.28, 1 - 0.28) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(c * 255).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}

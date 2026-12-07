@@ -1,0 +1,180 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, sans-serif;
+  --color-lime: #b5ff65;
+  --color-ink: #07080a;
+  --color-graphite: #121417;
+  --animate-fade-in: fade-in 0.4s ease both;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Design tokens ─────────────────────────────────────────── */
+:root {
+  --accent: #b5ff65;
+  --accent-strong: #c9ff8a;
+  --accent-fg: #0a0b0d;
+  --logo-cut: #0a0b0d;
+  --logo-accent: #b5ff65;
+  --bg: #07080a;
+  --bg-elev: #0e1013;
+  --surface: #14171b;
+  --surface-2: #1b1f24;
+  --surface-hover: #22272d;
+  --border: rgb(255 255 255 / 0.07);
+  --fg: #f3f5f0;
+  --fg-muted: #a1a8a0;
+  --fg-subtle: #6b726b;
+  --glass: rgb(16 18 21 / 0.72);
+  --shadow: 0 20px 60px -20px rgb(0 0 0 / 0.7);
+  --hero: #2a3a1c;
+  color-scheme: dark;
+}
+
+:root.light {
+  --accent: #b5ff65;
+  --accent-strong: #5e9e10;
+  --accent-fg: #0a0b0d;
+  --logo-cut: #f6f7f3;
+  --logo-accent: #6cbf1a;
+  --bg: #f4f5f1;
+  --bg-elev: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #eef0ea;
+  --surface-hover: #e6e9e1;
+  --border: rgb(10 12 14 / 0.08);
+  --fg: #0b0c0e;
+  --fg-muted: #555c55;
+  --fg-subtle: #8a918a;
+  --glass: rgb(255 255 255 / 0.75);
+  --shadow: 0 20px 50px -24px rgb(20 30 10 / 0.25);
+  color-scheme: light;
+}
+
+:root.light .accent-text { color: var(--accent-strong); }
+.accent-text { color: var(--accent); }
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+::selection { background: var(--accent); color: var(--accent-fg); }
+
+/* App-like feel: no accidental text selection (e.g. double-clicking rows or headings).
+   Editable fields keep normal selection so typing and copy/paste still work. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input, textarea, select, [contenteditable="true"], code, pre {
+  -webkit-user-select: text;
+  user-select: text;
+}
+img { -webkit-user-drag: none; }
+
+/* Sidebar can be re-coloured by a theme (e.g. vivid green / lilac sidebars). */
+.sidebar-scope, .card.sidebar-scope {
+  background: var(--sidebar-bg, var(--surface));
+  --fg: var(--sidebar-fg);
+  --fg-muted: var(--sidebar-fg-muted);
+  --fg-subtle: var(--sidebar-fg-muted);
+  --surface-hover: var(--sidebar-hover);
+  --accent: var(--sidebar-accent);
+  --logo-accent: var(--sidebar-logo);
+  --logo-cut: var(--sidebar-logo-cut);
+  color: var(--fg);
+}
+.liked-cover { background: linear-gradient(135deg, var(--liked-1, #b5ff65), var(--liked-2, #6fbf2a) 55%, var(--liked-3, #1d3d0a)); }
+
+/* Thin, unobtrusive scrollbars */
+.scroll-area { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--surface-hover) transparent; }
+.scroll-area::-webkit-scrollbar { width: 10px; }
+.scroll-area::-webkit-scrollbar-thumb { background: var(--surface-hover); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+  border-radius: 999px;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.btn-accent:hover { filter: brightness(1.06); transform: scale(1.03); }
+.btn-accent:active { transform: scale(0.97); }
+
+.btn-ghost {
+  border-radius: 999px;
+  color: var(--fg-muted);
+  transition: color 0.15s, background 0.15s;
+}
+.btn-ghost:hover { color: var(--fg); background: var(--surface-hover); }
+
+.chip {
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  background: var(--surface-2);
+  color: var(--fg);
+  transition: background 0.15s, color 0.15s;
+}
+.chip:hover { background: var(--surface-hover); }
+.chip[data-active="true"] { background: var(--accent); color: var(--accent-fg); }
+
+.input {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  color: var(--fg);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* Range sliders (progress & volume) */
+.range { --pct: 0%; appearance: none; height: 4px; border-radius: 999px; cursor: pointer; width: 100%;
+  background: linear-gradient(to right, var(--fg) var(--pct), var(--surface-hover) var(--pct)); }
+.range:hover { background: linear-gradient(to right, var(--accent) var(--pct), var(--surface-hover) var(--pct)); }
+.range::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--fg); opacity: 0; transition: opacity .15s; }
+.range:hover::-webkit-slider-thumb, .range:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.range::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--fg); }
+
+.focus-ring:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+
+/* Lyrics */
+.lyric-line { transition: color .35s ease, opacity .35s ease, transform .35s ease, filter .35s ease; transform-origin: left center; }

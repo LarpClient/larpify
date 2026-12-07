@@ -1,0 +1,82 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { ProviderId } from '@/core/types';
+import type { ThemeId } from '@/theme/themes';
+
+export type Theme = 'dark' | 'light' | 'system';
+
+export interface SettingsState {
+  theme: Theme;
+  colorTheme: ThemeId;
+  language: 'pl' | 'en';
+  provider: ProviderId;
+  youtubeApiKey: string;
+  region: string;
+  autoplay: boolean;
+  visualizer: boolean;
+  reduceMotion: boolean;
+  closeToTray: boolean;
+  skipSplash: boolean;
+  dockVideoInSidebar: boolean;
+  sidebarCollapsed: boolean;
+  showRemainingTime: boolean;
+  pinnedPlaylistIds: string[];
+  lyricsOffsets: Record<string, number>;
+  discordRpc: boolean;
+  globalShortcuts: boolean;
+  listenBrainzToken: string;
+  lastFmApiKey: string;
+  lastFmApiSecret: string;
+  lastFmSessionKey: string;
+  updatedAt: string;
+  set: (patch: Partial<Omit<SettingsState, 'set' | 'setLyricsOffset' | 'togglePinPlaylist'>>) => void;
+  setLyricsOffset: (trackId: string, offsetSec: number) => void;
+  togglePinPlaylist: (playlistId: string) => void;
+}
+
+const defaultLang = (): 'pl' | 'en' =>
+  typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('pl') ? 'pl' : 'en';
+
+export const useSettings = create<SettingsState>()(
+  persist(
+    (set, get) => ({
+      theme: 'dark',
+      colorTheme: 'larpify',
+      language: defaultLang(),
+      provider: 'ytmusic',
+      youtubeApiKey: '',
+      region: defaultLang() === 'pl' ? 'PL' : 'US',
+      autoplay: true,
+      visualizer: true,
+      reduceMotion: false,
+      closeToTray: true,
+      skipSplash: false,
+      dockVideoInSidebar: true,
+      sidebarCollapsed: false,
+      showRemainingTime: false,
+      pinnedPlaylistIds: [],
+      lyricsOffsets: {},
+      discordRpc: true,
+      globalShortcuts: true,
+      listenBrainzToken: '',
+      lastFmApiKey: '',
+      lastFmApiSecret: '',
+      lastFmSessionKey: '',
+      updatedAt: new Date(0).toISOString(),
+      set: (patch) => set({ ...patch, updatedAt: new Date().toISOString() }),
+      setLyricsOffset: (trackId, offsetSec) => {
+        const next = { ...get().lyricsOffsets };
+        const rounded = Math.round(offsetSec * 10) / 10;
+        if (Math.abs(rounded) < 0.05) delete next[trackId];
+        else next[trackId] = Math.max(-30, Math.min(30, rounded));
+        set({ lyricsOffsets: next, updatedAt: new Date().toISOString() });
+      },
+      togglePinPlaylist: (playlistId) => {
+        const cur = get().pinnedPlaylistIds;
+        const next = cur.includes(playlistId) ? cur.filter((id) => id !== playlistId) : [playlistId, ...cur];
+        set({ pinnedPlaylistIds: next, updatedAt: new Date().toISOString() });
+      },
+    }),
+    { name: 'larpify.settings', version: 1 },
+  ),
+);

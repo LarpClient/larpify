@@ -1,0 +1,139 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { PlaybackSource } from '@/core/types';
+import type { EngineEvents, EngineError, PlaybackEngine } from './engine';
+
+/**
+ * Official YouTube IFrame Player API engine.
+ * - The player stays visible (≥200×200 px, YouTube Developer Policies).
+ * - Ads, branding and YouTube's own controls are never removed or blocked.
+ * - No access to the raw audio — playback happens inside YouTube's iframe.
+ */
+declare global {
+  interface Window {
+    YT?: any;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+let apiPromise: Promise<any> | null = null;
+function loadApi(): Promise<any> {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (apiPromise) return apiPromise;
+  apiPromise = new Promise((resolve, reject) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      prev?.();
+      resolve(window.YT);
+    };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.async = true;
+    s.onerror = () => {
+      apiPromise = null;
+      reject(new Error('Failed to load YouTube IFrame API'));
+    };
+    document.head.appendChild(s);
+  });
+  return apiPromise;
+}
+
+export class YouTubeEngine implements PlaybackEngine {
+  readonly kind = 'youtube' as const;
+  private player: any = null;
+  private ready = false;
+  private pending: { source: PlaybackSource; autoplay: boolean; startSec?: number } | null = null;
+  private volume = 80;
+  private muted = false;
+  private playbackRate = 1;
+  private mountPromise: Promise<void> | null = null;
+
+  /** Idempotent: React StrictMode may call this twice. */
+  mount(container: HTMLElement, events: EngineEvents): Promise<void> {
+    if (!this.mountPromise) this.mountPromise = this.doMount(container, events);
+    return this.mountPromise;
+  }
+
+  private async doMount(container: HTMLElement, events: EngineEvents): Promise<void> {
+    const YT = await loadApi();
+    const host = document.createElement('div');
+    container.appendChild(host);
+    await new Promise<void>((resolve) => {
+      this.player = new YT.Player(host, {
+        width: '100%',
+        height: '100%',
+        host: 'https://www.youtube-nocookie.com',
+        playerVars: {
+          playsinline: 1,
+          rel: 0,
+          modestbranding: 1,
+          origin: window.location.origin,
+          enablejsapi: 1,
+        },
+        events: {
+          onReady: (e: { target: any }) => {
+            this.player = e.target;
+            this.ready = true;
+            this.player.setVolume(this.volume);
+            if (this.muted) this.player.mute();
+            if (this.playbackRate !== 1) this.player.setPlaybackRate?.(this.playbackRate);
+            events.onReady();
+            if (this.pending) {
+              const p = this.pending;
+              this.pending = null;
+              this.load(p.source, p);
+            }
+            resolve();
+          },
+          onStateChange: (e: { data: number }) => {
+            const map: Record<number, Parameters<EngineEvents['onState']>[0]> = {
+              [-1]: 'loading', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering', 5: 'paused',
+            };
+            events.onState(map[e.data] ?? 'idle');
+          },
+          onError: (e: { data: number }) => {
+            const code: EngineError['code'] =
+              e.data === 101 || e.data === 150 || e.data === 153 ? 'embed_blocked'
+                : e.data === 100 ? 'not_found'
+                  : e.data === 2 ? 'invalid'
+                    : e.data === 5 ? 'html5' : 'unknown';
+            events.onError({ code, raw: e.data });
+          },
+        },
+      });
+    });
+  }
+
+  load(source: PlaybackSource, opts: { autoplay: boolean; startSec?: number }): void {
+    if (!this.ready) {
+      this.pending = { source, ...opts };
+      return;
+    }
+    const args = { videoId: source.videoId, startSeconds: opts.startSec ?? 0 };
+    if (opts.autoplay) this.player.loadVideoById(args);
+    else this.player.cueVideoById(args);
+  }
+
+  play(): void { this.ready && this.player.playVideo(); }
+  pause(): void { this.ready && this.player.pauseVideo(); }
+  seek(sec: number): void { this.ready && this.player.seekTo(sec, true); }
+
+  setVolume(v: number): void {
+    this.volume = v;
+    if (this.ready) this.player.setVolume(v);
+  }
+
+  setMuted(m: boolean): void {
+    this.muted = m;
+    if (!this.ready) return;
+    if (m) this.player.mute();
+    else this.player.unMute();
+  }
+
+  setPlaybackRate(rate: number): void {
+    this.playbackRate = rate;
+    if (this.ready) this.player.setPlaybackRate?.(rate);
+  }
+
+  currentTime(): number { return this.ready ? Number(this.player.getCurrentTime?.() ?? 0) : 0; }
+  duration(): number { return this.ready ? Number(this.player.getDuration?.() ?? 0) : 0; }
+}

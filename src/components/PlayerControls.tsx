@@ -1,0 +1,139 @@
+import { useState } from 'react';
+import { Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Repeat1, Volume2, Volume1, VolumeX, Loader2 } from 'lucide-react';
+import { usePlayer, useClock } from '@/player/store';
+import { useSettings } from '@/stores/settings';
+import { useT } from '@/i18n';
+import { cn, formatTime } from '@/lib/utils';
+
+export function TransportControls({ size = 'md' }: { size?: 'md' | 'lg' }) {
+  const t = useT();
+  const s = usePlayer();
+  const playing = s.status === 'playing';
+  const buffering = s.status === 'loading' || s.status === 'buffering';
+  const big = size === 'lg';
+  const RepeatIcon = s.repeat === 'one' ? Repeat1 : Repeat;
+  return (
+    <div className={cn('flex items-center justify-center', big ? 'gap-6' : 'gap-3 sm:gap-4')}>
+      <button aria-label={t('common.shuffle')} aria-pressed={s.shuffle} onClick={s.toggleShuffle} className={cn('btn-ghost relative p-2', s.shuffle && 'accent-text')}>
+        <Shuffle className={big ? 'h-6 w-6' : 'h-4 w-4'} />
+        {s.shuffle && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent)]" />}
+      </button>
+      <button aria-label={t('common.previous')} onClick={s.prev} className="btn-ghost p-2 text-[var(--fg)]">
+        <SkipBack className={big ? 'h-8 w-8' : 'h-5 w-5'} fill="currentColor" />
+      </button>
+      <button
+        aria-label={playing ? t('common.pause') : t('common.play')}
+        onClick={s.togglePlay}
+        disabled={s.index < 0}
+        className={cn('flex items-center justify-center rounded-full bg-[var(--fg)] text-[var(--bg)] transition-transform hover:scale-105 active:scale-95 disabled:opacity-40', big ? 'h-16 w-16' : 'h-10 w-10')}
+      >
+        {buffering && s.index >= 0 ? (
+          <Loader2 className={cn('animate-spin', big ? 'h-7 w-7' : 'h-5 w-5')} />
+        ) : playing ? (
+          <Pause className={big ? 'h-7 w-7' : 'h-5 w-5'} fill="currentColor" />
+        ) : (
+          <Play className={cn('ml-0.5', big ? 'h-7 w-7' : 'h-5 w-5')} fill="currentColor" />
+        )}
+      </button>
+      <button aria-label={t('common.next')} onClick={() => s.next(true)} className="btn-ghost p-2 text-[var(--fg)]">
+        <SkipForward className={big ? 'h-8 w-8' : 'h-5 w-5'} fill="currentColor" />
+      </button>
+      <button aria-label={`${t('common.repeat')}: ${s.repeat}`} onClick={s.cycleRepeat} className={cn('btn-ghost relative p-2', s.repeat !== 'off' && 'accent-text')}>
+        <RepeatIcon className={big ? 'h-6 w-6' : 'h-4 w-4'} />
+        {s.repeat !== 'off' && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent)]" />}
+      </button>
+    </div>
+  );
+}
+
+export function ProgressBar({ className }: { className?: string }) {
+  const position = useClock((c) => c.position);
+  const duration = useClock((c) => c.duration);
+  const seek = usePlayer((s) => s.seek);
+  const showRemaining = useSettings((s) => s.showRemainingTime);
+  const setSettings = useSettings((s) => s.set);
+  const [drag, setDrag] = useState<number | null>(null);
+  const [hover, setHover] = useState<{ pct: number; sec: number } | null>(null);
+  const value = drag ?? position;
+  const pct = duration > 0 ? Math.min(100, (value / duration) * 100) : 0;
+  const rightLabel = duration > 0
+    ? (showRemaining ? `-${formatTime(Math.max(0, duration - value))}` : formatTime(duration))
+    : formatTime(undefined);
+
+  return (
+    <div className={cn('flex w-full items-center gap-2 text-xs tabular-nums text-[var(--fg-muted)]', className)}>
+      <span className="w-10 text-right">{formatTime(value)}</span>
+      <div
+        className="relative flex flex-1 items-center py-1"
+        onMouseMove={(e) => {
+          if (!duration) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          const p = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+          setHover({ pct: p * 100, sec: p * duration });
+        }}
+        onMouseLeave={() => setHover(null)}
+      >
+        {hover && (
+          <div
+            className="pointer-events-none absolute -top-7 z-20 -translate-x-1/2 rounded-md bg-[var(--bg-elev)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--fg)] shadow-md ring-1 ring-[var(--border)]"
+            style={{ left: `${hover.pct}%` }}
+          >
+            {formatTime(hover.sec)}
+          </div>
+        )}
+        <input
+          type="range"
+          aria-label="Seek"
+          className="range"
+          min={0}
+          max={duration || 1}
+          step={0.5}
+          value={value}
+          style={{ '--pct': `${pct}%` } as React.CSSProperties}
+          onChange={(e) => setDrag(Number(e.target.value))}
+          onPointerUp={() => { if (drag !== null) { seek(drag); setDrag(null); } }}
+          onKeyUp={() => { if (drag !== null) { seek(drag); setDrag(null); } }}
+        />
+      </div>
+      <button
+        type="button"
+        onClick={() => setSettings({ showRemainingTime: !showRemaining })}
+        className="w-11 text-left transition-colors hover:text-[var(--fg)]"
+        title={showRemaining ? formatTime(duration || undefined) : `-${formatTime(Math.max(0, duration - value))}`}
+      >
+        {rightLabel}
+      </button>
+    </div>
+  );
+}
+
+export function VolumeControl({ className }: { className?: string }) {
+  const t = useT();
+  const volume = usePlayer((s) => s.volume);
+  const muted = usePlayer((s) => s.muted);
+  const setVolume = usePlayer((s) => s.setVolume);
+  const toggleMute = usePlayer((s) => s.toggleMute);
+  const v = muted ? 0 : volume;
+  const Icon = v === 0 ? VolumeX : v < 50 ? Volume1 : Volume2;
+  return (
+    <div
+      className={cn('flex items-center gap-2', className)}
+      onWheel={(e) => {
+        e.preventDefault();
+        setVolume(volume + (e.deltaY < 0 ? 5 : -5));
+      }}
+    >
+      <button aria-label={t('common.mute')} onClick={toggleMute} className="btn-ghost p-1.5"><Icon className="h-4 w-4" /></button>
+      <input
+        type="range"
+        aria-label={t('common.volume')}
+        className="range w-24"
+        min={0}
+        max={100}
+        value={v}
+        style={{ '--pct': `${v}%` } as React.CSSProperties}
+        onChange={(e) => setVolume(Number(e.target.value))}
+      />
+    </div>
+  );
+}

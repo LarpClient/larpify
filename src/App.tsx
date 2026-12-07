@@ -1,0 +1,171 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { BrowserRouter, HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
+import { WifiOff } from 'lucide-react';
+import { Sidebar, MobileNav } from '@/components/Sidebar';
+import { PlayerBar, MiniPlayer } from '@/components/PlayerBar';
+import { RightPanel } from '@/components/RightPanel';
+import { FullscreenPlayer } from '@/components/FullscreenPlayer';
+import { VideoHost } from '@/components/VideoHost';
+import { MenuHost } from '@/components/Menu';
+import { Toasts } from '@/components/Toasts';
+import { PlaylistPicker } from '@/components/PlaylistPicker';
+import { SplashScreen } from '@/components/SplashScreen';
+import { Spinner } from '@/components/States';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { useSettings } from '@/stores/settings';
+import { useAuth } from '@/stores/auth';
+import { registerMediaKeys, startClock, usePlayer } from '@/player/store';
+import { startSync } from '@/services/sync';
+import { currentProvider } from '@/services/provider';
+import { useOnline } from '@/lib/hooks';
+import { isTauri } from '@/lib/platform';
+import { useT } from '@/i18n';
+import { registerShortcuts } from '@/lib/shortcuts';
+import { startDesktopIntegration } from '@/lib/desktop';
+import { applyTheme, getTheme } from '@/theme/themes';
+import { Starfield } from '@/theme/Starfield';
+import { TitleBar } from '@/components/TitleBar';
+import { NewPlaylistDialog, ShortcutsDialog, ShortcutRouterBridge } from '@/components/AppDialogs';
+import { CommandPalette } from '@/components/CommandPalette';
+import { MiniPlayerWindow } from '@/components/MiniPlayerWindow';
+
+const Home = lazy(() => import('@/pages/Home'));
+const Search = lazy(() => import('@/pages/Search'));
+const Library = lazy(() => import('@/pages/Library'));
+const Album = lazy(() => import('@/pages/Album'));
+const Artist = lazy(() => import('@/pages/Artist'));
+const Playlist = lazy(() => import('@/pages/Playlist'));
+const RemotePlaylist = lazy(() => import('@/pages/RemotePlaylist'));
+const Liked = lazy(() => import('@/pages/Liked'));
+const History = lazy(() => import('@/pages/History'));
+const Stats = lazy(() => import('@/pages/Stats'));
+const Import = lazy(() => import('@/pages/Import'));
+const Settings = lazy(() => import('@/pages/Settings'));
+const Auth = lazy(() => import('@/pages/Auth'));
+
+function useTheme() {
+  const mode = useSettings((s) => s.theme);
+  const colorTheme = useSettings((s) => s.colorTheme);
+  const reduceMotion = useSettings((s) => s.reduceMotion);
+  const lang = useSettings((s) => s.language);
+  useEffect(() => {
+    const apply = () => {
+      const wantDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const dark = applyTheme(getTheme(colorTheme), wantDark);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || (dark ? '#07080a' : '#f4f5f1'));
+    };
+    apply();
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [mode, colorTheme]);
+  useEffect(() => {
+    document.documentElement.classList.toggle('reduce-motion', reduceMotion);
+  }, [reduceMotion]);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+}
+
+function Main() {
+  const location = useLocation();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current?.scrollTo({ top: 0 });
+  }, [location.pathname]);
+  return (
+    <main ref={ref} className="card scroll-area relative min-w-0 flex-1 overflow-x-hidden">
+      <ErrorBoundary key={location.pathname}>
+        <Suspense fallback={<div className="flex h-64 items-center justify-center"><Spinner /></div>}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/search" element={<Search />} />
+            <Route path="/library" element={<Library />} />
+            <Route path="/album/:id" element={<Album />} />
+            <Route path="/artist/:id" element={<Artist />} />
+            <Route path="/playlist/:id" element={<Playlist />} />
+            <Route path="/remote-playlist/:provider/:id" element={<RemotePlaylist />} />
+            <Route path="/liked" element={<Liked />} />
+            <Route path="/history" element={<History />} />
+            <Route path="/stats" element={<Stats />} />
+            <Route path="/import" element={<Import />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/auth" element={<Auth />} />
+            <Route path="*" element={<Home />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
+    </main>
+  );
+}
+
+function OfflineBanner() {
+  const online = useOnline();
+  const t = useT();
+  if (online) return null;
+  return (
+    <div className="flex items-center justify-center gap-2 bg-amber-500/15 py-1 text-xs text-amber-300">
+      <WifiOff className="h-3.5 w-3.5" /> {t('offline')}
+    </div>
+  );
+}
+
+export default function App() {
+  useTheme();
+  const [splash, setSplash] = useState(() => !useSettings.getState().skipSplash);
+  const reduceMotion = useSettings((s) => s.reduceMotion);
+  const hasTrack = usePlayer((s) => s.index >= 0);
+  const starfield = useSettings((s) => getTheme(s.colorTheme).starfield);
+
+  useEffect(() => {
+    void useAuth.getState().init();
+    const stopClock = startClock();
+    const stopSync = startSync();
+    const stopKeys = registerShortcuts();
+    const stopDesktop = startDesktopIntegration();
+    registerMediaKeys();
+    // Warm up the catalog session during the splash animation.
+    const warm = currentProvider().init().catch(() => {});
+    if (!useSettings.getState().skipSplash) {
+      const minDelay = new Promise((r) => setTimeout(r, 1400));
+      void Promise.race([Promise.all([warm, minDelay]), new Promise((r) => setTimeout(r, 3500))]).then(() => setSplash(false));
+    }
+    return () => { stopClock(); stopSync(); stopKeys(); stopDesktop(); };
+  }, []);
+
+  const Router = isTauri() ? HashRouter : BrowserRouter;
+
+  return (
+    <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
+      {starfield && <Starfield />}
+      <Router>
+        <div className="relative z-[1] flex h-full flex-col">
+          <TitleBar />
+          <OfflineBanner />
+          <div className="flex min-h-0 flex-1 gap-2 p-2">
+            <Sidebar />
+            <Main />
+            <RightPanel />
+          </div>
+          <div className={hasTrack ? 'pb-1 md:pb-0' : ''}>
+            <MiniPlayer />
+          </div>
+          <PlayerBar />
+          <MobileNav />
+        </div>
+        <FullscreenPlayer />
+        <MiniPlayerWindow />
+        <CommandPalette />
+        <VideoHost />
+        <PlaylistPicker />
+        <NewPlaylistDialog />
+        <ShortcutsDialog />
+        <ShortcutRouterBridge />
+        <MenuHost />
+        <Toasts />
+      </Router>
+      <AnimatePresence>{splash && <SplashScreen key="splash" />}</AnimatePresence>
+    </MotionConfig>
+  );
+}

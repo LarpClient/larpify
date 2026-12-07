@@ -1,0 +1,198 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import type { Album, Artist, HistoryEntry, Playlist, Track } from '@/core/types';
+import { uid } from '@/lib/utils';
+import { idbStorage } from '@/lib/idbStorage';
+
+/**
+ * Local-first library. Every mutation also appends an operation to `outbox`,
+ * which the sync service flushes to Supabase when the user is signed in.
+ */
+export type SyncOp =
+  | { kind: 'like'; track: Track; at: string }
+  | { kind: 'unlike'; trackId: string; at: string }
+  | { kind: 'playlist_upsert'; playlistId: string; at: string }
+  | { kind: 'playlist_delete'; playlistId: string; at: string }
+  | { kind: 'album_save'; album: Album; at: string }
+  | { kind: 'album_unsave'; albumId: string; at: string }
+  | { kind: 'artist_follow'; artist: Artist; at: string }
+  | { kind: 'artist_unfollow'; artistId: string; at: string }
+  | { kind: 'history'; entry: HistoryEntry }
+  | { kind: 'history_clear'; at: string };
+
+export interface LikedTrack { track: Track; likedAt: string }
+export interface SavedAlbum { album: Album; savedAt: string }
+export interface FollowedArtist { artist: Artist; followedAt: string }
+
+const HISTORY_LIMIT = 6000;
+
+interface LibraryState {
+  playlists: Playlist[];
+  liked: LikedTrack[];
+  /** O(1) lookup index kept in sync with `liked` (not persisted). */
+  likedIds: Record<string, true>;
+  albums: SavedAlbum[];
+  artists: FollowedArtist[];
+  history: HistoryEntry[];
+  recentSearches: string[];
+  outbox: SyncOp[];
+
+  isLiked: (trackId: string) => boolean;
+  toggleLike: (track: Track) => boolean;
+  createPlaylist: (name: string, tracks?: Track[], extra?: Partial<Playlist>) => Playlist;
+  updatePlaylist: (id: string, patch: Partial<Pick<Playlist, 'name' | 'description' | 'coverUrl'>>) => void;
+  deletePlaylist: (id: string) => void;
+  addToPlaylist: (id: string, tracks: Track[]) => number;
+  insertIntoPlaylist: (id: string, track: Track, index: number) => void;
+  removeFromPlaylist: (id: string, index: number) => void;
+  removeManyFromPlaylist: (id: string, indices: number[]) => void;
+  movePlaylistTrack: (id: string, from: number, to: number) => void;
+  toggleAlbum: (album: Album) => boolean;
+  toggleArtist: (artist: Artist) => boolean;
+  addHistory: (track: Track, msPlayed: number) => void;
+  clearHistory: () => void;
+  addRecentSearch: (q: string) => void;
+  clearRecentSearches: () => void;
+  /** Used by sync: replace state with merged remote data without generating ops. */
+  hydrate: (patch: Partial<Pick<LibraryState, 'playlists' | 'liked' | 'albums' | 'artists' | 'history'>>) => void;
+  drainOutbox: (count: number) => void;
+}
+
+const now = () => new Date().toISOString();
+const buildLikedIds = (liked: LikedTrack[]): Record<string, true> => {
+  const map: Record<string, true> = {};
+  for (const l of liked) map[l.track.id] = true;
+  return map;
+};
+
+export const useLibrary = create<LibraryState>()(
+  persist(
+    (set, get) => {
+      const op = (o: SyncOp) => set({ outbox: [...get().outbox, o] });
+      const touch = (id: string, fn: (p: Playlist) => Playlist) => {
+        set({ playlists: get().playlists.map((p) => (p.id === id ? { ...fn(p), updatedAt: now() } : p)) });
+        op({ kind: 'playlist_upsert', playlistId: id, at: now() });
+      };
+      return {
+        playlists: [],
+        liked: [],
+        likedIds: {},
+        albums: [],
+        artists: [],
+        history: [],
+        recentSearches: [],
+        outbox: [],
+
+        isLiked: (trackId) => !!get().likedIds[trackId],
+        toggleLike: (track) => {
+          if (get().isLiked(track.id)) {
+            const nextLiked = get().liked.filter((l) => l.track.id !== track.id);
+            const nextIds = { ...get().likedIds };
+            delete nextIds[track.id];
+            set({ liked: nextLiked, likedIds: nextIds });
+            op({ kind: 'unlike', trackId: track.id, at: now() });
+            return false;
+          }
+          set({ liked: [{ track, likedAt: now() }, ...get().liked], likedIds: { ...get().likedIds, [track.id]: true } });
+          op({ kind: 'like', track, at: now() });
+          return true;
+        },
+        createPlaylist: (name, tracks = [], extra = {}) => {
+          const p: Playlist = { id: uid(), name: name.trim() || 'Playlist', tracks, createdAt: now(), updatedAt: now(), ...extra };
+          set({ playlists: [p, ...get().playlists] });
+          op({ kind: 'playlist_upsert', playlistId: p.id, at: now() });
+          return p;
+        },
+        updatePlaylist: (id, patch) => touch(id, (p) => ({ ...p, ...patch })),
+        deletePlaylist: (id) => {
+          set({ playlists: get().playlists.filter((p) => p.id !== id) });
+          op({ kind: 'playlist_delete', playlistId: id, at: now() });
+        },
+        addToPlaylist: (id, tracks) => {
+          let added = 0;
+          touch(id, (p) => {
+            const existing = new Set(p.tracks.map((t) => t.id));
+            const fresh = tracks.filter((t) => !existing.has(t.id));
+            added = fresh.length;
+            return { ...p, tracks: [...p.tracks, ...fresh] };
+          });
+          return added;
+        },
+        insertIntoPlaylist: (id, track, index) =>
+          touch(id, (p) => {
+            const t = p.tracks.slice();
+            const pos = Math.max(0, Math.min(index, t.length));
+            t.splice(pos, 0, track);
+            return { ...p, tracks: t };
+          }),
+        removeFromPlaylist: (id, index) => touch(id, (p) => ({ ...p, tracks: p.tracks.filter((_, i) => i !== index) })),
+        removeManyFromPlaylist: (id, indices) => {
+          const drop = new Set(indices);
+          touch(id, (p) => ({ ...p, tracks: p.tracks.filter((_, i) => !drop.has(i)) }));
+        },
+        movePlaylistTrack: (id, from, to) =>
+          touch(id, (p) => {
+            const t = p.tracks.slice();
+            const [x] = t.splice(from, 1);
+            t.splice(to, 0, x);
+            return { ...p, tracks: t };
+          }),
+        toggleAlbum: (album) => {
+          if (get().albums.some((a) => a.album.id === album.id)) {
+            set({ albums: get().albums.filter((a) => a.album.id !== album.id) });
+            op({ kind: 'album_unsave', albumId: album.id, at: now() });
+            return false;
+          }
+          const slim = { ...album, tracks: undefined };
+          set({ albums: [{ album: slim, savedAt: now() }, ...get().albums] });
+          op({ kind: 'album_save', album: slim, at: now() });
+          return true;
+        },
+        toggleArtist: (artist) => {
+          if (get().artists.some((a) => a.artist.id === artist.id)) {
+            set({ artists: get().artists.filter((a) => a.artist.id !== artist.id) });
+            op({ kind: 'artist_unfollow', artistId: artist.id, at: now() });
+            return false;
+          }
+          set({ artists: [{ artist, followedAt: now() }, ...get().artists] });
+          op({ kind: 'artist_follow', artist, at: now() });
+          return true;
+        },
+        addHistory: (track, msPlayed) => {
+          const entry: HistoryEntry = { id: uid(), track, playedAt: now(), msPlayed: Math.round(msPlayed) };
+          set({ history: [entry, ...get().history].slice(0, HISTORY_LIMIT) });
+          op({ kind: 'history', entry });
+        },
+        clearHistory: () => {
+          set({ history: [] });
+          op({ kind: 'history_clear', at: now() });
+        },
+        addRecentSearch: (q) => {
+          const v = q.trim();
+          if (!v) return;
+          set({ recentSearches: [v, ...get().recentSearches.filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 12) });
+        },
+        clearRecentSearches: () => set({ recentSearches: [] }),
+        hydrate: (patch) => set({ ...patch, ...(patch.liked ? { likedIds: buildLikedIds(patch.liked) } : {}) }),
+        drainOutbox: (count) => set({ outbox: get().outbox.slice(count) }),
+      };
+    },
+    {
+      name: 'larpify.library',
+      version: 1,
+      storage: createJSONStorage(() => idbStorage),
+      partialize: (s) => ({
+        playlists: s.playlists,
+        liked: s.liked,
+        albums: s.albums,
+        artists: s.artists,
+        history: s.history,
+        recentSearches: s.recentSearches,
+        outbox: s.outbox,
+      }),
+      onRehydrateStorage: () => (state) => {
+        if (state) state.likedIds = buildLikedIds(state.liked);
+      },
+    },
+  ),
+);

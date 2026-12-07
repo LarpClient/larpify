@@ -1,0 +1,211 @@
+//! Larpify desktop shell. App logic lives in the web frontend; the Rust side
+//! provides a native window and `yt_fetch`, a tiny HTTP client restricted to
+//! YouTube *metadata* hosts (browsers block these via CORS). Media playback
+//! always goes through the official YouTube IFrame player — media hosts such
+//! as googlevideo.com are deliberately not allowed.
+
+mod discord;
+mod hotkeys;
+
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::LazyLock;
+use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use std::time::Duration;
+
+const ALLOWED_HOSTS: [&str; 3] = ["www.youtube.com", "music.youtube.com", "youtubei.googleapis.com"];
+const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const MAX_BODY: usize = 512 * 1024;
+
+static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    reqwest::Client::builder()
+        .user_agent(UA)
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30))
+        .build()
+        .expect("failed to build HTTP client")
+});
+
+#[derive(Deserialize)]
+pub struct YtRequest {
+    url: String,
+    method: String,
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct YtResponse {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: String,
+}
+
+fn validate(url: &str) -> Result<reqwest::Url, String> {
+    let parsed = reqwest::Url::parse(url).map_err(|e| format!("invalid url: {e}"))?;
+    if parsed.scheme() != "https" {
+        return Err("only https is allowed".into());
+    }
+    match parsed.host_str() {
+        Some(h) if ALLOWED_HOSTS.contains(&h) => Ok(parsed),
+        other => Err(format!("host not allowed: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn yt_fetch(req: YtRequest) -> Result<YtResponse, String> {
+    let url = validate(&req.url)?;
+    let method = reqwest::Method::from_bytes(req.method.as_bytes()).map_err(|e| e.to_string())?;
+    if req.body.as_ref().is_some_and(|b| b.len() > MAX_BODY) {
+        return Err("request body too large".into());
+    }
+    let origin = if url.host_str() == Some("music.youtube.com") { "https://music.youtube.com" } else { "https://www.youtube.com" };
+    let mut builder = CLIENT
+        .request(method, url.clone())
+        .header("origin", origin)
+        .header("referer", format!("{origin}/"));
+    for (k, v) in req.headers {
+        let key = k.to_ascii_lowercase();
+        let forward = matches!(key.as_str(), "content-type" | "accept" | "accept-language")
+            || key.starts_with("x-goog-")
+            || key.starts_with("x-youtube-")
+            || key == "x-origin";
+        if forward {
+            builder = builder.header(key, v);
+        }
+    }
+    if let Some(body) = req.body {
+        builder = builder.body(body);
+    }
+    let res = builder.send().await.map_err(|e| format!("request to {} failed: {e}", url.host_str().unwrap_or("?")))?;
+    let status = res.status().as_u16();
+    let headers = res
+        .headers()
+        .iter()
+        .filter_map(|(k, v)| v.to_str().ok().map(|v| (k.to_string(), v.to_string())))
+        .filter(|(k, _)| k == "content-type")
+        .collect();
+    let body = res.text().await.map_err(|e| format!("reading response failed: {e}"))?;
+    Ok(YtResponse { status, headers, body })
+}
+
+/// When true, closing the main window hides it to the tray instead of quitting.
+static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+fn set_close_to_tray(enabled: bool) {
+    CLOSE_TO_TRAY.store(enabled, Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn set_tray_tooltip(app: AppHandle, text: String) {
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_tooltip(Some(text.chars().take(120).collect::<String>()));
+    }
+}
+
+#[tauri::command]
+fn set_global_shortcuts(enabled: bool) {
+    hotkeys::set_enabled(enabled);
+}
+
+#[tauri::command]
+fn set_discord_presence(details: Option<String>, state: Option<String>, duration_sec: u64) {
+    std::thread::spawn(move || {
+        discord::set_presence(details, state, duration_sec);
+    });
+}
+
+fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+fn build_tray(app: &tauri::App) -> tauri::Result<()> {
+    let play = MenuItemBuilder::with_id("toggle", "Odtwórz / Pauza").build(app)?;
+    let next = MenuItemBuilder::with_id("next", "Następny").build(app)?;
+    let prev = MenuItemBuilder::with_id("prev", "Poprzedni").build(app)?;
+    let show = MenuItemBuilder::with_id("show", "Otwórz Larpify").build(app)?;
+    let quit = MenuItemBuilder::with_id("quit", "Zamknij").build(app)?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+    let menu = MenuBuilder::new(app).items(&[&play, &next, &prev, &sep1, &show, &sep2, &quit]).build()?;
+
+    let mut builder = TrayIconBuilder::with_id("main")
+        .tooltip("Larpify")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "toggle" | "next" | "prev" => {
+                let _ = app.emit("tray-action", event.id().as_ref().to_string());
+            }
+            "show" => show_main(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                show_main(tray.app_handle());
+            }
+        });
+    match app.default_window_icon() {
+        Some(icon) => builder = builder.icon(icon.clone()),
+        None => log::warn!("tray: no default window icon available"),
+    }
+    let tray = builder.build(app)?;
+    log::info!("tray: created id={:?}", tray.id());
+    Ok(())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            yt_fetch,
+            set_close_to_tray,
+            set_tray_tooltip,
+            set_global_shortcuts,
+            set_discord_presence
+        ])
+        .setup(|app| {
+            if cfg!(debug_assertions) {
+                app.handle().plugin(
+                    tauri_plugin_log::Builder::default()
+                        .level(log::LevelFilter::Info)
+                        .build(),
+                )?;
+            }
+            build_tray(app)?;
+            hotkeys::start(app.handle().clone());
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" && CLOSE_TO_TRAY.load(Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running Larpify");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate;
+
+    #[test]
+    fn only_metadata_hosts_are_allowed() {
+        assert!(validate("https://music.youtube.com/youtubei/v1/search?prettyPrint=false").is_ok());
+        assert!(validate("https://www.youtube.com/sw.js_data").is_ok());
+        assert!(validate("http://music.youtube.com/").is_err());
+        assert!(validate("https://rr1---sn-abc.googlevideo.com/videoplayback").is_err());
+        assert!(validate("https://evil.example/?u=music.youtube.com").is_err());
+    }
+}

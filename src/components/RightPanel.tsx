@@ -1,0 +1,74 @@
+import { Link } from 'react-router-dom';
+import { X, ListMusic, MicVocal, Disc3 } from 'lucide-react';
+import { useUi, type RightPanel as Panel } from '@/stores/ui';
+import { usePlayer } from '@/player/store';
+import { useSettings } from '@/stores/settings';
+import { useT } from '@/i18n';
+import { QueueList } from './QueueList';
+import { LyricsView } from './LyricsView';
+import { VideoSlot } from './VideoHost';
+import { Artwork } from './Artwork';
+import { ArtistLinks } from './TrackRow';
+import { cn } from '@/lib/utils';
+import { useDominantColor } from '@/lib/hooks';
+
+export function RightPanel() {
+  const t = useT();
+  const panel = useUi((s) => s.rightPanel);
+  const setPanel = useUi((s) => s.setRightPanel);
+  const track = usePlayer((s) => s.queue[s.index]);
+  const dockVideo = useSettings((s) => s.dockVideoInSidebar);
+  const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
+  const videoDockedLeft = dockVideo && !sidebarCollapsed;
+  const color = useDominantColor(track?.artwork);
+  if (!panel) return null;
+  const tabs: Array<{ id: Exclude<Panel, null>; label: string; icon: typeof ListMusic }> = [
+    { id: 'nowPlaying', label: t('queue.nowPlaying'), icon: Disc3 },
+    { id: 'queue', label: t('common.queue'), icon: ListMusic },
+    { id: 'lyrics', label: t('common.lyrics'), icon: MicVocal },
+  ];
+  return (
+    <aside className="card hidden w-[380px] shrink-0 flex-col overflow-hidden lg:flex" aria-label={t('queue.nowPlaying')}>
+      <div className="flex items-center gap-1 border-b border-[var(--border)] p-2">
+        {tabs.map((tb) => (
+          <button key={tb.id} onClick={() => setPanel(tb.id)} data-active={panel === tb.id} className="chip flex items-center gap-1.5 !px-3 !py-1.5 !text-xs">
+            <tb.icon className="h-3.5 w-3.5" /> {tb.label}
+          </button>
+        ))}
+        <button onClick={() => setPanel(null)} className="btn-ghost ml-auto p-1.5" aria-label={t('common.close')}><X className="h-4 w-4" /></button>
+      </div>
+      <div className={cn('min-h-0 flex-1', panel !== 'lyrics' && 'scroll-area')}>
+        {panel === 'queue' && <QueueList />}
+        {panel === 'lyrics' && <LyricsView track={track} />}
+        {panel === 'nowPlaying' && (
+          <div className="space-y-4 p-4" style={{ background: `linear-gradient(180deg, ${color}55, transparent 320px)` }}>
+            {track ? (
+              <>
+                <Artwork src={track.artwork} size={800} className="aspect-square w-full shadow-2xl" rounded="rounded-xl" eager />
+                <div>
+                  <h2 className="font-display text-2xl font-bold leading-tight">{track.title}</h2>
+                  <ArtistLinks track={track} className="text-[var(--fg-muted)]" />
+                  {track.album?.id && (
+                    <Link to={`/album/${track.album.id}`} className="mt-1 block truncate text-sm text-[var(--fg-subtle)] hover:underline">{track.album.name}</Link>
+                  )}
+                </div>
+                <div>
+                  <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('player.video')}</div>
+                  <VideoSlot priority={2} className="aspect-video w-full" />
+                  <p className="mt-1.5 text-[11px] text-[var(--fg-subtle)]">{t('player.ytNotice')}</p>
+                </div>
+              </>
+            ) : (
+              <p className="py-10 text-center text-sm text-[var(--fg-muted)]">{t('player.nothing')}</p>
+            )}
+          </div>
+        )}
+      </div>
+      {panel !== 'nowPlaying' && track && !videoDockedLeft && (
+        <div className="border-t border-[var(--border)] p-3">
+          <VideoSlot priority={2} className="h-[200px] w-full" />
+        </div>
+      )}
+    </aside>
+  );
+}

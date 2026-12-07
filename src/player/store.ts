@@ -1,0 +1,439 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import type { Track } from '@/core/types';
+import * as Q from '@/lib/queue';
+import { YouTubeEngine } from './youtubeEngine';
+import type { EngineState } from './engine';
+import { useLibrary } from '@/stores/library';
+import { useSettings } from '@/stores/settings';
+import { useUi } from '@/stores/ui';
+import { currentProvider } from '@/services/provider';
+import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
+import { scrobbleNowPlaying, scrobbleTrack } from '@/services/scrobble';
+import { translate } from '@/i18n';
+import { artistNames, artworkUrl } from '@/lib/utils';
+import { idbStorage } from '@/lib/idbStorage';
+
+export const engine = new YouTubeEngine();
+
+/** Perceptual (quadratic) volume mapping so 0–30% offers fine quiet control. */
+export function toEngineVolume(uiVol: number): number {
+  const clamped = Math.max(0, Math.min(100, uiVol));
+  if (clamped === 0) return 0;
+  return Math.max(1, Math.round(Math.pow(clamped / 100, 2) * 100));
+}
+
+export type SleepTimer = { mode: 'off' } | { mode: 'track' } | { mode: 'time'; endsAt: number };
+
+const POS_KEY = 'larpify.pos';
+function readSavedPos(): number {
+  try { return Math.max(0, Number(localStorage.getItem(POS_KEY)) || 0); } catch { return 0; }
+}
+function writeSavedPos(sec: number): void {
+  try { localStorage.setItem(POS_KEY, String(Math.max(0, Math.floor(sec)))); } catch { /* ignore */ }
+}
+
+/** High-frequency playback clock kept in its own store to avoid re-rendering the app. */
+export const useClock = create<{ position: number; duration: number }>()(() => ({ position: 0, duration: 0 }));
+
+interface PlayerState extends Q.QueueState {
+  status: EngineState;
+  volume: number;
+  muted: boolean;
+  playbackRate: number;
+  sleepTimer: SleepTimer;
+  radioLoading: boolean;
+  contextLabel?: string;
+  engineReady: boolean;
+
+  current: () => Track | undefined;
+  playTracks: (tracks: Track[], startIndex?: number, contextLabel?: string) => void;
+  jumpTo: (index: number) => void;
+  togglePlay: () => void;
+  next: (userInitiated?: boolean) => void;
+  prev: () => void;
+  seek: (sec: number) => void;
+  setVolume: (v: number) => void;
+  toggleMute: () => void;
+  setPlaybackRate: (rate: number) => void;
+  setSleepTimer: (mode: 'off' | 'track' | number) => void;
+  toggleShuffle: () => void;
+  cycleRepeat: () => void;
+  playNext: (tracks: Track[]) => void;
+  addToQueue: (tracks: Track[]) => void;
+  removeAt: (i: number) => void;
+  move: (from: number, to: number) => void;
+  clearQueue: () => void;
+  clearPriorityQueue: () => void;
+  startRadio: (seed: Track) => Promise<void>;
+  /** Plays `seed` now and fills the queue with similar tracks, regardless of autoplay/repeat settings. */
+  playRadio: (seed: Track) => Promise<void>;
+  /** internal */
+  _onEngineState: (s: EngineState) => void;
+  _onEngineError: (code: string) => void;
+  _setReady: () => void;
+}
+
+// ── listening-time accounting (for history, stats & scrobbling) ────────────
+let listenMs = 0;
+let listenTrack: Track | undefined;
+let listenStartedAt = 0;
+let lastTick = 0;
+const triedSources = new Map<string, Set<string>>();
+
+function commitListen() {
+  if (listenTrack) {
+    const dur = (listenTrack.durationSec ?? useClock.getState().duration) * 1000;
+    if (listenMs >= 30_000 || (dur > 0 && listenMs >= dur * 0.5 && listenMs >= 10_000)) {
+      useLibrary.getState().addHistory(listenTrack, listenMs);
+      scrobbleTrack(listenTrack, listenStartedAt || Date.now());
+    }
+  }
+  listenMs = 0;
+  listenTrack = undefined;
+  listenStartedAt = 0;
+}
+
+export const usePlayer = create<PlayerState>()(
+  persist(
+    (set, get) => {
+      const loadIndex = (index: number, autoplay = true, startSec = 0) => {
+        commitListen();
+        const track = get().queue[index];
+        if (!track) return;
+        const nextQueueState = Q.selectIndex(get(), index);
+        writeSavedPos(startSec);
+        set({ ...nextQueueState, status: 'loading' });
+        useClock.setState({ position: startSec, duration: track.durationSec ?? 0 });
+        listenTrack = track;
+        listenStartedAt = Date.now();
+        engine.load(track.source, { autoplay, startSec });
+        engine.setPlaybackRate(get().playbackRate);
+        updateMediaSession(track);
+        if (autoplay) scrobbleNowPlaying(track);
+        void maybeExtendWithRadio();
+      };
+
+      const maybeExtendWithRadio = async () => {
+        const s = get();
+        if (!useSettings.getState().autoplay || s.repeat !== 'off' || s.radioLoading) return;
+        if (s.queue.length === 0 || s.index < s.queue.length - 2) return;
+        const seed = s.queue[s.index];
+        if (seed) await get().startRadio(seed);
+      };
+
+      return {
+        ...Q.emptyQueue,
+        status: 'idle',
+        volume: 80,
+        muted: false,
+        playbackRate: 1,
+        sleepTimer: { mode: 'off' },
+        radioLoading: false,
+        engineReady: false,
+
+        current: () => get().queue[get().index],
+
+        playTracks: (tracks, startIndex = 0, contextLabel) => {
+          if (!tracks.length) return;
+          set({ ...Q.setQueue(get(), tracks, startIndex), contextLabel });
+          loadIndex(get().index);
+        },
+        jumpTo: (index) => loadIndex(index),
+        togglePlay: () => {
+          const s = get();
+          if (!s.current()) return;
+          if (s.status === 'playing' || s.status === 'buffering') engine.pause();
+          else if (s.status === 'idle' || s.status === 'ended') loadIndex(s.index, true, s.status === 'idle' ? readSavedPos() : 0);
+          else engine.play();
+        },
+        next: (userInitiated = true) => {
+          const i = Q.nextIndex(get(), { userInitiated });
+          if (i === null) {
+            engine.pause();
+            writeSavedPos(0);
+            set({ status: 'ended' });
+            commitListen();
+            return;
+          }
+          if (i === get().index) {
+            engine.seek(0);
+            engine.play();
+            return;
+          }
+          loadIndex(i);
+        },
+        prev: () => {
+          const r = Q.prevIndex(get(), useClock.getState().position);
+          if (r === 'restart') engine.seek(0);
+          else loadIndex(r);
+        },
+        seek: (sec) => {
+          engine.seek(sec);
+          useClock.setState({ position: sec });
+          writeSavedPos(sec);
+        },
+        setVolume: (v) => {
+          const volume = Math.max(0, Math.min(100, Math.round(v)));
+          engine.setVolume(toEngineVolume(volume));
+          if (get().muted && volume > 0) engine.setMuted(false);
+          set({ volume, muted: volume === 0 ? get().muted : false });
+        },
+        toggleMute: () => {
+          const muted = !get().muted;
+          engine.setMuted(muted);
+          set({ muted });
+        },
+        setPlaybackRate: (rate) => {
+          const clamped = Math.max(0.25, Math.min(2, rate));
+          engine.setPlaybackRate(clamped);
+          set({ playbackRate: clamped });
+        },
+        setSleepTimer: (mode) => {
+          const lang = useSettings.getState().language;
+          const toast = useUi.getState().toast;
+          if (mode === 'off') {
+            set({ sleepTimer: { mode: 'off' } });
+            toast(translate(lang, 'player.sleepSet', { label: translate(lang, 'player.sleepOff') }));
+          } else if (mode === 'track') {
+            set({ sleepTimer: { mode: 'track' } });
+            toast(translate(lang, 'player.sleepSet', { label: translate(lang, 'player.sleepEndOfTrack') }));
+          } else {
+            const endsAt = Date.now() + mode * 60_000;
+            set({ sleepTimer: { mode: 'time', endsAt } });
+            toast(translate(lang, 'player.sleepSet', { label: translate(lang, 'player.sleepMinutes', { n: mode }) }));
+          }
+        },
+        toggleShuffle: () => set(Q.toggleShuffle(get())),
+        cycleRepeat: () => set({ repeat: Q.cycleRepeat(get().repeat) }),
+        playNext: (tracks) => {
+          const wasEmpty = get().index < 0;
+          set(Q.insertNext(get(), tracks));
+          if (wasEmpty) loadIndex(0);
+        },
+        addToQueue: (tracks) => {
+          const wasEmpty = get().index < 0;
+          set(Q.enqueue(get(), tracks));
+          if (wasEmpty) loadIndex(0);
+        },
+        removeAt: (i) => set(Q.removeAt(get(), i)),
+        move: (from, to) => set(Q.move(get(), from, to)),
+        clearQueue: () => {
+          const cur = get().current();
+          set({ queue: cur ? [cur] : [], originalQueue: null, index: cur ? 0 : -1, priorityCount: 0 });
+        },
+        clearPriorityQueue: () => set(Q.clearPriority(get())),
+        playRadio: async (seed) => {
+          if (get().repeat === 'one') set({ repeat: 'off' });
+          get().playTracks([seed], 0, seed.title);
+          await get().startRadio(seed);
+        },
+        startRadio: async (seed) => {
+          const provider = currentProvider();
+          if (!provider.getRadio || get().radioLoading) return;
+          set({ radioLoading: true });
+          try {
+            const tracks = await provider.getRadio(seed);
+            const inQueue = new Set(get().queue.map((t) => t.externalId));
+            const fresh = tracks.filter((t) => !inQueue.has(t.externalId));
+            if (get().index < 0) get().playTracks([seed, ...fresh], 0);
+            else set(Q.append(get(), fresh));
+          } catch (err) {
+            console.warn('[larpify] radio failed', err);
+          } finally {
+            set({ radioLoading: false });
+          }
+        },
+
+        _setReady: () => {
+          set({ engineReady: true });
+          engine.setVolume(toEngineVolume(get().volume));
+          engine.setMuted(get().muted);
+          engine.setPlaybackRate(get().playbackRate);
+          const cur = get().current();
+          if (cur) {
+            const startSec = readSavedPos();
+            listenTrack = cur;
+            useClock.setState({ position: startSec, duration: cur.durationSec ?? 0 });
+            engine.load(cur.source, { autoplay: false, startSec });
+            updateMediaSession(cur);
+          }
+        },
+        _onEngineState: (status) => {
+          set({ status });
+          if ('mediaSession' in navigator) navigator.mediaSession.playbackState = status === 'playing' ? 'playing' : 'paused';
+          if (status === 'playing') {
+            const d = engine.duration();
+            if (d > 0) useClock.setState({ duration: d });
+          }
+          if (status === 'paused') {
+            const pos = engine.currentTime();
+            if (pos > 0) writeSavedPos(pos);
+          }
+          if (status === 'ended') {
+            if (get().sleepTimer.mode === 'track') {
+              writeSavedPos(0);
+              set({ sleepTimer: { mode: 'off' } });
+              commitListen();
+              const lang = useSettings.getState().language;
+              useUi.getState().toast(translate(lang, 'player.sleepTriggered'));
+              return;
+            }
+            get().next(false);
+          }
+        },
+        _onEngineError: (code) => {
+          const track = get().current();
+          if (!track) return;
+          const lang = useSettings.getState().language;
+          const toast = useUi.getState().toast;
+          if (code === 'embed_blocked') void tryAlternative(track);
+          else {
+            toast(translate(lang, 'player.skipped', { title: track.title }), 'error');
+            get().next(false);
+          }
+
+          async function tryAlternative(t: Track) {
+            const provider = currentProvider();
+            const tried = triedSources.get(t.id) ?? new Set([t.source.videoId]);
+            tried.add(t.source.videoId);
+            triedSources.set(t.id, tried);
+            if (provider instanceof YtMusicProvider && tried.size <= 3) {
+              toast(translate(lang, 'player.embedBlocked'));
+              try {
+                const q = `${artistNames(t.artists)} ${t.title}`;
+                const alts = await provider.searchVideos(q);
+                const alt = alts.find((a) => !tried.has(a.source.videoId));
+                if (alt && get().current()?.id === t.id) {
+                  const queue = get().queue.slice();
+                  queue[get().index] = { ...t, source: alt.source };
+                  set({ queue });
+                  engine.load(alt.source, { autoplay: true });
+                  return;
+                }
+              } catch { /* fall through to skip */ }
+            }
+            toast(translate(lang, 'player.skipped', { title: t.title }), 'error');
+            get().next(false);
+          }
+        },
+      };
+    },
+    {
+      name: 'larpify.player',
+      version: 2,
+      storage: createJSONStorage(() => idbStorage),
+      partialize: (s) => ({
+        queue: s.queue,
+        originalQueue: s.originalQueue,
+        index: s.index,
+        priorityCount: s.priorityCount,
+        shuffle: s.shuffle,
+        repeat: s.repeat,
+        volume: s.volume,
+        muted: s.muted,
+        playbackRate: s.playbackRate,
+        contextLabel: s.contextLabel,
+      }),
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        if (state.queue.length === 0) state.index = -1;
+        else if (state.index >= state.queue.length) state.index = state.queue.length - 1;
+        if (typeof state.priorityCount !== 'number') state.priorityCount = 0;
+        // If engine already became ready before async IDB rehydration finished, cue current track.
+        if (state.engineReady) {
+          engine.setVolume(toEngineVolume(state.volume));
+          engine.setMuted(state.muted);
+          engine.setPlaybackRate(state.playbackRate);
+          const cur = state.queue[state.index];
+          if (cur) {
+            const startSec = readSavedPos();
+            listenTrack = cur;
+            useClock.setState({ position: startSec, duration: cur.durationSec ?? 0 });
+            engine.load(cur.source, { autoplay: false, startSec });
+            updateMediaSession(cur);
+          }
+        }
+      },
+    },
+  ),
+);
+
+/** Polls the engine for position, checks sleep timer, and accumulates listening time. */
+export function startClock(): () => void {
+  lastTick = performance.now();
+  let lastSavedTick = 0;
+  let hiddenSkip = 0;
+  const id = window.setInterval(() => {
+    const nowT = performance.now();
+    const dt = nowT - lastTick;
+    lastTick = nowT;
+    const { status, sleepTimer, playbackRate } = usePlayer.getState();
+
+    if (sleepTimer.mode === 'time' && Date.now() >= sleepTimer.endsAt) {
+      engine.pause();
+      usePlayer.setState({ sleepTimer: { mode: 'off' } });
+      const lang = useSettings.getState().language;
+      useUi.getState().toast(translate(lang, 'player.sleepTriggered'));
+      return;
+    }
+
+    if (status !== 'playing') return;
+    if (dt < 2000) listenMs += dt;
+    // When minimized/hidden, throttle UI clock & mediaSession updates to 1 Hz to save CPU.
+    if (document.hidden) {
+      hiddenSkip = (hiddenSkip + 1) % 4;
+      if (hiddenSkip !== 0) return;
+    }
+    const position = engine.currentTime();
+    const duration = engine.duration() || useClock.getState().duration;
+    useClock.setState({ position, duration });
+    if (nowT - lastSavedTick > 5000 && position > 0) {
+      lastSavedTick = nowT;
+      writeSavedPos(position);
+    }
+    if ('mediaSession' in navigator && duration > 0 && position <= duration) {
+      try {
+        navigator.mediaSession.setPositionState({ duration, position, playbackRate });
+      } catch { /* not supported */ }
+    }
+  }, 250);
+  const flush = () => {
+    const pos = engine.currentTime();
+    if (pos > 0) writeSavedPos(pos);
+    commitListen();
+  };
+  window.addEventListener('beforeunload', flush);
+  return () => {
+    window.clearInterval(id);
+    window.removeEventListener('beforeunload', flush);
+  };
+}
+
+function updateMediaSession(track: Track) {
+  if (!('mediaSession' in navigator)) return;
+  const art = artworkUrl(track.artwork, 512);
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: track.title,
+    artist: artistNames(track.artists),
+    album: track.album?.name ?? 'Larpify',
+    artwork: art ? [{ src: art, sizes: '512x512' }] : [],
+  });
+}
+
+export function registerMediaKeys() {
+  if (!('mediaSession' in navigator)) return;
+  const p = () => usePlayer.getState();
+  const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+    ['play', () => engine.play()],
+    ['pause', () => engine.pause()],
+    ['nexttrack', () => p().next(true)],
+    ['previoustrack', () => p().prev()],
+    ['seekto', (d) => d.seekTime != null && p().seek(d.seekTime)],
+  ];
+  for (const [a, h] of handlers) {
+    try {
+      navigator.mediaSession.setActionHandler(a, h);
+    } catch { /* unsupported action */ }
+  }
+}

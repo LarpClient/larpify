@@ -1,0 +1,350 @@
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Heart, MoreHorizontal, Play, Pause, GripVertical, ListStart, ListEnd, ListPlus, Trash2, X } from 'lucide-react';
+import type { Track } from '@/core/types';
+import { Artwork } from './Artwork';
+import { usePlayer } from '@/player/store';
+import { useLibrary } from '@/stores/library';
+import { useUi } from '@/stores/ui';
+import { cn, formatTime } from '@/lib/utils';
+import { openMenuFromEvent } from './Menu';
+import { trackMenuItems } from './trackActions';
+import { useT } from '@/i18n';
+import { Equalizer } from './Equalizer';
+
+export const TRACK_DRAG_MIME = 'application/x-larpify-tracks';
+const ROW_HEIGHT = 56;
+const VIRTUALIZE_THRESHOLD = 80;
+const OVERSCAN = 12;
+
+export function ArtistLinks({ track, className }: { track: Track; className?: string }) {
+  return (
+    <span className={cn('truncate', className)}>
+      {track.artists.map((a, i) => (
+        <span key={`${a.name}-${i}`}>
+          {i > 0 && ', '}
+          {a.id && track.provider === 'ytmusic' ? (
+            <Link to={`/artist/${a.id}`} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">
+              {a.name}
+            </Link>
+          ) : (
+            a.name
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+interface Props {
+  track: Track;
+  index: number;
+  onPlay: () => void;
+  showAlbum?: boolean;
+  showArtwork?: boolean;
+  onRemove?: () => void;
+  meta?: React.ReactNode;
+  selected?: boolean;
+  onSelect?: (e: React.MouseEvent) => void;
+  onDragTracks?: (e: React.DragEvent) => void;
+}
+
+export const TrackRow = memo(function TrackRow({
+  track, index, onPlay, showAlbum = true, showArtwork = true, onRemove, meta, selected, onSelect, onDragTracks,
+}: Props) {
+  const t = useT();
+  const navigate = useNavigate();
+  const isCurrent = usePlayer((s) => s.queue[s.index]?.id === track.id);
+  const playing = usePlayer((s) => isCurrent && (s.status === 'playing' || s.status === 'buffering'));
+  const togglePlay = usePlayer((s) => s.togglePlay);
+  const liked = useLibrary((s) => !!s.likedIds[track.id]);
+  const toggleLike = useLibrary((s) => s.toggleLike);
+
+  return (
+    <div
+      role="row"
+      tabIndex={0}
+      aria-selected={selected}
+      draggable={!!onDragTracks}
+      onDragStart={onDragTracks}
+      onClick={onSelect}
+      onDoubleClick={onPlay}
+      onKeyDown={(e) => e.key === 'Enter' && onPlay()}
+      onContextMenu={(e) => openMenuFromEvent(e, trackMenuItems(track, navigate, { onRemove }))}
+      className={cn(
+        'group grid h-14 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] outline-none',
+        selected && 'bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]',
+        showAlbum ? 'grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(0,4fr)_minmax(0,3fr)_auto]' : 'grid-cols-[2rem_minmax(0,1fr)_auto]',
+      )}
+    >
+      <button
+        aria-label={playing ? t('common.pause') : t('common.play')}
+        onClick={(e) => { e.stopPropagation(); if (isCurrent) togglePlay(); else onPlay(); }}
+        className="relative flex h-8 w-8 items-center justify-center text-sm tabular-nums text-[var(--fg-muted)]"
+      >
+        <span className={cn('group-hover:hidden', isCurrent && 'accent-text')}>
+          {playing ? <Equalizer /> : index + 1}
+        </span>
+        <span className="hidden text-[var(--fg)] group-hover:block">
+          {playing ? <Pause className="h-4 w-4" fill="currentColor" /> : <Play className="h-4 w-4" fill="currentColor" />}
+        </span>
+      </button>
+      <div className="flex min-w-0 items-center gap-3">
+        {showArtwork && <Artwork src={track.artwork} size={120} className="h-10 w-10" rounded="rounded-md" />}
+        <div className="min-w-0">
+          <div className={cn('truncate font-medium', isCurrent && 'accent-text')}>
+            {track.title}
+            {track.explicit && <span className="ml-2 rounded bg-[var(--surface-hover)] px-1 text-[10px] font-bold text-[var(--fg-muted)]">E</span>}
+          </div>
+          <ArtistLinks track={track} className="block text-sm text-[var(--fg-muted)]" />
+        </div>
+      </div>
+      {showAlbum && (
+        <div className="hidden min-w-0 truncate text-sm text-[var(--fg-muted)] md:block">
+          {meta ?? (track.album?.id ? (
+            <Link to={`/album/${track.album.id}`} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">{track.album.name}</Link>
+          ) : track.album?.name)}
+        </div>
+      )}
+      <div className="flex items-center gap-1">
+        <button
+          aria-label={liked ? t('common.unlike') : t('common.like')}
+          onClick={(e) => { e.stopPropagation(); toggleLike(track); }}
+          className={cn('btn-ghost p-1.5', liked ? 'accent-text' : 'opacity-0 group-hover:opacity-100 focus:opacity-100')}
+        >
+          <Heart className="h-4 w-4" fill={liked ? 'currentColor' : 'none'} />
+        </button>
+        <span className="w-12 text-right text-sm tabular-nums text-[var(--fg-muted)]">{track.durationSec ? formatTime(track.durationSec) : ''}</span>
+        <button
+          aria-label="More"
+          onClick={(e) => { e.stopPropagation(); openMenuFromEvent(e, trackMenuItems(track, navigate, { onRemove })); }}
+          className="btn-ghost p-1.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+});
+
+export function TrackList({
+  tracks, contextLabel, showAlbum = true, showArtwork = true, onRemove, onRemoveMany, metaFor, onMove,
+}: {
+  tracks: Track[]; contextLabel?: string; showAlbum?: boolean; showArtwork?: boolean;
+  onRemove?: (index: number) => void;
+  onRemoveMany?: (indices: number[]) => void;
+  metaFor?: (t: Track, i: number) => React.ReactNode;
+  /** Enables drag & drop reordering (indices refer to `tracks`). */
+  onMove?: (from: number, to: number) => void;
+}) {
+  const t = useT();
+  const playTracks = usePlayer((s) => s.playTracks);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const fromRef = useRef<number | null>(null);
+
+  // Multi-select state (Ctrl/Cmd+Click toggle, Shift+Click range).
+  const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const anchorRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setSelected(new Set());
+    anchorRef.current = null;
+  }, [tracks]);
+
+  useEffect(() => {
+    if (!selected.size) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelected(new Set());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selected.size]);
+
+  const handleSelect = (i: number, e: React.MouseEvent) => {
+    if (e.shiftKey && anchorRef.current !== null) {
+      e.preventDefault();
+      const [lo, hi] = anchorRef.current < i ? [anchorRef.current, i] : [i, anchorRef.current];
+      const next = new Set(e.ctrlKey || e.metaKey ? selected : []);
+      for (let k = lo; k <= hi; k++) next.add(k);
+      setSelected(next);
+    } else if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const next = new Set(selected);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      setSelected(next);
+      anchorRef.current = i;
+    } else {
+      if (selected.size) setSelected(new Set());
+      anchorRef.current = i;
+    }
+  };
+
+  const selectedIndices = useMemo(() => [...selected].sort((a, b) => a - b), [selected]);
+  const selectedTracks = useMemo(() => selectedIndices.map((i) => tracks[i]).filter(Boolean), [selectedIndices, tracks]);
+
+  // Windowed virtualization for large lists (> 80 rows) inside nearest `.scroll-area`.
+  const listRef = useRef<HTMLDivElement>(null);
+  const virtualize = tracks.length > VIRTUALIZE_THRESHOLD;
+  const [range, setRange] = useState<{ start: number; end: number }>({ start: 0, end: Math.min(tracks.length, 40) });
+
+  useEffect(() => {
+    if (!virtualize) return;
+    const listEl = listRef.current;
+    if (!listEl) return;
+    const scroller = listEl.closest<HTMLElement>('.scroll-area');
+    if (!scroller) return;
+
+    const update = () => {
+      const listRect = listEl.getBoundingClientRect();
+      const scrollerRect = scroller.getBoundingClientRect();
+      const offsetInList = scrollerRect.top - listRect.top;
+      const viewH = scroller.clientHeight || 800;
+      const start = Math.max(0, Math.floor(offsetInList / ROW_HEIGHT) - OVERSCAN);
+      const end = Math.min(tracks.length, Math.ceil((offsetInList + viewH) / ROW_HEIGHT) + OVERSCAN);
+      setRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+    };
+
+    update();
+    scroller.addEventListener('scroll', update, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    ro?.observe(scroller);
+    return () => {
+      scroller.removeEventListener('scroll', update);
+      ro?.disconnect();
+    };
+  }, [virtualize, tracks.length]);
+
+  const start = virtualize ? range.start : 0;
+  const endIdx = virtualize ? Math.min(tracks.length, range.end) : tracks.length;
+  const topPad = virtualize ? start * ROW_HEIGHT : 0;
+  const bottomPad = virtualize ? Math.max(0, (tracks.length - endIdx) * ROW_HEIGHT) : 0;
+
+  const endDrag = () => { fromRef.current = null; setDragFrom(null); setOver(null); };
+
+  const startDragPayload = (i: number, e: React.DragEvent) => {
+    const payload = selected.has(i) && selectedTracks.length > 0 ? selectedTracks : [tracks[i]];
+    e.dataTransfer.setData(TRACK_DRAG_MIME, JSON.stringify(payload));
+    if (onMove) {
+      fromRef.current = i;
+      setDragFrom(i);
+      e.dataTransfer.effectAllowed = 'copyMove';
+      e.dataTransfer.setData('text/plain', String(i));
+    } else {
+      e.dataTransfer.effectAllowed = 'copy';
+    }
+  };
+
+  return (
+    <div ref={listRef} role="table" className="relative flex flex-col">
+      {topPad > 0 && <div style={{ height: topPad }} aria-hidden />}
+      {tracks.slice(start, endIdx).map((tr, offset) => {
+        const i = start + offset;
+        const isSel = selected.has(i);
+        const row = (
+          <TrackRow
+            track={tr}
+            index={i}
+            showAlbum={showAlbum}
+            showArtwork={showArtwork}
+            selected={isSel}
+            onSelect={(e) => handleSelect(i, e)}
+            onDragTracks={onMove ? undefined : (e) => startDragPayload(i, e)}
+            onPlay={() => playTracks(tracks, i, contextLabel)}
+            onRemove={onRemove ? () => onRemove(i) : undefined}
+            meta={metaFor?.(tr, i)}
+          />
+        );
+        if (!onMove) return <div key={`${tr.id}-${i}`}>{row}</div>;
+        return (
+          <div
+            key={`${tr.id}-${i}`}
+            draggable
+            onDragStart={(e) => startDragPayload(i, e)}
+            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== i) setOver(i); }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const raw = e.dataTransfer.getData('text/plain');
+              const from = fromRef.current ?? (raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : null);
+              if (from !== null && from !== i) onMove(from, i);
+              endDrag();
+            }}
+            onDragEnd={endDrag}
+            className={cn(
+              'group/drag relative pl-5',
+              dragFrom === i && 'opacity-40',
+              over === i && dragFrom !== null && dragFrom !== i && (dragFrom < i ? 'shadow-[inset_0_-2px_0_var(--accent)]' : 'shadow-[inset_0_2px_0_var(--accent)]'),
+            )}
+          >
+            <GripVertical
+              aria-label={t('list.dragHint')}
+              className="absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 cursor-grab text-[var(--fg-subtle)] opacity-0 transition-opacity group-hover/drag:opacity-100"
+            />
+            {row}
+          </div>
+        );
+      })}
+      {bottomPad > 0 && <div style={{ height: bottomPad }} aria-hidden />}
+
+      {selectedTracks.length > 1 && (
+        <div className="glass fixed bottom-24 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs shadow-[var(--shadow)]">
+          <span className="px-2 font-semibold accent-text">{t('common.selected', { n: selectedTracks.length })}</span>
+          <button
+            type="button"
+            onClick={() => {
+              usePlayer.getState().playNext(selectedTracks);
+              useUi.getState().toast(t('queue.added'), 'success');
+              setSelected(new Set());
+            }}
+            className="btn-ghost flex items-center gap-1 px-2.5 py-1.5"
+          >
+            <ListStart className="h-3.5 w-3.5" /> {t('common.playNext')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              usePlayer.getState().addToQueue(selectedTracks);
+              useUi.getState().toast(t('queue.added'), 'success');
+              setSelected(new Set());
+            }}
+            className="btn-ghost flex items-center gap-1 px-2.5 py-1.5"
+          >
+            <ListEnd className="h-3.5 w-3.5" /> {t('common.addToQueue')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              useUi.getState().openPlaylistPicker(selectedTracks);
+              setSelected(new Set());
+            }}
+            className="btn-ghost flex items-center gap-1 px-2.5 py-1.5"
+          >
+            <ListPlus className="h-3.5 w-3.5" /> {t('common.addToPlaylist')}
+          </button>
+          {(onRemoveMany || onRemove) && (
+            <button
+              type="button"
+              onClick={() => {
+                if (onRemoveMany) onRemoveMany(selectedIndices);
+                else if (onRemove) [...selectedIndices].reverse().forEach((idx) => onRemove(idx));
+                setSelected(new Set());
+              }}
+              className="btn-ghost flex items-center gap-1 px-2.5 py-1.5 text-red-400"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> {t('common.delete')}
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={t('common.clearSelection')}
+            onClick={() => setSelected(new Set())}
+            className="btn-ghost p-1.5"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,191 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Heart, ListMusic, MicVocal, Maximize2, Disc3, Play, Pause, Moon, Gauge, PictureInPicture2 } from 'lucide-react';
+import { usePlayer, useClock } from '@/player/store';
+import { useLibrary } from '@/stores/library';
+import { useUi } from '@/stores/ui';
+import { useT } from '@/i18n';
+import { Artwork } from './Artwork';
+import { ArtistLinks } from './TrackRow';
+import { ProgressBar, TransportControls, VolumeControl } from './PlayerControls';
+import { cn } from '@/lib/utils';
+import { useDominantColor } from '@/lib/hooks';
+import { isTauri } from '@/lib/platform';
+
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const SLEEP_PRESETS: Array<'off' | 'track' | number> = ['off', 'track', 10, 15, 30, 45, 60];
+
+export function PlayerBar() {
+  const t = useT();
+  const track = usePlayer((s) => s.queue[s.index]);
+  const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
+  const toggleLike = useLibrary((s) => s.toggleLike);
+  const playbackRate = usePlayer((s) => s.playbackRate);
+  const setPlaybackRate = usePlayer((s) => s.setPlaybackRate);
+  const sleepTimer = usePlayer((s) => s.sleepTimer);
+  const setSleepTimer = usePlayer((s) => s.setSleepTimer);
+  const { rightPanel, toggleRightPanel, openPanel, setFullscreen, setMiniMode } = useUi();
+  const [popover, setPopover] = useState<'speed' | 'sleep' | null>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!popover) return;
+    const onDown = (e: MouseEvent) => {
+      if (popRef.current && !popRef.current.contains(e.target as Node)) setPopover(null);
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [popover]);
+
+  const sleepActive = sleepTimer.mode !== 'off';
+  const sleepRemainingMin = sleepTimer.mode === 'time' ? Math.max(1, Math.ceil((sleepTimer.endsAt - Date.now()) / 60_000)) : null;
+
+  return (
+    <footer className="hidden h-[84px] shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] items-center gap-4 px-3 md:grid" aria-label="Player">
+      <div className="flex min-w-0 items-center gap-3">
+        {track ? (
+          <>
+            <button onClick={() => setFullscreen(true)} aria-label={t('common.fullscreen')} className="group relative">
+              <Artwork src={track.artwork} size={120} className="h-14 w-14 shadow-md" rounded="rounded-md" />
+              <Maximize2 className="absolute inset-0 m-auto h-5 w-5 text-white opacity-0 drop-shadow transition-opacity group-hover:opacity-100" />
+            </button>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold">
+                {track.album?.id ? <Link to={`/album/${track.album.id}`} className="hover:underline">{track.title}</Link> : track.title}
+              </div>
+              <ArtistLinks track={track} className="block text-xs text-[var(--fg-muted)]" />
+            </div>
+            <button aria-label={liked ? t('common.unlike') : t('common.like')} onClick={() => toggleLike(track)} className={cn('btn-ghost p-2', liked && 'accent-text')}>
+              <Heart className="h-4 w-4" fill={liked ? 'currentColor' : 'none'} />
+            </button>
+          </>
+        ) : (
+          <span className="text-sm text-[var(--fg-subtle)]">{t('player.nothing')}</span>
+        )}
+      </div>
+      <div className="flex flex-col items-center gap-1">
+        <TransportControls />
+        <ProgressBar className="max-w-2xl" />
+      </div>
+      <div ref={popRef} className="relative flex items-center justify-end gap-0.5">
+        <button
+          type="button"
+          aria-label={t('player.speed')}
+          title={t('player.speed')}
+          onClick={() => setPopover((p) => (p === 'speed' ? null : 'speed'))}
+          className={cn('btn-ghost hidden items-center gap-0.5 px-2 py-1.5 text-xs font-semibold tabular-nums xl:flex', playbackRate !== 1 && 'accent-text')}
+        >
+          {playbackRate === 1 ? <Gauge className="h-4 w-4" /> : `${playbackRate}×`}
+        </button>
+        <button
+          type="button"
+          aria-label={t('player.sleepTimer')}
+          title={t('player.sleepTimer')}
+          onClick={() => setPopover((p) => (p === 'sleep' ? null : 'sleep'))}
+          className={cn('btn-ghost relative hidden items-center gap-1 p-2 xl:flex', sleepActive && 'accent-text')}
+        >
+          <Moon className="h-4 w-4" />
+          {sleepRemainingMin !== null && <span className="text-[10px] font-semibold tabular-nums">{sleepRemainingMin}m</span>}
+          {sleepActive && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent)]" />}
+        </button>
+
+        {popover === 'speed' && (
+          <div className="glass absolute bottom-12 right-24 z-50 w-36 rounded-xl border border-[var(--border)] p-1.5 shadow-[var(--shadow)]">
+            <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('player.speed')}</div>
+            {SPEEDS.map((sp) => (
+              <button
+                key={sp}
+                type="button"
+                onClick={() => { setPlaybackRate(sp); setPopover(null); }}
+                className={cn('flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs hover:bg-[var(--surface-hover)]', playbackRate === sp && 'accent-text font-semibold')}
+              >
+                <span>{sp}×</span>
+                {sp === 1 && <span className="text-[10px] text-[var(--fg-subtle)]">100%</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {popover === 'sleep' && (
+          <div className="glass absolute bottom-12 right-16 z-50 w-48 rounded-xl border border-[var(--border)] p-1.5 shadow-[var(--shadow)]">
+            <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('player.sleepTimer')}</div>
+            {SLEEP_PRESETS.map((preset) => {
+              const label = preset === 'off' ? t('player.sleepOff') : preset === 'track' ? t('player.sleepEndOfTrack') : t('player.sleepMinutes', { n: preset });
+              const active = (preset === 'off' && sleepTimer.mode === 'off') || (preset === 'track' && sleepTimer.mode === 'track');
+              return (
+                <button
+                  key={String(preset)}
+                  type="button"
+                  onClick={() => { setSleepTimer(preset); setPopover(null); }}
+                  className={cn('flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-[var(--surface-hover)]', active && 'accent-text font-semibold')}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <PanelButton active={rightPanel === 'nowPlaying'} onClick={() => toggleRightPanel('nowPlaying')} label={t('queue.nowPlaying')} icon={Disc3} wideOnly />
+        <PanelButton active={rightPanel === 'lyrics'} onClick={() => openPanel('lyrics')} label={t('common.lyrics')} icon={MicVocal} />
+        <PanelButton active={rightPanel === 'queue'} onClick={() => openPanel('queue')} label={t('common.queue')} icon={ListMusic} />
+        <VolumeControl className="ml-1 hidden md:flex [&_.range]:w-16 lg:[&_.range]:w-24" />
+        {isTauri() && (
+          <button aria-label={t('player.miniMode')} title={t('player.miniMode')} onClick={() => setMiniMode(true)} className="btn-ghost p-2">
+            <PictureInPicture2 className="h-4 w-4" />
+          </button>
+        )}
+        <button aria-label={t('common.fullscreen')} title={t('common.fullscreen')} onClick={() => setFullscreen(true)} className="btn-ghost p-2"><Maximize2 className="h-4 w-4" /></button>
+      </div>
+    </footer>
+  );
+}
+
+function PanelButton({ active, onClick, label, icon: Icon, wideOnly }: { active: boolean; onClick: () => void; label: string; icon: typeof Heart; wideOnly?: boolean }) {
+  return (
+    <button aria-label={label} title={label} aria-pressed={active} onClick={onClick} className={cn('btn-ghost relative hidden p-2', wideOnly ? 'lg:block' : 'md:block', active && 'accent-text')}>
+      <Icon className="h-4 w-4" />
+      {active && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent)]" />}
+    </button>
+  );
+}
+
+/** Compact player for phones/tablets, sits above the bottom navigation. */
+export function MiniPlayer() {
+  const t = useT();
+  const track = usePlayer((s) => s.queue[s.index]);
+  const status = usePlayer((s) => s.status);
+  const togglePlay = usePlayer((s) => s.togglePlay);
+  const position = useClock((c) => c.position);
+  const duration = useClock((c) => c.duration);
+  const setFullscreen = useUi((s) => s.setFullscreen);
+  const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
+  const toggleLike = useLibrary((s) => s.toggleLike);
+  const color = useDominantColor(track?.artwork);
+  if (!track) return null;
+  const playing = status === 'playing' || status === 'buffering';
+  return (
+    <div className="px-2 md:hidden">
+      <div
+        className="relative flex items-center gap-3 overflow-hidden rounded-xl p-2 shadow-lg"
+        style={{ background: `linear-gradient(90deg, ${color}, color-mix(in srgb, ${color} 60%, var(--surface)))` }}
+        onClick={() => setFullscreen(true)}
+      >
+        <Artwork src={track.artwork} size={120} className="h-10 w-10" rounded="rounded-md" />
+        <div className="min-w-0 flex-1 text-white">
+          <div className="truncate text-sm font-semibold">{track.title}</div>
+          <div className="truncate text-xs text-white/70">{track.artists.map((a) => a.name).join(', ')}</div>
+        </div>
+        <button aria-label={liked ? t('common.unlike') : t('common.like')} onClick={(e) => { e.stopPropagation(); toggleLike(track); }} className="p-2 text-white">
+          <Heart className="h-5 w-5" fill={liked ? 'currentColor' : 'none'} />
+        </button>
+        <button aria-label={playing ? t('common.pause') : t('common.play')} onClick={(e) => { e.stopPropagation(); togglePlay(); }} className="p-2 text-white">
+          {playing ? <Pause className="h-6 w-6" fill="currentColor" /> : <Play className="h-6 w-6" fill="currentColor" />}
+        </button>
+        <div className="absolute inset-x-2 bottom-0 h-0.5 rounded bg-white/20">
+          <div className="h-full rounded bg-white" style={{ width: `${duration ? (position / duration) * 100 : 0}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
