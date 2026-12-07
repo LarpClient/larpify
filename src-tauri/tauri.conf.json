@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Larpify",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "identifier": "app.larpify.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -26,7 +26,7 @@
         "shadow": true,
         "transparent": false,
         "dragDropEnabled": false,
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,Translate,MediaRouter,OptimizationHints --disable-background-networking --disable-component-update --disable-default-apps --disable-domain-reliability --disable-speech-api --disk-cache-size=15728640 --media-cache-size=10485760 --js-flags=--max-old-space-size=128"
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,Translate --disk-cache-size=20971520 --media-cache-size=10485760 --js-flags=--max-old-space-size=192"
       }
     ],
     "security": {
