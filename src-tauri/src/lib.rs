@@ -246,11 +246,11 @@ async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
         .map_err(|e| format!("cannot bind loopback port 43821: {e}"))?;
     listener.set_nonblocking(false).ok();
 
-    // Open system browser to Spotify login.
+    // Open system browser to Spotify login without cmd.exe (cmd splits URLs on '&'!).
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new("cmd")
-            .args(["/C", "start", "", &auth_url])
+        let _ = std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", &auth_url])
             .spawn();
     }
     #[cfg(target_os = "macos")]
