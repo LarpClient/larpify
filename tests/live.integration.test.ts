@@ -15,7 +15,8 @@ describe.skipIf(!live)('live: YouTube Music provider', () => {
     const res = await p.search('daft punk get lucky', 'tracks');
     expect(res.tracks.length).toBeGreaterThan(0);
     const t = res.tracks[0];
-    expect(t.source.videoId).toHaveLength(11);
+    expect(t.source.kind).toBe('youtube');
+    if (t.source.kind === 'youtube') expect(t.source.videoId).toHaveLength(11);
     expect(t.album?.id).toMatch(/^MPRE/);
     const album = await p.getAlbum(t.album!.id!);
     expect(album.tracks!.length).toBeGreaterThan(3);

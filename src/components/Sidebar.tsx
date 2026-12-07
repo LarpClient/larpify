@@ -30,7 +30,10 @@ export function Sidebar() {
   const configured = useAuth((s) => s.configured);
   const contextLabel = usePlayer((s) => s.contextLabel);
   const playing = usePlayer((s) => s.status === 'playing');
-  const hasTrack = usePlayer((s) => s.index >= 0 && s.queue.length > 0);
+  const hasTrack = usePlayer((s) => {
+    const tr = s.queue[s.index];
+    return !!tr && tr.source.kind === 'youtube';
+  });
 
   const collapsed = useSettings((s) => s.sidebarCollapsed);
   const dockVideo = useSettings((s) => s.dockVideoInSidebar);

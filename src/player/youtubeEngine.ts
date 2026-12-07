@@ -106,6 +106,7 @@ export class YouTubeEngine implements PlaybackEngine {
   }
 
   load(source: PlaybackSource, opts: { autoplay: boolean; startSec?: number }): void {
+    if (source.kind !== 'youtube') return;
     if (!this.ready) {
       this.pending = { source, ...opts };
       return;

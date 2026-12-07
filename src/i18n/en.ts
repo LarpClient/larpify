@@ -364,6 +364,13 @@ export const en = {
   'update.check': 'Check for updates',
   'update.checking': 'Checking…',
   'update.upToDate': 'You are on the latest version.',
+  'settings.providerHint.spotify': 'Experimental Spotify Web Playback SDK — pure audio, no video window, no ads. Requires a Spotify Premium account and a free Spotify Developer Client ID.',
+  'settings.spotifyClientId': 'Spotify Client ID',
+  'settings.spotifyRedirect': 'Add this Redirect URI in Spotify Developer Dashboard: {uri}',
+  'settings.spotifyConnect': 'Connect Spotify Premium',
+  'settings.spotifyConnected': 'Connected to Spotify',
+  'settings.spotifyDisconnect': 'Disconnect',
+  'settings.spotifyPremiumRequired': 'Spotify Web Playback SDK requires a Spotify Premium account.',
 } as const;
 
 export type MessageKey = keyof typeof en;

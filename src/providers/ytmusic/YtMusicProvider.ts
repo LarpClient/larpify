@@ -215,8 +215,10 @@ export class YtMusicProvider implements MusicProvider {
   }
 
   async getRadio(seed: Track): Promise<Track[]> {
+    if (seed.source.kind !== 'youtube') return [];
+    const videoId = seed.source.videoId;
     return this.call(`radio:${seed.externalId}`, async (yt) => {
-      const panel = await yt.music.getUpNext(seed.source.videoId, true);
+      const panel = await yt.music.getUpNext(videoId, true);
       return compact<Track>((panel.contents ?? []).map((n: any) => toTrack(n))).filter((t) => t.externalId !== seed.externalId);
     });
   }
@@ -243,9 +245,11 @@ export class YtMusicProvider implements MusicProvider {
   }
 
   async getPlainLyrics(track: Track): Promise<{ text: string; source?: string } | null> {
+    if (track.source.kind !== 'youtube') return null;
+    const videoId = track.source.videoId;
     try {
       return await this.call(`lyrics:${track.externalId}`, async (yt) => {
-        const ly = await yt.music.getLyrics(track.source.videoId);
+        const ly = await yt.music.getLyrics(videoId);
         const t = nodeText(ly?.description);
         return t ? { text: t, source: nodeText(ly?.footer) } : null;
       });

@@ -366,4 +366,11 @@ export const pl: Record<MessageKey, string> = {
   'update.check': 'Sprawdź aktualizacje',
   'update.checking': 'Sprawdzanie…',
   'update.upToDate': 'Masz najnowszą wersję.',
+  'settings.providerHint.spotify': 'Eksperymentalny Spotify Web Playback SDK — czyste audio, brak okienka wideo i brak reklam. Wymaga konta Spotify Premium oraz darmowego Client ID z Spotify for Developers.',
+  'settings.spotifyClientId': 'Spotify Client ID',
+  'settings.spotifyRedirect': 'Dodaj ten Redirect URI w panelu Spotify for Developers: {uri}',
+  'settings.spotifyConnect': 'Połącz Spotify Premium',
+  'settings.spotifyConnected': 'Połączono ze Spotify',
+  'settings.spotifyDisconnect': 'Rozłącz',
+  'settings.spotifyPremiumRequired': 'Spotify Web Playback SDK wymaga konta Spotify Premium.',
 };

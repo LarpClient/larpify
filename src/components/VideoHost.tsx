@@ -39,7 +39,10 @@ export function VideoHost() {
   const mountRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const slots = useSlots((s) => s.slots);
-  const hasTrack = usePlayer((s) => s.index >= 0 && s.queue.length > 0);
+  const hasTrack = usePlayer((s) => {
+    const tr = s.queue[s.index];
+    return !!tr && tr.source.kind === 'youtube';
+  });
   const [floating, setFloating] = useState(true);
   // Floating card position (free drag). null = default spot above the player bar.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {

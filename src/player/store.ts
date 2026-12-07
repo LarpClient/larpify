@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Track } from '@/core/types';
 import * as Q from '@/lib/queue';
-import { YouTubeEngine } from './youtubeEngine';
+import { MultiEngine } from './multiEngine';
 import type { EngineState } from './engine';
 import { useLibrary } from '@/stores/library';
 import { useSettings } from '@/stores/settings';
@@ -14,7 +14,7 @@ import { translate } from '@/i18n';
 import { artistNames, artworkUrl } from '@/lib/utils';
 import { idbStorage } from '@/lib/idbStorage';
 
-export const engine = new YouTubeEngine();
+export const engine = new MultiEngine();
 
 /** Perceptual (quadratic) volume mapping so 0–30% offers fine quiet control. */
 export function toEngineVolume(uiVol: number): number {
@@ -287,13 +287,16 @@ export const usePlayer = create<PlayerState>()(
           if (!track) return;
           const lang = useSettings.getState().language;
           const toast = useUi.getState().toast;
-          if (code === 'embed_blocked') void tryAlternative(track);
-          else {
+          if (code === 'embed_blocked' && track.source.kind === 'youtube') void tryAlternative(track);
+          else if (code === 'embed_blocked' && track.source.kind === 'spotify') {
+            toast(translate(lang, 'settings.spotifyPremiumRequired'), 'error');
+          } else {
             toast(translate(lang, 'player.skipped', { title: track.title }), 'error');
             get().next(false);
           }
 
           async function tryAlternative(t: Track) {
+            if (t.source.kind !== 'youtube') return;
             const provider = currentProvider();
             const tried = triedSources.get(t.id) ?? new Set([t.source.videoId]);
             tried.add(t.source.videoId);
@@ -303,7 +306,7 @@ export const usePlayer = create<PlayerState>()(
               try {
                 const q = `${artistNames(t.artists)} ${t.title}`;
                 const alts = await provider.searchVideos(q);
-                const alt = alts.find((a) => !tried.has(a.source.videoId));
+                const alt = alts.find((a) => a.source.kind === 'youtube' && !tried.has(a.source.videoId));
                 if (alt && get().current()?.id === t.id) {
                   const queue = get().queue.slice();
                   queue[get().index] = { ...t, source: alt.source };
@@ -361,6 +364,11 @@ export const usePlayer = create<PlayerState>()(
 
 /** Polls the engine for position, checks sleep timer, and accumulates listening time. */
 export function startClock(): () => void {
+  engine.setEvents({
+    onReady: () => usePlayer.getState()._setReady(),
+    onState: (s) => usePlayer.getState()._onEngineState(s),
+    onError: (e) => usePlayer.getState()._onEngineError(e.code),
+  });
   lastTick = performance.now();
   let lastSavedTick = 0;
   let hiddenSkip = 0;

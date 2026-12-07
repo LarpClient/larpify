@@ -2,6 +2,7 @@ import type { ProviderId } from '@/core/types';
 import type { MusicProvider } from './types';
 import { YtMusicProvider } from './ytmusic/YtMusicProvider';
 import { YouTubeDataProvider } from './youtubeData/YouTubeDataProvider';
+import { SpotifyProvider } from './spotify/SpotifyProvider';
 import { env } from '@/lib/platform';
 
 /**
@@ -23,9 +24,11 @@ export function getProvider(cfg: ProviderConfig): MusicProvider {
   let p = instances.get(key);
   if (!p) {
     p =
-      cfg.id === 'youtube-data'
-        ? new YouTubeDataProvider(cfg.youtubeApiKey || env.youtubeApiKey || '', cfg.region)
-        : new YtMusicProvider({ location: cfg.region, lang: cfg.lang });
+      cfg.id === 'spotify'
+        ? new SpotifyProvider()
+        : cfg.id === 'youtube-data'
+          ? new YouTubeDataProvider(cfg.youtubeApiKey || env.youtubeApiKey || '', cfg.region)
+          : new YtMusicProvider({ location: cfg.region, lang: cfg.lang });
     instances.set(key, p);
   }
   return p;
@@ -34,4 +37,5 @@ export function getProvider(cfg: ProviderConfig): MusicProvider {
 export const PROVIDERS: Array<{ id: ProviderId; name: string; official: boolean; needsKey: boolean }> = [
   { id: 'ytmusic', name: 'YouTube Music (YouTube.js)', official: false, needsKey: false },
   { id: 'youtube-data', name: 'YouTube Data API v3', official: true, needsKey: true },
+  { id: 'spotify', name: 'Spotify (Web Playback SDK · Beta)', official: true, needsKey: true },
 ];

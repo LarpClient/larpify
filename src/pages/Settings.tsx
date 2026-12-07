@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useSettings, type Theme } from '@/stores/settings';
@@ -14,6 +14,14 @@ import { ThemePicker } from '@/theme/ThemePicker';
 import { getTheme } from '@/theme/themes';
 import { env, isTauri } from '@/lib/platform';
 import { APP_VERSION, useUpdater } from '@/services/updater';
+import {
+  completeSpotifyPlaybackWebLogin,
+  getSpotifyClientId,
+  getSpotifyRedirectUri,
+  isSpotifySignedIn,
+  loginSpotifyPlayback,
+  signOutSpotifyPlayback,
+} from '@/services/spotifyAuth';
 import type { ProviderId } from '@/core/types';
 
 const REGIONS = ['PL', 'US', 'GB', 'DE', 'FR', 'ES', 'IT', 'NL', 'SE', 'UA', 'CZ', 'BR', 'JP', 'KR', 'IN'];
@@ -37,6 +45,24 @@ export default function SettingsPage() {
   const sync = useSync();
   const fileRef = useRef<HTMLInputElement>(null);
   const lang = s.language;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [spConnected, setSpConnected] = useState(() => isSpotifySignedIn());
+  const [spBusy, setSpBusy] = useState(false);
+
+  useEffect(() => {
+    const code = searchParams.get('code');
+    if (!code) return;
+    setSearchParams({}, { replace: true });
+    setSpBusy(true);
+    void completeSpotifyPlaybackWebLogin(code)
+      .then(() => {
+        setSpConnected(true);
+        useUi.getState().toast(t('settings.spotifyConnected'), 'success');
+      })
+      .catch((e) => useUi.getState().toast(String((e as Error).message), 'error'))
+      .finally(() => setSpBusy(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const exportLibrary = () => {
     const { playlists, liked, albums, artists, history } = useLibrary.getState();
@@ -216,6 +242,56 @@ export default function SettingsPage() {
           <Row label={t('settings.apiKey')} hint={env.youtubeApiKey ? 'VITE_YOUTUBE_API_KEY is set in .env' : undefined}>
             <input type="password" autoComplete="off" className="input sm:!w-72" value={s.youtubeApiKey} placeholder={env.youtubeApiKey ? '••••••••' : 'AIza…'} onChange={(e) => s.set({ youtubeApiKey: e.target.value.trim() })} />
           </Row>
+        )}
+        {s.provider === 'spotify' && (
+          <>
+            <Row
+              label={t('settings.spotifyClientId')}
+              hint={t('settings.spotifyRedirect', { uri: getSpotifyRedirectUri() })}
+            >
+              <input
+                type="text"
+                autoComplete="off"
+                className="input sm:!w-72"
+                value={s.spotifyClientId}
+                placeholder={env.spotifyClientId ? '••••••••' : 'Spotify Client ID'}
+                onChange={(e) => s.set({ spotifyClientId: e.target.value.trim() })}
+              />
+            </Row>
+            <Row label={spConnected ? t('settings.spotifyConnected') : t('settings.spotifyConnect')}>
+              {spConnected ? (
+                <button
+                  type="button"
+                  onClick={() => { signOutSpotifyPlayback(); setSpConnected(false); }}
+                  className="chip flex items-center gap-2"
+                >
+                  <LogOut className="h-4 w-4" /> {t('settings.spotifyDisconnect')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={spBusy || !getSpotifyClientId()}
+                  onClick={async () => {
+                    setSpBusy(true);
+                    try {
+                      const done = await loginSpotifyPlayback();
+                      if (done) {
+                        setSpConnected(true);
+                        useUi.getState().toast(t('settings.spotifyConnected'), 'success');
+                      }
+                    } catch (e) {
+                      useUi.getState().toast(String((e as Error).message || e), 'error');
+                    } finally {
+                      setSpBusy(false);
+                    }
+                  }}
+                  className="btn-accent px-5 py-2 text-sm disabled:opacity-50"
+                >
+                  {t('settings.spotifyConnect')}
+                </button>
+              )}
+            </Row>
+          </>
         )}
         <Row label={t('settings.region')}>
           <select className="input !w-auto" value={s.region} onChange={(e) => s.set({ region: e.target.value })}>

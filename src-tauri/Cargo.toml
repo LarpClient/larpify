@@ -1,6 +1,6 @@
 [package]
 name = "larpify"
-version = "0.1.1"
+version = "0.1.2"
 description = "Larpify — Your music. Your rules."
 authors = ["Larpify"]
 license = "MIT"

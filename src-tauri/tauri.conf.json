@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Larpify",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "identifier": "app.larpify.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -32,13 +32,13 @@
     "security": {
       "csp": {
         "default-src": "'self'",
-        "script-src": "'self' https://www.youtube.com https://s.ytimg.com",
+        "script-src": "'self' https://www.youtube.com https://s.ytimg.com https://sdk.scdn.co",
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob: https://*.googleusercontent.com https://*.ggpht.com https://*.ytimg.com https://i.scdn.co https://*.spotifycdn.com https://mosaic.scdn.co",
         "font-src": "'self' data:",
-        "frame-src": "https://www.youtube.com https://www.youtube-nocookie.com",
-        "connect-src": "'self' ipc: http://ipc.localhost https://lrclib.net https://www.googleapis.com https://*.supabase.co wss://*.supabase.co https://accounts.spotify.com https://api.spotify.com https://api.listenbrainz.org https://ws.audioscrobbler.com https://api.github.com",
-        "media-src": "'self'"
+        "frame-src": "https://www.youtube.com https://www.youtube-nocookie.com https://sdk.scdn.co",
+        "connect-src": "'self' ipc: http://ipc.localhost https://lrclib.net https://www.googleapis.com https://*.supabase.co wss://*.supabase.co https://accounts.spotify.com https://api.spotify.com https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://api.listenbrainz.org https://ws.audioscrobbler.com https://api.github.com",
+        "media-src": "'self' https://*.scdn.co https://*.spotify.com blob:"
       }
     }
   },

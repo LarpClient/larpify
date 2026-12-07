@@ -52,11 +52,13 @@ export function RightPanel() {
                     <Link to={`/album/${track.album.id}`} className="mt-1 block truncate text-sm text-[var(--fg-subtle)] hover:underline">{track.album.name}</Link>
                   )}
                 </div>
-                <div>
-                  <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('player.video')}</div>
-                  <VideoSlot priority={2} className="aspect-video w-full" />
-                  <p className="mt-1.5 text-[11px] text-[var(--fg-subtle)]">{t('player.ytNotice')}</p>
-                </div>
+                {track.source.kind === 'youtube' && (
+                  <div>
+                    <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('player.video')}</div>
+                    <VideoSlot priority={2} className="aspect-video w-full" />
+                    <p className="mt-1.5 text-[11px] text-[var(--fg-subtle)]">{t('player.ytNotice')}</p>
+                  </div>
+                )}
               </>
             ) : (
               <p className="py-10 text-center text-sm text-[var(--fg-muted)]">{t('player.nothing')}</p>
@@ -64,7 +66,7 @@ export function RightPanel() {
           </div>
         )}
       </div>
-      {panel !== 'nowPlaying' && track && !videoDockedLeft && (
+      {panel !== 'nowPlaying' && track && track.source.kind === 'youtube' && !videoDockedLeft && (
         <div className="border-t border-[var(--border)] p-3">
           <VideoSlot priority={2} className="h-[200px] w-full" />
         </div>

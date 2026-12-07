@@ -1,6 +1,6 @@
 /** Provider-agnostic domain model used everywhere in Larpify. */
 
-export type ProviderId = 'ytmusic' | 'youtube-data';
+export type ProviderId = 'ytmusic' | 'youtube-data' | 'spotify';
 
 export interface ArtistRef {
   id?: string;
@@ -12,11 +12,10 @@ export interface AlbumRef {
   name: string;
 }
 
-/** How a track is actually played. All current providers resolve to a YouTube video. */
-export interface PlaybackSource {
-  kind: 'youtube';
-  videoId: string;
-}
+/** How a track is actually played. */
+export type PlaybackSource =
+  | { kind: 'youtube'; videoId: string }
+  | { kind: 'spotify'; uri: string };
 
 export interface Track {
   /** Stable Larpify id: `${provider}:${externalId}` */

@@ -235,6 +235,71 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+#[tauri::command]
+async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
+    let parsed = reqwest::Url::parse(&auth_url).map_err(|e| format!("invalid url: {e}"))?;
+    if parsed.scheme() != "https" || parsed.host_str() != Some("accounts.spotify.com") {
+        return Err("invalid spotify auth url".into());
+    }
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:43821")
+        .map_err(|e| format!("cannot bind loopback port 43821: {e}"))?;
+    listener.set_nonblocking(false).ok();
+
+    // Open system browser to Spotify login.
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", &auth_url])
+            .spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(&auth_url).spawn();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(&auth_url).spawn();
+    }
+
+    // Wait for the single OAuth callback in a blocking thread so we don't stall tokio.
+    tokio::task::spawn_blocking(move || -> Result<String, String> {
+        use std::io::{Read, Write};
+        let (mut stream, _) = listener.accept().map_err(|e| format!("accept failed: {e}"))?;
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+        let mut buf = [0u8; 4096];
+        let n = stream.read(&mut buf).map_err(|e| format!("read failed: {e}"))?;
+        let req = String::from_utf8_lossy(&buf[..n]);
+        let first_line = req.lines().next().unwrap_or("");
+        let path = first_line.split_whitespace().nth(1).unwrap_or("");
+        let full = reqwest::Url::parse(&format!("http://127.0.0.1:43821{path}"))
+            .map_err(|e| format!("parse callback failed: {e}"))?;
+        let code = full.query_pairs().find(|(k, _)| k == "code").map(|(_, v)| v.into_owned());
+        let err = full.query_pairs().find(|(k, _)| k == "error").map(|(_, v)| v.into_owned());
+
+        let html = if code.is_some() {
+            "<html><body style='background:#07080a;color:#f3f5f0;font-family:sans-serif;display:flex;height:100vh;align-items:center;justify-content:center;margin:0'><h2>✓ Połączono ze Spotify! Możesz zamknąć tę kartę i wrócić do Larpify.</h2></body></html>"
+        } else {
+            "<html><body style='background:#07080a;color:#f87171;font-family:sans-serif;display:flex;height:100vh;align-items:center;justify-content:center;margin:0'><h2>Logowanie Spotify anulowane lub nieudane.</h2></body></html>"
+        };
+        let resp = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            html.len(),
+            html
+        );
+        let _ = stream.write_all(resp.as_bytes());
+        let _ = stream.flush();
+
+        if let Some(c) = code {
+            Ok(c)
+        } else {
+            Err(err.unwrap_or_else(|| "missing authorization code".into()))
+        }
+    })
+    .await
+    .map_err(|e| format!("oauth task failed: {e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -244,7 +309,8 @@ pub fn run() {
             set_tray_tooltip,
             set_global_shortcuts,
             set_discord_presence,
-            download_and_install_update
+            download_and_install_update,
+            spotify_oauth_listen
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

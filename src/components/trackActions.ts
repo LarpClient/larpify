@@ -24,9 +24,13 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
   const artist = track.artists.find((a) => a.id);
   if (artist?.id && track.provider === 'ytmusic') items.push({ label: t('common.goToArtist'), icon: UserRound, onClick: () => navigate(`/artist/${artist.id}`) });
   if (track.album?.id) items.push({ label: t('common.goToAlbum'), icon: Disc3, onClick: () => navigate(`/album/${track.album!.id}`) });
+  const shareUrl =
+    track.source.kind === 'spotify'
+      ? `https://open.spotify.com/track/${track.externalId}`
+      : `https://music.youtube.com/watch?v=${track.source.videoId}`;
   items.push({
     label: t('common.copyLink'), icon: Link2,
-    onClick: () => void navigator.clipboard?.writeText(`https://music.youtube.com/watch?v=${track.source.videoId}`).then(() => ui.toast(t('common.copied'))),
+    onClick: () => void navigator.clipboard?.writeText(shareUrl).then(() => ui.toast(t('common.copied'))),
   });
   if (extra?.onRemove) items.push({ label: t('common.removeFromPlaylist'), icon: Trash2, onClick: extra.onRemove, danger: true, divider: true });
   return items;

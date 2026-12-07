@@ -11,6 +11,7 @@ export interface SettingsState {
   language: 'pl' | 'en';
   provider: ProviderId;
   youtubeApiKey: string;
+  spotifyClientId: string;
   region: string;
   autoplay: boolean;
   visualizer: boolean;
@@ -45,6 +46,7 @@ export const useSettings = create<SettingsState>()(
       language: defaultLang(),
       provider: 'ytmusic',
       youtubeApiKey: '',
+      spotifyClientId: '',
       region: defaultLang() === 'pl' ? 'PL' : 'US',
       autoplay: true,
       visualizer: true,
