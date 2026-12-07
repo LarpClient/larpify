@@ -19,7 +19,9 @@ export function RightPanel() {
   const track = usePlayer((s) => s.queue[s.index]);
   const dockVideo = useSettings((s) => s.dockVideoInSidebar);
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
-  const videoDockedLeft = dockVideo && !sidebarCollapsed;
+  const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
+  const videoDockedLeft = dockVideo && !sidebarCollapsed && !isSpotifyProvider;
+  const showRightVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider && !videoDockedLeft;
   const color = useDominantColor(track?.artwork);
   if (!panel) return null;
   const tabs: Array<{ id: Exclude<Panel, null>; label: string; icon: typeof ListMusic }> = [
@@ -52,7 +54,7 @@ export function RightPanel() {
                     <Link to={`/album/${track.album.id}`} className="mt-1 block truncate text-sm text-[var(--fg-subtle)] hover:underline">{track.album.name}</Link>
                   )}
                 </div>
-                {track.source.kind === 'youtube' && (
+                {showRightVideo && (
                   <div>
                     <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('player.video')}</div>
                     <VideoSlot priority={2} className="aspect-video w-full" />
@@ -66,7 +68,7 @@ export function RightPanel() {
           </div>
         )}
       </div>
-      {panel !== 'nowPlaying' && track && track.source.kind === 'youtube' && !videoDockedLeft && (
+      {panel !== 'nowPlaying' && showRightVideo && (
         <div className="border-t border-[var(--border)] p-3">
           <VideoSlot priority={2} className="h-[200px] w-full" />
         </div>

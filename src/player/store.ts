@@ -10,6 +10,8 @@ import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { currentProvider } from '@/services/provider';
 import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
+import { isSpotifySignedIn } from '@/services/spotifyAuth';
+import { getProvider } from '@/providers/registry';
 import { scrobbleNowPlaying, scrobbleTrack } from '@/services/scrobble';
 import { translate } from '@/i18n';
 import { artistNames, artworkUrl } from '@/lib/utils';
@@ -81,6 +83,7 @@ let listenTrack: Track | undefined;
 let listenStartedAt = 0;
 let lastTick = 0;
 const triedSources = new Map<string, Set<string>>();
+const spotifyUriCache = new Map<string, string | null>();
 
 function commitListen() {
   if (listenTrack) {
@@ -108,10 +111,55 @@ export const usePlayer = create<PlayerState>()(
         useClock.setState({ position: startSec, duration: track.durationSec ?? 0 });
         listenTrack = track;
         listenStartedAt = Date.now();
-        engine.load(track.source, { autoplay, startSec });
-        engine.setPlaybackRate(get().playbackRate);
         updateMediaSession(track);
         if (autoplay) scrobbleNowPlaying(track);
+
+        // If Spotify provider is active and signed in, auto-resolve legacy YouTube playlist tracks to Spotify!
+        if (track.source.kind === 'youtube' && useSettings.getState().provider === 'spotify' && isSpotifySignedIn()) {
+          const cached = spotifyUriCache.get(track.id);
+          if (cached) {
+            const spSource = { kind: 'spotify' as const, uri: cached };
+            const q = get().queue.slice();
+            q[index] = { ...track, source: spSource };
+            set({ queue: q });
+            engine.load(spSource, { autoplay, startSec });
+            void maybeExtendWithRadio();
+            return;
+          }
+          if (cached === undefined) {
+            void (async () => {
+              try {
+                const sp = getProvider({ id: 'spotify' });
+                const qText = `${artistNames(track.artists)} ${track.title}`.trim();
+                const hits = await sp.searchTracks(qText, 3);
+                const hit = hits.find((h) => h.source.kind === 'spotify');
+                const uri = hit && hit.source.kind === 'spotify' ? hit.source.uri : null;
+                spotifyUriCache.set(track.id, uri);
+                if (get().current()?.id !== track.id) return;
+                if (uri) {
+                  const spSource = { kind: 'spotify' as const, uri };
+                  const q = get().queue.slice();
+                  q[get().index] = { ...track, source: spSource };
+                  set({ queue: q });
+                  engine.load(spSource, { autoplay, startSec });
+                } else {
+                  engine.load(track.source, { autoplay, startSec });
+                  engine.setPlaybackRate(get().playbackRate);
+                }
+              } catch {
+                if (get().current()?.id === track.id) {
+                  engine.load(track.source, { autoplay, startSec });
+                  engine.setPlaybackRate(get().playbackRate);
+                }
+              }
+            })();
+            void maybeExtendWithRadio();
+            return;
+          }
+        }
+
+        engine.load(track.source, { autoplay, startSec });
+        engine.setPlaybackRate(get().playbackRate);
         void maybeExtendWithRadio();
       };
 

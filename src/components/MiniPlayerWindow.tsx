@@ -3,6 +3,7 @@ import { Maximize2, Heart, X } from 'lucide-react';
 import { useUi } from '@/stores/ui';
 import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
+import { useSettings } from '@/stores/settings';
 import { useT } from '@/i18n';
 import { isTauri } from '@/lib/platform';
 import { Artwork } from './Artwork';
@@ -19,6 +20,7 @@ export function MiniPlayerWindow() {
   const mini = useUi((s) => s.miniMode);
   const setMini = useUi((s) => s.setMiniMode);
   const track = usePlayer((s) => s.queue[s.index]);
+  const showVideo = !!track && track.source.kind === 'youtube' && useSettings((s) => s.provider !== 'spotify');
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
   const toggleLike = useLibrary((s) => s.toggleLike);
   const prevGeom = useRef<{ width: number; height: number; maximized: boolean } | null>(null);
@@ -98,7 +100,7 @@ export function MiniPlayerWindow() {
                 <Heart className="h-4 w-4" fill={liked ? 'currentColor' : 'none'} />
               </button>
             </div>
-            <VideoSlot priority={8} className="h-[200px] w-full shrink-0 rounded-lg" />
+            {showVideo && <VideoSlot priority={8} className="h-[200px] w-full shrink-0 rounded-lg" />}
             <div className="space-y-1">
               <ProgressBar />
               <div className="flex items-center justify-between gap-2">

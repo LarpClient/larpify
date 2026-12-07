@@ -4,6 +4,7 @@ import { ChevronDown, Heart, ListMusic, MicVocal, MonitorPlay, Image as ImageIco
 import { useUi } from '@/stores/ui';
 import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
+import { useSettings } from '@/stores/settings';
 import { useT } from '@/i18n';
 import { useDominantColor, useMediaQuery } from '@/lib/hooks';
 import { Artwork } from './Artwork';
@@ -22,6 +23,7 @@ export function FullscreenPlayer() {
   const open = useUi((s) => s.fullscreen);
   const setOpen = useUi((s) => s.setFullscreen);
   const track = usePlayer((s) => s.queue[s.index]);
+  const isYtVideo = !!track && track.source.kind === 'youtube' && useSettings((s) => s.provider !== 'spotify');
   const contextLabel = usePlayer((s) => s.contextLabel);
   const playing = usePlayer((s) => s.status === 'playing');
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
@@ -67,9 +69,11 @@ export function FullscreenPlayer() {
           <header className="relative z-10 flex items-center justify-between p-4 text-white">
             <button onClick={() => setOpen(false)} className="rounded-full p-2 hover:bg-white/10" aria-label={t('common.close')}><ChevronDown className="h-6 w-6" /></button>
             <div className="text-center text-xs uppercase tracking-[0.2em] text-white/70">{contextLabel ?? 'larpify.'}</div>
-            <button onClick={() => setShowVideo((v) => !v)} className="hidden lg:flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20" aria-pressed={showVideo}>
-              {showVideo ? <ImageIcon className="h-4 w-4" /> : <MonitorPlay className="h-4 w-4" />} {showVideo ? t('common.artwork') : t('player.video')}
-            </button>
+            {isYtVideo ? (
+              <button onClick={() => setShowVideo((v) => !v)} className="hidden lg:flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20" aria-pressed={showVideo}>
+                {showVideo ? <ImageIcon className="h-4 w-4" /> : <MonitorPlay className="h-4 w-4" />} {showVideo ? t('common.artwork') : t('player.video')}
+              </button>
+            ) : <div className="w-10" />}
           </header>
 
           {!wide && (
@@ -86,7 +90,7 @@ export function FullscreenPlayer() {
             {(wide || mobileTab === 'player') && (
               <div className="flex min-h-0 flex-col items-center justify-center gap-6">
                 <div className="relative w-full max-w-[min(60vh,520px)]">
-                  {showVideo || !wide ? (
+                  {isYtVideo && (showVideo || !wide) ? (
                     <VideoSlot priority={11} className="aspect-video w-full shadow-2xl" />
                   ) : (
                     <motion.div key={track?.id} initial={{ scale: 0.94, opacity: 0 }} animate={{ scale: playing ? 1 : 0.94, opacity: 1 }} transition={{ type: 'spring', stiffness: 120, damping: 18 }}>
@@ -130,12 +134,12 @@ export function FullscreenPlayer() {
                     <div className="scroll-area h-full"><QueueList /></div>
                   )}
                 </div>
-                {!wide && (
+                {!wide && isYtVideo && (
                   <div className="border-t border-white/10 p-3">
                     <VideoSlot priority={10} className="h-[200px] w-full" />
                   </div>
                 )}
-                {wide && !showVideo && (
+                {wide && !showVideo && isYtVideo && (
                   <div className="flex items-center gap-3 border-t border-white/10 p-3">
                     <VideoSlot priority={10} className="h-[200px] w-[356px] shrink-0" />
                     <p className="text-xs text-white/50">{t('player.ytNotice')}</p>

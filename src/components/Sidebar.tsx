@@ -37,6 +37,7 @@ export function Sidebar() {
 
   const collapsed = useSettings((s) => s.sidebarCollapsed);
   const dockVideo = useSettings((s) => s.dockVideoInSidebar);
+  const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
   const pinnedIds = useSettings((s) => s.pinnedPlaylistIds);
   const togglePin = useSettings((s) => s.togglePinPlaylist);
   const setSettings = useSettings((s) => s.set);
@@ -216,7 +217,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      {!collapsed && dockVideo && hasTrack && (
+      {!collapsed && dockVideo && hasTrack && !isSpotifyProvider && (
         <div className="card shrink-0 overflow-hidden p-2">
           <VideoSlot priority={3} className="h-[200px] w-full rounded-lg" />
         </div>
