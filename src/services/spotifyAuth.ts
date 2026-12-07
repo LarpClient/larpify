@@ -46,8 +46,8 @@ export function getSpotifyClientId(): string {
   return (useSettings.getState().spotifyClientId || env.spotifyClientId || '').trim();
 }
 
-export function getSpotifyRedirectUri(): string {
-  return isTauri() ? TAURI_SPOTIFY_REDIRECT : `${window.location.origin}/settings`;
+export function getSpotifyRedirectUri(webPath = '/settings'): string {
+  return isTauri() ? TAURI_SPOTIFY_REDIRECT : `${window.location.origin}${webPath}`;
 }
 
 export function isSpotifySignedIn(): boolean {
@@ -120,13 +120,13 @@ async function exchangeCode(clientId: string, code: string, verifier: string, re
  * - On desktop (Tauri): opens system browser & listens on 127.0.0.1:43821/callback via Rust.
  * - On web: redirects to Spotify and completes on return to /settings?code=...
  */
-export async function loginSpotifyPlayback(): Promise<boolean> {
+export async function loginSpotifyPlayback(webPath = '/settings'): Promise<boolean> {
   const clientId = getSpotifyClientId();
   if (!clientId) throw new Error('Missing Spotify Client ID');
 
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-  const redirectUri = getSpotifyRedirectUri();
+  const redirectUri = getSpotifyRedirectUri(webPath);
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -150,11 +150,11 @@ export async function loginSpotifyPlayback(): Promise<boolean> {
   return false;
 }
 
-/** Completes the web OAuth redirect when returning to /settings?code=... */
-export async function completeSpotifyPlaybackWebLogin(code: string): Promise<void> {
+/** Completes the web OAuth redirect when returning to /settings?code=... or /import?code=... */
+export async function completeSpotifyPlaybackWebLogin(code: string, webPath = '/settings'): Promise<void> {
   const verifier = sessionStorage.getItem(VERIFIER_KEY);
   const clientId = getSpotifyClientId();
   if (!verifier || !clientId) throw new Error('Missing PKCE verifier or Client ID');
   sessionStorage.removeItem(VERIFIER_KEY);
-  await exchangeCode(clientId, code, verifier, getSpotifyRedirectUri());
+  await exchangeCode(clientId, code, verifier, getSpotifyRedirectUri(webPath));
 }

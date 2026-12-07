@@ -1,69 +1,364 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Upload, FileText, Link2, LogOut, Check } from 'lucide-react';
+import {
+  Upload, FileText, Link2, LogOut, Check, Heart, RefreshCw, Search, X, CheckSquare, Square, Layers, AlertCircle,
+} from 'lucide-react';
 import { useT, errorKey } from '@/i18n';
 import { useProvider } from '@/services/provider';
 import { useLibrary } from '@/stores/library';
+import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import {
   completeSpotifyLogin, fetchSpotifyTracks, listSpotifyPlaylists, matchAll, spotifyConfigured, spotifySignOut,
   spotifyToken, startSpotifyLogin, tracksFromCsv, tracksFromText, type ExternalTrack, type SpotifyPlaylistSummary,
 } from '@/services/spotifyImport';
+import { getSpotifyRedirectUri } from '@/services/spotifyAuth';
 import { Artwork } from '@/components/Artwork';
 import { Spinner } from '@/components/States';
-import { isTauri } from '@/lib/platform';
+import { cn } from '@/lib/utils';
+import type { Track } from '@/core/types';
+
+interface ImportProgress {
+  itemIndex: number;
+  itemTotal: number;
+  itemName: string;
+  phase: 'fetching' | 'matching';
+  done: number;
+  total: number;
+}
+
+interface ImportedEntry {
+  kind: 'liked' | 'playlist';
+  id?: string;
+  name: string;
+  image?: string;
+  matched: number;
+  added?: number;
+  total: number;
+  unmatched: ExternalTrack[];
+}
+
+interface BatchSummary {
+  entries: ImportedEntry[];
+  cancelled?: boolean;
+}
+
+type RowStatus = 'idle' | 'pending' | 'active' | 'done' | 'error';
 
 export default function ImportPage() {
   const t = useT();
   const provider = useProvider();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [token, setToken] = useState(spotifyToken());
+  const spotifyClientId = useSettings((s) => s.spotifyClientId);
+  const setSettings = useSettings((s) => s.set);
+
+  const [connected, setConnected] = useState(() => !!spotifyToken());
+  const [connecting, setConnecting] = useState(false);
   const [playlists, setPlaylists] = useState<SpotifyPlaylistSummary[] | null>(null);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [result, setResult] = useState<{ id: string; name: string; matched: number; total: number; unmatched: ExternalTrack[] } | null>(null);
+  const [loadingList, setLoadingList] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [playlistFilter, setPlaylistFilter] = useState('');
+  const [rowStatus, setRowStatus] = useState<Record<string, RowStatus>>({});
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
+  const [summary, setSummary] = useState<BatchSummary | null>(null);
   const [text, setText] = useState('');
   const [textName, setTextName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  // OAuth redirect back from Spotify
+  const hasClientId = spotifyConfigured() || Boolean(spotifyClientId.trim());
+
+  const loadPlaylists = useCallback(async () => {
+    setLoadingList(true);
+    setError(null);
+    try {
+      const list = await listSpotifyPlaylists();
+      setPlaylists(list);
+      setSelectedIds((prev) => {
+        const valid = new Set(list.map((p) => p.id));
+        const kept = new Set([...prev].filter((id) => valid.has(id)));
+        return kept;
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/expired|401/i.test(msg)) {
+        spotifySignOut();
+        setConnected(false);
+        setPlaylists(null);
+      }
+      setError(msg);
+    } finally {
+      setLoadingList(false);
+    }
+  }, []);
+
+  // OAuth redirect back from Spotify (Web mode)
   useEffect(() => {
     const code = params.get('code');
     if (!code) return;
     setParams({}, { replace: true });
-    completeSpotifyLogin(code).then(() => setToken(spotifyToken())).catch((e) => setError(String(e.message ?? e)));
+    completeSpotifyLogin(code)
+      .then(() => setConnected(true))
+      .catch((e) => setError(String(e.message ?? e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (!token) return;
-    listSpotifyPlaylists().then(setPlaylists).catch((e) => setError(String(e.message ?? e)));
-  }, [token]);
+    if (!connected) return;
+    void loadPlaylists();
+  }, [connected, loadPlaylists]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const runImport = async (name: string, source: 'spotify' | 'csv' | 'text', load: () => Promise<ExternalTrack[]>) => {
+  const handleConnect = async () => {
     setError(null);
-    setResult(null);
+    setConnecting(true);
+    try {
+      const done = await startSpotifyLogin();
+      if (done) setConnected(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setConnecting(false);
+    }
+  };
+
+  const handleDisconnect = () => {
+    abortRef.current?.abort();
+    spotifySignOut();
+    setConnected(false);
+    setPlaylists(null);
+    setSelectedIds(new Set());
+    setRowStatus({});
+  };
+
+  const visiblePlaylists = useMemo(() => {
+    if (!playlists) return [];
+    const q = playlistFilter.trim().toLowerCase();
+    if (!q) return playlists;
+    return playlists.filter((p) => (p.isLiked ? t('nav.liked') : p.name).toLowerCase().includes(q));
+  }, [playlists, playlistFilter, t]);
+
+  const allVisibleSelected =
+    visiblePlaylists.length > 0 && visiblePlaylists.every((p) => selectedIds.has(p.id));
+
+  const toggleItem = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (!visiblePlaylists.length) return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const p of visiblePlaylists) next.delete(p.id);
+      } else {
+        for (const p of visiblePlaylists) next.add(p.id);
+      }
+      return next;
+    });
+  };
+
+  const runSpotifyBatch = async (targets: SpotifyPlaylistSummary[]) => {
+    if (!targets.length) return;
+    setError(null);
+    setSummary(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const initialStatuses: Record<string, RowStatus> = {};
+    for (const item of targets) initialStatuses[item.id] = 'pending';
+    setRowStatus(initialStatuses);
+
+    const cache = new Map<string, Track | null>();
+    const entries: ImportedEntry[] = [];
+    let cancelled = false;
+
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        if (controller.signal.aborted) {
+          cancelled = true;
+          break;
+        }
+        const item = targets[i];
+        const displayName = item.isLiked ? t('nav.liked') : item.name;
+        setRowStatus((prev) => ({ ...prev, [item.id]: 'active' }));
+        setProgress({
+          itemIndex: i + 1,
+          itemTotal: targets.length,
+          itemName: displayName,
+          phase: 'fetching',
+          done: 0,
+          total: Math.max(1, item.total > 0 ? item.total : 1),
+        });
+
+        try {
+          const ext = await fetchSpotifyTracks(item.id, controller.signal, (fetched, total) => {
+            setProgress({
+              itemIndex: i + 1,
+              itemTotal: targets.length,
+              itemName: displayName,
+              phase: 'fetching',
+              done: fetched,
+              total: Math.max(fetched, total),
+            });
+          });
+
+          if (controller.signal.aborted) {
+            cancelled = true;
+            break;
+          }
+
+          if (!ext.length) {
+            setRowStatus((prev) => ({ ...prev, [item.id]: 'done' }));
+            entries.push({
+              kind: item.isLiked ? 'liked' : 'playlist',
+              name: displayName,
+              image: item.image,
+              matched: 0,
+              added: item.isLiked ? 0 : undefined,
+              total: 0,
+              unmatched: [],
+            });
+            continue;
+          }
+
+          setProgress({
+            itemIndex: i + 1,
+            itemTotal: targets.length,
+            itemName: displayName,
+            phase: 'matching',
+            done: 0,
+            total: ext.length,
+          });
+
+          const { matched, unmatched } = await matchAll(
+            provider,
+            ext,
+            (done, total) =>
+              setProgress({
+                itemIndex: i + 1,
+                itemTotal: targets.length,
+                itemName: displayName,
+                phase: 'matching',
+                done,
+                total,
+              }),
+            controller.signal,
+            3,
+            cache,
+          );
+
+          if (controller.signal.aborted && !matched.length) {
+            cancelled = true;
+            break;
+          }
+
+          if (item.isLiked) {
+            const added = useLibrary.getState().setLikedMany(matched, true);
+            entries.push({
+              kind: 'liked',
+              name: displayName,
+              matched: matched.length,
+              added,
+              total: ext.length,
+              unmatched,
+            });
+          } else {
+            const created = useLibrary.getState().createPlaylist(item.name, matched, {
+              importedFrom: 'spotify',
+              coverUrl: item.image,
+              description: item.description,
+            });
+            entries.push({
+              kind: 'playlist',
+              id: created.id,
+              name: created.name,
+              image: created.coverUrl,
+              matched: matched.length,
+              total: ext.length,
+              unmatched,
+            });
+          }
+
+          setRowStatus((prev) => ({ ...prev, [item.id]: 'done' }));
+          if (controller.signal.aborted) {
+            cancelled = true;
+            break;
+          }
+        } catch (err) {
+          if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+            cancelled = true;
+            break;
+          }
+          setRowStatus((prev) => ({ ...prev, [item.id]: 'error' }));
+          setError(`${displayName}: ${err instanceof Error ? err.message : t(errorKey(err))}`);
+        }
+      }
+
+      if (entries.length > 0 || cancelled) {
+        setSummary({ entries, cancelled });
+        const totalMatched = entries.reduce((sum, e) => sum + e.matched, 0);
+        const totalSongs = entries.reduce((sum, e) => sum + e.total, 0);
+        if (cancelled) {
+          useUi.getState().toast(t('import.cancelled'), 'info');
+        } else if (entries.length === 1 && entries[0].kind === 'playlist') {
+          useUi.getState().toast(t('import.done', { matched: totalMatched, total: totalSongs, name: entries[0].name }), 'success');
+        } else {
+          useUi.getState().toast(t('import.batchDone', { items: entries.length, matched: totalMatched, total: totalSongs }), 'success');
+        }
+      }
+    } finally {
+      setProgress(null);
+      abortRef.current = null;
+    }
+  };
+
+  const runSingleImport = async (name: string, source: 'csv' | 'text', load: () => Promise<ExternalTrack[]>) => {
+    setError(null);
+    setSummary(null);
     try {
       const ext = await load();
       if (!ext.length) throw new Error(t('search.noResults', { q: name }));
-      abortRef.current = new AbortController();
-      setProgress({ done: 0, total: ext.length });
-      const { matched, unmatched } = await matchAll(provider, ext, (done, total) => setProgress({ done, total }), abortRef.current.signal);
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setProgress({ itemIndex: 1, itemTotal: 1, itemName: name, phase: 'matching', done: 0, total: ext.length });
+      const { matched, unmatched } = await matchAll(
+        provider,
+        ext,
+        (done, total) => setProgress({ itemIndex: 1, itemTotal: 1, itemName: name, phase: 'matching', done, total }),
+        controller.signal,
+      );
       const p = useLibrary.getState().createPlaylist(name, matched, { importedFrom: source });
-      setResult({ id: p.id, name: p.name, matched: matched.length, total: ext.length, unmatched });
+      setSummary({
+        entries: [{ kind: 'playlist', id: p.id, name: p.name, matched: matched.length, total: ext.length, unmatched }],
+        cancelled: controller.signal.aborted,
+      });
       useUi.getState().toast(t('import.done', { matched: matched.length, total: ext.length, name: p.name }), 'success');
     } catch (e) {
       setError(e instanceof Error && !('code' in e) ? e.message : t(errorKey(e)));
     } finally {
       setProgress(null);
+      abortRef.current = null;
     }
   };
 
   const busy = progress !== null;
+  const selectedTargets = useMemo(
+    () => (playlists ?? []).filter((p) => selectedIds.has(p.id)),
+    [playlists, selectedIds],
+  );
+  const allUnmatched = useMemo(
+    () => summary?.entries.flatMap((e) => e.unmatched) ?? [],
+    [summary],
+  );
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 pb-10 pt-6 sm:px-6">
@@ -73,58 +368,284 @@ export default function ImportPage() {
       </div>
 
       {progress && (
-        <div className="card p-5">
-          <div className="mb-2 flex items-center gap-3 text-sm"><Spinner className="h-4 w-4" /> {t('import.matching', progress)}</div>
+        <div className="card space-y-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-3 text-sm font-medium">
+              <Spinner className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                {progress.itemTotal > 1
+                  ? t('import.batchItem', { cur: progress.itemIndex, total: progress.itemTotal, name: progress.itemName })
+                  : progress.itemName}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => abortRef.current?.abort()}
+              className="btn-ghost px-3 py-1 text-xs font-semibold text-red-400"
+            >
+              {t('common.cancel')}
+            </button>
+          </div>
+          <div className="text-xs text-[var(--fg-muted)]">
+            {progress.phase === 'fetching'
+              ? t('import.fetching', { done: progress.done, total: progress.total })
+              : t('import.matching', { done: progress.done, total: progress.total })}
+          </div>
           <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
-            <div className="h-full bg-[var(--accent)] transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+            <div
+              className="h-full bg-[var(--accent)] transition-all"
+              style={{ width: `${progress.total > 0 ? Math.min(100, (progress.done / progress.total) * 100) : 0}%` }}
+            />
           </div>
         </div>
       )}
+
       {error && <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">{error}</div>}
-      {result && (
+
+      {summary && (
         <div className="card space-y-3 p-5">
-          <div className="flex items-center gap-2 font-semibold"><Check className="h-5 w-5 accent-text" /> {t('import.done', { matched: result.matched, total: result.total, name: result.name })}</div>
-          <button onClick={() => navigate(`/playlist/${result.id}`)} className="btn-accent px-5 py-2 text-sm">{t('import.open')}</button>
-          {result.unmatched.length > 0 && (
+          <div className="flex items-center gap-2 font-semibold">
+            <Check className="h-5 w-5 accent-text" />
+            {summary.cancelled
+              ? t('import.cancelled')
+              : summary.entries.length === 1 && summary.entries[0].kind === 'playlist'
+                ? t('import.done', {
+                    matched: summary.entries[0].matched,
+                    total: summary.entries[0].total,
+                    name: summary.entries[0].name,
+                  })
+                : t('import.batchDone', {
+                    items: summary.entries.length,
+                    matched: summary.entries.reduce((a, b) => a + b.matched, 0),
+                    total: summary.entries.reduce((a, b) => a + b.total, 0),
+                  })}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {summary.entries.map((entry, idx) =>
+              entry.kind === 'liked' ? (
+                <button
+                  key={`liked-${idx}`}
+                  type="button"
+                  onClick={() => navigate('/liked')}
+                  className="flex items-center gap-2 rounded-full bg-[var(--surface-2)] px-3.5 py-1.5 text-sm font-medium hover:bg-[var(--surface-hover)]"
+                >
+                  <Heart className="h-4 w-4 accent-text" fill="currentColor" />
+                  <span>{t('import.likedAdded', { added: entry.added ?? entry.matched, matched: entry.matched, total: entry.total })}</span>
+                </button>
+              ) : (
+                <button
+                  key={entry.id ?? idx}
+                  type="button"
+                  disabled={!entry.id}
+                  onClick={() => entry.id && navigate(`/playlist/${entry.id}`)}
+                  className="flex items-center gap-2 rounded-full bg-[var(--surface-2)] py-1 pl-1.5 pr-3.5 text-sm font-medium hover:bg-[var(--surface-hover)]"
+                >
+                  <Artwork src={entry.image} kind="playlist" size={64} className="h-6 w-6" rounded="rounded-full" />
+                  <span>{entry.name}</span>
+                  <span className="text-xs text-[var(--fg-muted)]">({entry.matched}/{entry.total})</span>
+                </button>
+              ),
+            )}
+          </div>
+          {allUnmatched.length > 0 && (
             <details className="text-sm text-[var(--fg-muted)]">
-              <summary className="cursor-pointer">{t('import.unmatched')} ({result.unmatched.length})</summary>
+              <summary className="cursor-pointer">{t('import.unmatched')} ({allUnmatched.length})</summary>
               <ul className="mt-2 max-h-48 space-y-0.5 overflow-auto">
-                {result.unmatched.map((u, i) => <li key={i}>{u.artists.join(', ')} — {u.title}</li>)}
+                {allUnmatched.map((u, i) => <li key={i}>{u.artists.join(', ')} — {u.title}</li>)}
               </ul>
             </details>
           )}
         </div>
       )}
 
-      <section className="card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 font-display text-lg font-bold"><Link2 className="h-5 w-5 text-[#1ed760]" /> Spotify</h2>
-            <p className="mt-1 text-sm text-[var(--fg-muted)]">{isTauri() ? t('import.spotifyDesktop') : spotifyConfigured() ? t('import.spotifyHint') : t('import.spotifyMissing')}</p>
+      <section className="card space-y-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+              <Link2 className="h-5 w-5 text-[#1ed760]" /> Spotify
+            </h2>
+            <p className="mt-1 text-sm text-[var(--fg-muted)]">{t('import.spotifyReady')}</p>
           </div>
-          {spotifyConfigured() && !isTauri() && (token ? (
-            <button onClick={() => { spotifySignOut(); setToken(null); setPlaylists(null); }} className="btn-ghost flex items-center gap-2 px-3 py-2 text-sm"><LogOut className="h-4 w-4" /> {t('import.signOut')}</button>
-          ) : (
-            <button onClick={() => void startSpotifyLogin()} className="rounded-full bg-[#1ed760] px-5 py-2 text-sm font-semibold text-black">{t('import.spotify')}</button>
-          ))}
-        </div>
-        {token && !playlists && <div className="mt-4"><Spinner /></div>}
-        {playlists && (
-          <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            {playlists.map((p) => (
+          <div className="flex items-center gap-2">
+            {connected ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy || loadingList}
+                  onClick={() => void loadPlaylists()}
+                  className="btn-ghost flex items-center gap-1.5 px-3 py-2 text-sm disabled:opacity-50"
+                >
+                  <RefreshCw className={cn('h-4 w-4', loadingList && 'animate-spin')} /> {t('import.refresh')}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleDisconnect}
+                  className="btn-ghost flex items-center gap-2 px-3 py-2 text-sm disabled:opacity-50"
+                >
+                  <LogOut className="h-4 w-4" /> {t('import.signOut')}
+                </button>
+              </>
+            ) : (
               <button
-                key={p.id}
-                disabled={busy}
-                onClick={() => runImport(p.name, 'spotify', () => fetchSpotifyTracks(p.id))}
-                className="flex items-center gap-3 rounded-lg bg-[var(--surface-2)] p-2 text-left hover:bg-[var(--surface-hover)] disabled:opacity-50"
+                type="button"
+                disabled={!hasClientId || connecting}
+                onClick={() => void handleConnect()}
+                className="flex items-center gap-2 rounded-full bg-[#1ed760] px-5 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
               >
-                <Artwork src={p.image} kind="playlist" size={120} className="h-12 w-12" rounded="rounded-md" />
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{p.name}</div>
-                  {p.total >= 0 && <div className="text-xs text-[var(--fg-muted)]">{t('common.songs', { n: p.total })}</div>}
-                </div>
+                {connecting && <Spinner className="h-4 w-4 !border-black/30 !border-t-black" />}
+                {connecting ? t('import.spotifyConnecting') : t('import.spotify')}
               </button>
-            ))}
+            )}
+          </div>
+        </div>
+
+        {!connected && (
+          <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-3.5">
+            <label className="block text-xs font-medium text-[var(--fg-muted)]">
+              {t('settings.spotifyClientId')}
+              <input
+                className="input mt-1 font-mono text-xs"
+                value={spotifyClientId}
+                onChange={(e) => setSettings({ spotifyClientId: e.target.value.trim() })}
+                placeholder="32-character Spotify Client ID"
+              />
+            </label>
+            <p className="text-xs text-[var(--fg-subtle)]">
+              {t('settings.spotifyRedirect', { uri: getSpotifyRedirectUri('/import') })}
+            </p>
+          </div>
+        )}
+
+        {connected && loadingList && !playlists && (
+          <div className="flex items-center gap-3 py-4 text-sm text-[var(--fg-muted)]">
+            <Spinner /> {t('common.loading')}
+          </div>
+        )}
+
+        {connected && playlists && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[var(--border)] py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy || !visiblePlaylists.length}
+                  onClick={toggleSelectAll}
+                  className="btn-ghost flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                >
+                  {allVisibleSelected ? <CheckSquare className="h-4 w-4 accent-text" /> : <Square className="h-4 w-4" />}
+                  {allVisibleSelected ? t('import.deselectAll') : t('import.selectAll')}
+                </button>
+                {selectedIds.size > 0 && (
+                  <span className="text-xs font-medium text-[var(--fg-muted)]">
+                    {t('import.selectedCount', { n: selectedIds.size })}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {playlists.length > 6 && (
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fg-subtle)]" />
+                    <input
+                      value={playlistFilter}
+                      onChange={(e) => setPlaylistFilter(e.target.value)}
+                      placeholder={t('import.filterPlaylists')}
+                      className="input !w-44 !rounded-full !py-1.5 !pl-8 !pr-7 text-xs"
+                    />
+                    {playlistFilter && (
+                      <button
+                        type="button"
+                        onClick={() => setPlaylistFilter('')}
+                        className="btn-ghost absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {selectedTargets.length > 0 ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void runSpotifyBatch(selectedTargets)}
+                    className="btn-accent flex items-center gap-2 px-4 py-1.5 text-sm font-semibold disabled:opacity-50"
+                  >
+                    <Layers className="h-4 w-4" />
+                    {t('import.importSelected', { n: selectedTargets.length })}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy || !playlists.length}
+                    onClick={() => {
+                      setSelectedIds(new Set(playlists.map((p) => p.id)));
+                      void runSpotifyBatch(playlists);
+                    }}
+                    className="btn-accent flex items-center gap-2 px-4 py-1.5 text-sm font-semibold disabled:opacity-50"
+                  >
+                    <Layers className="h-4 w-4" />
+                    {t('import.importAll', { n: playlists.length })}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              {visiblePlaylists.map((p) => {
+                const checked = selectedIds.has(p.id);
+                const status = rowStatus[p.id] ?? 'idle';
+                const title = p.isLiked ? t('nav.liked') : p.name;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => toggleItem(p.id)}
+                    aria-pressed={checked}
+                    className={cn(
+                      'flex items-center gap-3 rounded-xl border p-2.5 text-left transition-colors disabled:opacity-70',
+                      checked
+                        ? 'border-[var(--accent)] bg-[var(--surface-hover)]'
+                        : 'border-transparent bg-[var(--surface-2)] hover:bg-[var(--surface-hover)]',
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors',
+                        checked
+                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
+                          : 'border-[var(--fg-subtle)]/50 bg-transparent',
+                      )}
+                    >
+                      {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                    </span>
+
+                    {p.isLiked ? (
+                      <div className="liked-cover flex h-12 w-12 shrink-0 items-center justify-center rounded-md">
+                        <Heart className="h-5 w-5 text-black/80" fill="currentColor" />
+                      </div>
+                    ) : (
+                      <Artwork src={p.image} kind="playlist" size={120} className="h-12 w-12 shrink-0" rounded="rounded-md" />
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{title}</div>
+                      <div className="truncate text-xs text-[var(--fg-muted)]">
+                        {p.total >= 0 ? t('common.songs', { n: p.total }) : ''}
+                        {p.isLiked ? (p.total >= 0 ? ` · ${t('import.likedHint')}` : t('import.likedHint')) : ''}
+                      </div>
+                    </div>
+
+                    {status === 'active' && <Spinner className="h-4 w-4 shrink-0" />}
+                    {status === 'done' && <Check className="h-4 w-4 shrink-0 accent-text" />}
+                    {status === 'error' && <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </section>
@@ -140,7 +661,7 @@ export default function ImportPage() {
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (!f) return;
-            void runImport(f.name.replace(/\.csv$/i, ''), 'csv', async () => tracksFromCsv(await f.text()));
+            void runSingleImport(f.name.replace(/\.csv$/i, ''), 'csv', async () => tracksFromCsv(await f.text()));
             e.target.value = '';
           }}
         />
@@ -152,7 +673,7 @@ export default function ImportPage() {
         <p className="mt-1 text-sm text-[var(--fg-muted)]">{t('import.textHint')}</p>
         <input className="input mt-3" value={textName} onChange={(e) => setTextName(e.target.value)} placeholder={t('playlist.name')} aria-label={t('playlist.name')} maxLength={200} />
         <textarea className="input mt-3 min-h-36 font-mono text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder={'Daft Punk - Get Lucky\nDawid Podsiadło - Małomiasteczkowy'} />
-        <button disabled={busy || !text.trim()} onClick={() => runImport(textName.trim() || `Import ${new Date().toLocaleDateString()}`, 'text', async () => tracksFromText(text))} className="btn-accent mt-3 px-5 py-2 text-sm disabled:opacity-50">{t('import.start')}</button>
+        <button disabled={busy || !text.trim()} onClick={() => runSingleImport(textName.trim() || `Import ${new Date().toLocaleDateString()}`, 'text', async () => tracksFromText(text))} className="btn-accent mt-3 px-5 py-2 text-sm disabled:opacity-50">{t('import.start')}</button>
       </section>
     </div>
   );

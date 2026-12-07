@@ -149,16 +149,30 @@ export const useLibrary = create<LibraryState>()(
             if (!fresh.length) return 0;
             const nextIds = { ...ids };
             for (const t of fresh) nextIds[t.id] = true;
-            set({ liked: [...fresh.map((track) => ({ track, likedAt: at })), ...get().liked], likedIds: nextIds });
-            for (const track of fresh) op({ kind: 'like', track, at });
+            const patch: Partial<LibraryState> = {
+              liked: [...fresh.map((track) => ({ track, likedAt: at })), ...get().liked],
+              likedIds: nextIds,
+            };
+            if (isSyncConfigured()) {
+              const nextOut = [...get().outbox, ...fresh.map((track): SyncOp => ({ kind: 'like', track, at }))];
+              patch.outbox = nextOut.length > OUTBOX_LIMIT ? nextOut.slice(-OUTBOX_LIMIT) : nextOut;
+            }
+            set(patch);
             return fresh.length;
           }
           const drop = new Set(tracks.filter((t) => ids[t.id]).map((t) => t.id));
           if (!drop.size) return 0;
           const nextIds = { ...ids };
           for (const id of drop) delete nextIds[id];
-          set({ liked: get().liked.filter((l) => !drop.has(l.track.id)), likedIds: nextIds });
-          for (const trackId of drop) op({ kind: 'unlike', trackId, at });
+          const patch: Partial<LibraryState> = {
+            liked: get().liked.filter((l) => !drop.has(l.track.id)),
+            likedIds: nextIds,
+          };
+          if (isSyncConfigured()) {
+            const nextOut = [...get().outbox, ...[...drop].map((trackId): SyncOp => ({ kind: 'unlike', trackId, at }))];
+            patch.outbox = nextOut.length > OUTBOX_LIMIT ? nextOut.slice(-OUTBOX_LIMIT) : nextOut;
+          }
+          set(patch);
           return drop.size;
         },
         createPlaylist: (name, tracks = [], extra = {}) => {

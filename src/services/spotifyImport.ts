@@ -1,10 +1,24 @@
 import type { Track } from '@/core/types';
 import type { MusicProvider } from '@/providers/types';
 import { normalizeText, similarity } from '@/lib/utils';
-import { env } from '@/lib/platform';
+import {
+  completeSpotifyPlaybackWebLogin,
+  getSpotifyAccessToken,
+  getSpotifyClientId,
+  isSpotifySignedIn,
+  loginSpotifyPlayback,
+  signOutSpotifyPlayback,
+} from './spotifyAuth';
 
 /** A song as described by an external service, before catalog matching. */
-export interface ExternalTrack { title: string; artists: string[]; album?: string; durationMs?: number }
+export interface ExternalTrack {
+  title: string;
+  artists: string[];
+  album?: string;
+  durationMs?: number;
+  /** When imported directly from Spotify Web API, preserves the exact Spotify track for instant matching. */
+  spotifyTrack?: Track;
+}
 
 // ── Matching ───────────────────────────────────────────────────────────────
 export function scoreCandidate(src: ExternalTrack, c: Track): number {
@@ -20,10 +34,18 @@ export function scoreCandidate(src: ExternalTrack, c: Track): number {
 }
 
 export async function matchTrack(provider: MusicProvider, src: ExternalTrack): Promise<Track | null> {
+  if (provider.id === 'spotify' && src.spotifyTrack) {
+    return src.spotifyTrack;
+  }
   const q = `${src.artists[0] ?? ''} ${src.title}`.trim();
   const candidates = await provider.searchTracks(q, 8);
   const best = candidates.map((c) => ({ c, s: scoreCandidate(src, c) })).sort((x, y) => y.s - x.s)[0];
   return best && best.s >= 0.55 ? best.c : null;
+}
+
+function matchCacheKey(src: ExternalTrack): string {
+  if (src.spotifyTrack?.externalId) return `sp:${src.spotifyTrack.externalId}`;
+  return `${normalizeText(src.artists[0] ?? '')}::${normalizeText(src.title)}`;
 }
 
 export async function matchAll(
@@ -32,17 +54,43 @@ export async function matchAll(
   onProgress: (done: number, total: number) => void,
   signal?: AbortSignal,
   concurrency = 3,
+  cache?: Map<string, Track | null>,
 ): Promise<{ matched: Track[]; unmatched: ExternalTrack[] }> {
   const results: Array<Track | null> = new Array(tracks.length).fill(null);
+
+  // Instant path when the active provider is Spotify and all tracks already carry Spotify metadata.
+  if (provider.id === 'spotify' && tracks.every((t) => !!t.spotifyTrack)) {
+    const matched: Track[] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < tracks.length; i++) {
+      if (signal?.aborted) break;
+      const tr = tracks[i].spotifyTrack!;
+      if (!seen.has(tr.id)) {
+        seen.add(tr.id);
+        matched.push(tr);
+      }
+    }
+    onProgress(tracks.length, tracks.length);
+    return { matched, unmatched: [] };
+  }
+
   let next = 0;
   let done = 0;
   const worker = async () => {
     while (next < tracks.length && !signal?.aborted) {
       const i = next++;
-      try {
-        results[i] = await matchTrack(provider, tracks[i]);
-      } catch {
-        results[i] = null;
+      const src = tracks[i];
+      const key = cache ? matchCacheKey(src) : '';
+      if (cache && cache.has(key)) {
+        results[i] = cache.get(key) ?? null;
+      } else {
+        try {
+          const hit = await matchTrack(provider, src);
+          results[i] = hit;
+          if (cache) cache.set(key, hit);
+        } catch {
+          results[i] = null;
+        }
       }
       onProgress(++done, tracks.length);
     }
@@ -111,92 +159,218 @@ export function tracksFromText(text: string): ExternalTrack[] {
   });
 }
 
-// ── Spotify Web API (Authorization Code + PKCE, no client secret) ─────────
-const SP_TOKEN_KEY = 'larpify.spotify.token';
-const SP_VERIFIER_KEY = 'larpify.spotify.verifier';
+// ── Spotify Web API (unified desktop + web PKCE via spotifyAuth.ts) ───────
+const LEGACY_TOKEN_KEY = 'larpify.spotify.token';
 
-export const spotifyConfigured = () => !!env.spotifyClientId;
-const redirectUri = () => `${window.location.origin}/import`;
-
-function b64url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export async function startSpotifyLogin(): Promise<void> {
-  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
-  const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-  sessionStorage.setItem(SP_VERIFIER_KEY, verifier);
-  const p = new URLSearchParams({
-    client_id: env.spotifyClientId!, response_type: 'code', redirect_uri: redirectUri(),
-    code_challenge_method: 'S256', code_challenge: challenge,
-    scope: 'playlist-read-private playlist-read-collaborative user-library-read',
-  });
-  window.location.assign(`https://accounts.spotify.com/authorize?${p}`);
-}
-
-export async function completeSpotifyLogin(code: string): Promise<void> {
-  const verifier = sessionStorage.getItem(SP_VERIFIER_KEY);
-  if (!verifier) throw new Error('Missing PKCE verifier');
-  const res = await fetch('https://accounts.spotify.com/api/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: env.spotifyClientId!, grant_type: 'authorization_code', code, redirect_uri: redirectUri(), code_verifier: verifier }),
-  });
-  if (!res.ok) throw new Error(`Spotify token error ${res.status}`);
-  const json = await res.json();
-  sessionStorage.removeItem(SP_VERIFIER_KEY);
-  sessionStorage.setItem(SP_TOKEN_KEY, JSON.stringify({ token: json.access_token, exp: Date.now() + json.expires_in * 1000 }));
-}
+export const spotifyConfigured = () => Boolean(getSpotifyClientId());
 
 export function spotifyToken(): string | null {
+  if (isSpotifySignedIn()) return 'connected';
   try {
-    const v = JSON.parse(sessionStorage.getItem(SP_TOKEN_KEY) ?? 'null');
+    const v = JSON.parse(sessionStorage.getItem(LEGACY_TOKEN_KEY) ?? 'null');
     return v && v.exp > Date.now() + 30_000 ? v.token : null;
   } catch {
     return null;
   }
 }
 
-export const spotifySignOut = () => sessionStorage.removeItem(SP_TOKEN_KEY);
+export async function startSpotifyLogin(): Promise<boolean> {
+  return loginSpotifyPlayback('/import');
+}
 
-async function sp<T>(url: string): Promise<T> {
-  const token = spotifyToken();
+export async function completeSpotifyLogin(code: string): Promise<void> {
+  await completeSpotifyPlaybackWebLogin(code, '/import');
+}
+
+export function spotifySignOut(): void {
+  signOutSpotifyPlayback();
+  try {
+    sessionStorage.removeItem(LEGACY_TOKEN_KEY);
+  } catch { /* ignore */ }
+}
+
+async function resolveAccessToken(): Promise<string | null> {
+  const tok = await getSpotifyAccessToken();
+  if (tok) return tok;
+  try {
+    const v = JSON.parse(sessionStorage.getItem(LEGACY_TOKEN_KEY) ?? 'null');
+    return v && v.exp > Date.now() + 30_000 ? v.token : null;
+  } catch {
+    return null;
+  }
+}
+
+class SpotifyHttpError extends Error {
+  status: number;
+  constructor(status: number, detail = '') {
+    super(`Spotify API ${status}${detail ? `: ${detail}` : ''}`);
+    this.status = status;
+  }
+}
+
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function sp<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const token = await resolveAccessToken();
   if (!token) throw new Error('Spotify session expired');
   for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch(url.startsWith('http') ? url : `https://api.spotify.com/v1${url}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const res = await fetch(url.startsWith('http') ? url : `https://api.spotify.com/v1${url}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+    });
     if (res.status === 429) {
-      await new Promise((r) => setTimeout(r, (Number(res.headers.get('retry-after')) || 2) * 1000));
+      const waitSec = Math.min(15, Math.max(1, Number(res.headers.get('retry-after')) || 2));
+      await abortableSleep(waitSec * 1000, signal);
       continue;
     }
-    if (!res.ok) throw new Error(`Spotify API ${res.status}`);
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new SpotifyHttpError(res.status, body?.error?.message ?? '');
+    }
     return res.json();
   }
   throw new Error('Spotify rate limit');
 }
 
-export interface SpotifyPlaylistSummary { id: string; name: string; image?: string; total: number }
+export interface SpotifyPlaylistSummary {
+  id: string;
+  name: string;
+  image?: string;
+  description?: string;
+  total: number;
+  isLiked?: boolean;
+}
 
-export async function listSpotifyPlaylists(): Promise<SpotifyPlaylistSummary[]> {
-  const out: SpotifyPlaylistSummary[] = [{ id: 'liked', name: 'Liked Songs', total: -1 }];
+export async function listSpotifyPlaylists(signal?: AbortSignal): Promise<SpotifyPlaylistSummary[]> {
+  const likedMeta = await sp<{ total?: number }>('/me/tracks?limit=1', signal).catch(() => null);
+  const out: SpotifyPlaylistSummary[] = [
+    {
+      id: 'liked',
+      name: 'Liked Songs',
+      total: typeof likedMeta?.total === 'number' ? likedMeta.total : -1,
+      isLiked: true,
+    },
+  ];
   let url: string | null = '/me/playlists?limit=50';
   while (url) {
-    const page: { items: Array<{ id: string; name: string; images?: { url: string }[]; tracks?: { total: number }; items?: { total: number } }>; next: string | null } = await sp(url);
-    for (const p of page.items) if (p) out.push({ id: p.id, name: p.name, image: p.images?.[0]?.url, total: p.tracks?.total ?? p.items?.total ?? 0 });
+    const page: {
+      items: Array<{
+        id: string;
+        name: string;
+        description?: string;
+        images?: { url: string }[];
+        tracks?: { total: number };
+        items?: { total: number };
+      } | null>;
+      next: string | null;
+    } = await sp(url, signal);
+    for (const p of page.items) {
+      if (!p) continue;
+      out.push({
+        id: p.id,
+        name: p.name,
+        image: p.images?.[0]?.url,
+        description: p.description?.trim() || undefined,
+        total: p.tracks?.total ?? p.items?.total ?? 0,
+      });
+    }
     url = page.next;
   }
   return out;
 }
 
-interface SpTrack { name: string; artists: { name: string }[]; album?: { name: string }; duration_ms?: number; type?: string }
+interface SpTrack {
+  id?: string;
+  uri?: string;
+  name: string;
+  artists: Array<{ id?: string; name: string }>;
+  album?: { id?: string; name: string; images?: Array<{ url: string }> };
+  duration_ms?: number;
+  explicit?: boolean;
+  type?: string;
+  is_local?: boolean;
+}
 
-export async function fetchSpotifyTracks(playlistId: string): Promise<ExternalTrack[]> {
+function toExternalTrack(t: SpTrack): ExternalTrack {
+  const spotifyTrack: Track | undefined =
+    t.id && !t.is_local
+      ? {
+          id: `spotify:${t.id}`,
+          provider: 'spotify',
+          externalId: t.id,
+          title: t.name,
+          artists: (t.artists ?? []).map((a) => ({ id: a.id, name: a.name })),
+          album: t.album?.name ? { id: t.album.id, name: t.album.name } : undefined,
+          durationSec: t.duration_ms ? Math.round(t.duration_ms / 1000) : undefined,
+          artwork: t.album?.images?.[0]?.url,
+          explicit: !!t.explicit,
+          source: { kind: 'spotify', uri: t.uri ?? `spotify:track:${t.id}` },
+        }
+      : undefined;
+
+  return {
+    title: t.name,
+    artists: (t.artists ?? []).map((a) => a.name),
+    album: t.album?.name,
+    durationMs: t.duration_ms,
+    spotifyTrack,
+  };
+}
+
+export async function fetchSpotifyTracks(
+  playlistId: string,
+  signal?: AbortSignal,
+  onFetchProgress?: (fetched: number, total: number) => void,
+): Promise<ExternalTrack[]> {
   const out: ExternalTrack[] = [];
-  let url: string | null = playlistId === 'liked' ? '/me/tracks?limit=50' : `/playlists/${playlistId}/tracks?limit=100`;
+  let url: string | null =
+    playlistId === 'liked' ? '/me/tracks?limit=50' : `/playlists/${encodeURIComponent(playlistId)}/tracks?limit=100`;
+  let triedItemsFallback = false;
+
   while (url) {
-    const page: { items: Array<{ track?: SpTrack | null; item?: SpTrack | null }>; next: string | null } = await sp(url);
-    for (const it of page.items) {
-      const t = it.track ?? it.item;
-      if (t && t.name && t.type !== 'episode') out.push({ title: t.name, artists: t.artists.map((a) => a.name), album: t.album?.name, durationMs: t.duration_ms });
+    let page: { items: Array<{ track?: SpTrack | null; item?: SpTrack | null }>; next: string | null; total?: number };
+    try {
+      page = await sp(url, signal);
+    } catch (err) {
+      // Spotify Dev Mode (Feb 2026+) renamed /playlists/{id}/tracks to /playlists/{id}/items on some apps.
+      if (
+        !triedItemsFallback &&
+        playlistId !== 'liked' &&
+        err instanceof SpotifyHttpError &&
+        (err.status === 403 || err.status === 404)
+      ) {
+        triedItemsFallback = true;
+        url = `/playlists/${encodeURIComponent(playlistId)}/items?limit=50`;
+        continue;
+      }
+      throw err;
+    }
+
+    for (const it of page.items ?? []) {
+      const t = it?.track ?? it?.item;
+      if (t && t.name && t.type !== 'episode') {
+        out.push(toExternalTrack(t));
+      }
+    }
+    if (onFetchProgress) {
+      onFetchProgress(out.length, page.total ?? out.length);
     }
     url = page.next;
   }

@@ -477,6 +477,22 @@ export const en = {
   'artist.likedReleasesFew': '{n} releases',
   'artist.likedReleasesMany': '{n} releases',
   'artist.likedSavedReleases': 'Saved releases',
+  'import.spotifyReady': 'Connect your Spotify account to transfer playlists (with original covers) and Liked Songs in one click.',
+  'import.spotifyConnecting': 'Waiting for browser sign-in…',
+  'import.selectAll': 'Select all',
+  'import.deselectAll': 'Deselect all',
+  'import.selectedCount': '{n} selected',
+  'import.importSelected': 'Import selected ({n})',
+  'import.importAll': 'Import entire library ({n})',
+  'import.filterPlaylists': 'Filter playlists…',
+  'import.refresh': 'Refresh',
+  'import.fetching': 'Fetching songs from Spotify ({done}/{total})…',
+  'import.batchItem': 'Item {cur} of {total}: {name}',
+  'import.likedHint': 'Imports directly into your Larpify Liked Songs',
+  'import.likedAdded': 'Added {added} new liked songs ({matched}/{total} matched)',
+  'import.openLiked': 'Open Liked Songs',
+  'import.batchDone': 'Imported {items} items · {matched}/{total} songs',
+  'import.cancelled': 'Import cancelled — already imported items were kept.',
 } as const;
 
 export type MessageKey = keyof typeof en;
