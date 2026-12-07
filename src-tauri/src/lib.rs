@@ -113,10 +113,10 @@ fn set_global_shortcuts(enabled: bool) {
 }
 
 #[tauri::command]
-fn set_discord_presence(details: Option<String>, state: Option<String>, duration_sec: u64) {
-    std::thread::spawn(move || {
-        discord::set_presence(details, state, duration_sec);
-    });
+async fn set_discord_presence(payload: discord::PresencePayload) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || discord::set_presence(payload))
+        .await
+        .map_err(|e| format!("task join error: {e}"))?
 }
 
 fn validate_update_url(url: &str) -> Result<reqwest::Url, String> {

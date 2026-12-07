@@ -395,6 +395,10 @@ export const en = {
   'local.savedMeta': 'Track metadata saved',
   'artist.localFiles': 'Local files',
   'settings.layout': 'App layout',
+  'settings.discordClientId': 'Discord Application ID',
+  'settings.discordClientIdHint': 'Create a free app (e.g. named "Larpify") at discord.com/developers/applications and paste its Application ID here to show "Listening to Larpify" with cover art & live progress bar.',
+  'settings.discordConnected': 'Connected to Discord',
+  'settings.discordMissingId': 'Paste a Discord Application ID above to activate',
 } as const;
 
 export type MessageKey = keyof typeof en;

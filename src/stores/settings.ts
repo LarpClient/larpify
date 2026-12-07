@@ -28,6 +28,7 @@ export interface SettingsState {
   pinnedPlaylistIds: string[];
   lyricsOffsets: Record<string, number>;
   discordRpc: boolean;
+  discordClientId: string;
   globalShortcuts: boolean;
   listenBrainzToken: string;
   lastFmApiKey: string;
@@ -65,6 +66,7 @@ export const useSettings = create<SettingsState>()(
       pinnedPlaylistIds: [],
       lyricsOffsets: {},
       discordRpc: true,
+      discordClientId: '',
       globalShortcuts: true,
       listenBrainzToken: '',
       lastFmApiKey: '',

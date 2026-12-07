@@ -397,4 +397,8 @@ export const pl: Record<MessageKey, string> = {
   'local.savedMeta': 'Zapisano metadane utworu',
   'artist.localFiles': 'Pliki lokalne',
   'settings.layout': 'Układ aplikacji',
+  'settings.discordClientId': 'Discord Application ID',
+  'settings.discordClientIdHint': 'Utwórz darmową aplikację (np. o nazwie „Larpify”) na discord.com/developers/applications i wklej jej Application ID, aby Discord wyświetlał „Słucha Larpify” z okładką i paskiem postępu.',
+  'settings.discordConnected': 'Połączono z Discordem',
+  'settings.discordMissingId': 'Wklej powyżej Discord Application ID, aby uruchomić',
 };

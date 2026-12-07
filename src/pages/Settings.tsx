@@ -198,6 +198,7 @@ export default function SettingsPage() {
             <Row label={t('settings.discordRpc')} hint={t('settings.discordRpcHint')}>
               <Toggle checked={s.discordRpc} onChange={(v) => s.set({ discordRpc: v })} label={t('settings.discordRpc')} />
             </Row>
+            {s.discordRpc && <DiscordRpcConfig />}
             <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
               <Toggle checked={s.globalShortcuts} onChange={(v) => s.set({ globalShortcuts: v })} label={t('settings.globalShortcuts')} />
             </Row>
@@ -353,6 +354,42 @@ function UpdateCheckButton() {
         <RefreshCw className={checking ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
         {checking ? t('update.checking') : t('update.check')}
       </button>
+    </div>
+  );
+}
+
+function DiscordRpcConfig() {
+  const t = useT();
+  const clientId = useSettings((s) => s.discordClientId);
+  const set = useSettings((s) => s.set);
+  const status = useUi((s) => s.discordStatus);
+
+  return (
+    <div className="space-y-2 py-3">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="min-w-0">
+          <div className="font-medium">{t('settings.discordClientId')}</div>
+          <div className="mt-0.5 text-xs text-[var(--fg-muted)]">{t('settings.discordClientIdHint')}</div>
+        </div>
+        <input
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          className="input sm:!w-56"
+          value={clientId}
+          placeholder="1579568640817238017 (domyślne)"
+          onChange={(e) => set({ discordClientId: e.target.value.replace(/\D/g, '') })}
+        />
+      </div>
+      <div className="flex items-center gap-2 text-xs">
+        {status.state === 'connected' ? (
+          <span className="flex items-center gap-1.5 font-medium text-emerald-400">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" /> {t('settings.discordConnected')}
+          </span>
+        ) : status.state === 'error' ? (
+          <span className="text-red-400">{status.message}</span>
+        ) : null}
+      </div>
     </div>
   );
 }

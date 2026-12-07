@@ -1,14 +1,17 @@
 import { isTauri } from './platform';
 import { useSettings } from '@/stores/settings';
-import { usePlayer } from '@/player/store';
+import { useClock, usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
 import { translate } from '@/i18n';
-import { artistNames } from './utils';
+import { artistNames, artworkUrl } from './utils';
+
+const DEFAULT_DISCORD_CLIENT_ID = '1579568640817238017';
 
 /**
  * Desktop-only wiring: close-to-tray preference, tray menu actions
- * (play/pause, next, previous), tray tooltip, Discord Rich Presence,
+ * (play/pause, next, previous), tray tooltip, Discord Rich Presence
+ * (with artwork, live progress bar timestamps, seek sync, and buttons),
  * and global keyboard shortcuts.
  */
 export function startDesktopIntegration(): () => void {
@@ -28,8 +31,12 @@ export function startDesktopIntegration(): () => void {
 
     let lastTip = '';
     let lastRpcKey = '';
-    const syncPresenceAndTip = () => {
+    let lastSyncedPos = -1;
+    let lastSyncedAt = 0;
+
+    const pushPresence = (force = false) => {
       const s = usePlayer.getState();
+      const clock = useClock.getState();
       const tr = s.queue[s.index];
       const playing = s.status === 'playing';
       const tip = tr ? `${playing ? '▶' : '❚❚'} ${tr.title} — ${artistNames(tr.artists)}` : 'Larpify';
@@ -38,29 +45,102 @@ export function startDesktopIntegration(): () => void {
         void invoke('set_tray_tooltip', { text: tip }).catch(() => {});
       }
 
-      const rpcEnabled = useSettings.getState().discordRpc;
-      const rpcKey = rpcEnabled && tr && playing ? `${tr.id}|${tr.title}` : 'off';
-      if (rpcKey !== lastRpcKey) {
-        lastRpcKey = rpcKey;
-        if (rpcEnabled && tr && playing) {
+      const { discordRpc, discordClientId, language } = useSettings.getState();
+      const clientId = discordClientId.trim() || DEFAULT_DISCORD_CLIENT_ID;
+      if (!discordRpc) {
+        if (lastRpcKey !== 'off') {
+          lastRpcKey = 'off';
+          useUi.getState().setDiscordStatus({ state: 'idle' });
           void invoke('set_discord_presence', {
+            payload: { clientId, details: null, state: null, album: null, artworkUrl: null, positionSec: 0, durationSec: 0, trackUrl: null, trackButtonLabel: null },
+          }).catch(() => {});
+        }
+        return;
+      }
+
+      const dur = Math.round(clock.duration || tr?.durationSec || 0);
+      const pos = Math.max(0, Math.round(clock.position || 0));
+      const rpcKey = tr && playing ? `${clientId}|${tr.id}|${tr.title}|${artistNames(tr.artists)}|${tr.artwork ?? ''}|${dur}` : `${clientId}|paused`;
+
+      if (!force && rpcKey === lastRpcKey) return;
+      lastRpcKey = rpcKey;
+      lastSyncedPos = pos;
+      lastSyncedAt = Date.now();
+
+      if (tr && playing) {
+        const trackUrl =
+          tr.source.kind === 'spotify'
+            ? `https://open.spotify.com/track/${tr.externalId}`
+            : tr.source.kind === 'youtube'
+              ? `https://music.youtube.com/watch?v=${tr.source.videoId}`
+              : null;
+        const trackButtonLabel =
+          tr.source.kind === 'spotify'
+            ? (language === 'pl' ? 'Odtwórz na Spotify' : 'Listen on Spotify')
+            : tr.source.kind === 'youtube'
+              ? (language === 'pl' ? 'Odtwórz na YouTube' : 'Listen on YouTube')
+              : null;
+
+        const art = artworkUrl(tr.artwork, 512) || null;
+        void invoke<string>('set_discord_presence', {
+          payload: {
+            clientId,
             details: tr.title,
             state: artistNames(tr.artists) || 'Larpify',
-            durationSec: Math.round(tr.durationSec ?? 0),
-          }).catch(() => {});
-        } else {
-          void invoke('set_discord_presence', { details: null, state: null, durationSec: 0 }).catch(() => {});
-        }
+            album: tr.album?.name ?? (tr.format ? `${tr.title} (${tr.format})` : null),
+            artworkUrl: art && /^https?:\/\//i.test(art) ? art : null,
+            positionSec: pos,
+            durationSec: dur,
+            trackUrl,
+            trackButtonLabel,
+          },
+        })
+          .then(() => useUi.getState().setDiscordStatus({ state: 'connected' }))
+          .catch((err) => useUi.getState().setDiscordStatus({ state: 'error', message: String(err) }));
+      } else {
+        void invoke<string>('set_discord_presence', {
+          payload: {
+            clientId,
+            details: null,
+            state: null,
+            album: null,
+            artworkUrl: null,
+            positionSec: 0,
+            durationSec: 0,
+            trackUrl: null,
+            trackButtonLabel: null,
+          },
+        })
+          .then(() => useUi.getState().setDiscordStatus({ state: 'connected' }))
+          .catch((err) => useUi.getState().setDiscordStatus({ state: 'error', message: String(err) }));
       }
     };
 
-    syncPresenceAndTip();
-    cleanups.push(usePlayer.subscribe(syncPresenceAndTip));
+    pushPresence(true);
+    cleanups.push(usePlayer.subscribe(() => pushPresence(false)));
+
+    // Re-sync Discord progress bar when the user seeks or when duration metadata arrives.
+    cleanups.push(
+      useClock.subscribe((clock, prev) => {
+        const ps = usePlayer.getState();
+        if (ps.status !== 'playing' || !useSettings.getState().discordRpc) return;
+        const durChanged = Math.round(clock.duration) !== Math.round(prev.duration) && clock.duration > 0;
+        const elapsed = (Date.now() - lastSyncedAt) / 1000;
+        const expectedPos = lastSyncedPos + elapsed * ps.playbackRate;
+        const seeked = lastSyncedPos >= 0 && Math.abs(clock.position - expectedPos) > 3.5;
+        if (durChanged || seeked) {
+          pushPresence(true);
+        }
+      }),
+    );
+
     cleanups.push(
       useSettings.subscribe((s, prev) => {
         if (s.closeToTray !== prev.closeToTray) syncClose(s.closeToTray);
         if (s.globalShortcuts !== prev.globalShortcuts) syncGlobal(s.globalShortcuts);
-        if (s.discordRpc !== prev.discordRpc) syncPresenceAndTip();
+        if (s.discordRpc !== prev.discordRpc || s.discordClientId !== prev.discordClientId) {
+          pushPresence(true);
+        }
       }),
     );
 

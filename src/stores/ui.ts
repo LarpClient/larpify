@@ -15,6 +15,7 @@ interface UiState {
   fullscreen: boolean;
   miniMode: boolean;
   trayHidden: boolean;
+  discordStatus: { state: 'idle' | 'connected' | 'error'; message?: string };
   commandPaletteOpen: boolean;
   toasts: Toast[];
   playlistPickerFor: import('@/core/types').Track[] | null;
@@ -28,6 +29,7 @@ interface UiState {
   setCommandPaletteOpen: (v: boolean) => void;
   setMiniMode: (v: boolean) => void;
   setTrayHidden: (v: boolean) => void;
+  setDiscordStatus: (s: { state: 'idle' | 'connected' | 'error'; message?: string }) => void;
   setRightPanel: (p: RightPanel) => void;
   toggleRightPanel: (p: Exclude<RightPanel, null>) => void;
   /** Toggles a side panel, or opens the full screen player on that tab when the window is too narrow. */
@@ -45,6 +47,7 @@ export const useUi = create<UiState>()((set, get) => ({
   fullscreen: false,
   miniMode: false,
   trayHidden: false,
+  discordStatus: { state: 'idle' },
   commandPaletteOpen: false,
   toasts: [],
   playlistPickerFor: null,
@@ -58,6 +61,7 @@ export const useUi = create<UiState>()((set, get) => ({
   setCommandPaletteOpen: (v) => set({ commandPaletteOpen: v }),
   setMiniMode: (v) => set({ miniMode: v }),
   setTrayHidden: (v) => set({ trayHidden: v }),
+  setDiscordStatus: (discordStatus) => set({ discordStatus }),
   setRightPanel: (p) => set({ rightPanel: p }),
   toggleRightPanel: (p) => set({ rightPanel: get().rightPanel === p ? null : p }),
   fullscreenTab: null,
