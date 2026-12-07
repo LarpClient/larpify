@@ -9,6 +9,7 @@ import { useSettings } from '@/stores/settings';
 import { useProvider } from '@/services/provider';
 import { useAsync, useDebounced } from '@/lib/hooks';
 import { THEMES } from '@/theme/themes';
+import { LAYOUTS } from '@/theme/layouts';
 import { useT } from '@/i18n';
 import { artistNames, cn } from '@/lib/utils';
 import { isTauri } from '@/lib/platform';
@@ -189,6 +190,12 @@ export function CommandPalette() {
         title: `${t('settings.colorTheme')}: ${th.name}`,
         icon: Palette,
         run: () => { useSettings.getState().set({ colorTheme: th.id }); close(); },
+      })),
+      ...LAYOUTS.map((ly) => ({
+        id: `cmd-layout-${ly.id}`,
+        title: `${t('settings.layout')}: ${ly.name[useSettings.getState().language]}`,
+        icon: PanelLeft,
+        run: () => { useSettings.getState().set({ layout: ly.id }); close(); },
       })),
       { id: 'cmd-stats', title: t('nav.stats'), icon: BarChart3, run: () => { navigate('/stats'); close(); } },
       { id: 'cmd-import', title: t('nav.import'), icon: Import, run: () => { navigate('/import'); close(); } },

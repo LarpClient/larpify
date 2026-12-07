@@ -165,13 +165,37 @@ export function TrackList({
   }, [tracks]);
 
   useEffect(() => {
-    if (!selected.size) return;
+    if (!tracks.length) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelected(new Set());
+      if (e.key === 'Escape') {
+        setSelected((prev) => (prev.size ? new Set() : prev));
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a') {
+        if (e.defaultPrevented) return;
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
+        if (document.querySelector('[role="dialog"]')) return;
+        const el = listRef.current;
+        if (!el || el.offsetParent === null) return;
+        e.preventDefault();
+        const all = new Set<number>();
+        for (let i = 0; i < tracks.length; i++) all.add(i);
+        setSelected(all);
+        anchorRef.current = 0;
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selected.size]);
+  }, [tracks.length]);
 
   const handleSelect = (i: number, e: React.MouseEvent) => {
     if (e.shiftKey && anchorRef.current !== null) {

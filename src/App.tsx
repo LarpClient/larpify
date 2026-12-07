@@ -51,6 +51,7 @@ const Auth = lazy(() => import('@/pages/Auth'));
 function useTheme() {
   const mode = useSettings((s) => s.theme);
   const colorTheme = useSettings((s) => s.colorTheme);
+  const layout = useSettings((s) => s.layout);
   const reduceMotion = useSettings((s) => s.reduceMotion);
   const lang = useSettings((s) => s.language);
   useEffect(() => {
@@ -64,6 +65,9 @@ function useTheme() {
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, [mode, colorTheme]);
+  useEffect(() => {
+    document.documentElement.dataset.layout = layout || 'classic';
+  }, [layout]);
   useEffect(() => {
     document.documentElement.classList.toggle('reduce-motion', reduceMotion);
   }, [reduceMotion]);
@@ -122,6 +126,7 @@ export default function App() {
   const reduceMotion = useSettings((s) => s.reduceMotion);
   const hasTrack = usePlayer((s) => s.index >= 0);
   const starfield = useSettings((s) => getTheme(s.colorTheme).starfield);
+  const layout = useSettings((s) => s.layout);
   const trayHidden = useUi((s) => s.trayHidden);
 
   useEffect(() => {
@@ -157,7 +162,18 @@ export default function App() {
             <div className="relative z-[1] flex h-full flex-col">
               <TitleBar />
               <OfflineBanner />
-              <div className="flex min-h-0 flex-1 gap-2 p-2">
+              {layout === 'topbar' && <PlayerBar />}
+              <div
+                className={
+                  layout === 'compact'
+                    ? 'flex min-h-0 flex-1 gap-1.5 p-1.5'
+                    : layout === 'floating'
+                      ? 'flex min-h-0 flex-1 gap-3 p-3 pb-2'
+                      : layout === 'focus'
+                        ? 'flex min-h-0 flex-1 flex-row-reverse gap-2 p-2'
+                        : 'flex min-h-0 flex-1 gap-2 p-2'
+                }
+              >
                 <Sidebar />
                 <Main />
                 <RightPanel />
@@ -165,7 +181,7 @@ export default function App() {
               <div className={hasTrack ? 'pb-1 md:pb-0' : ''}>
                 <MiniPlayer />
               </div>
-              <PlayerBar />
+              {layout !== 'topbar' && <PlayerBar />}
               <MobileNav />
             </div>
             <FullscreenPlayer />

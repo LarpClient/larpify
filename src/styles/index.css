@@ -196,3 +196,39 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 
 /* Lyrics */
 .lyric-line { transition: color .35s ease, opacity .35s ease, transform .35s ease; transform-origin: left center; }
+
+/* ── Layout presets ────────────────────────────────────────── */
+html[data-layout="floating"] .card {
+  border-radius: 1.35rem;
+}
+html[data-layout="floating"] .player-bar {
+  margin: 0 0.75rem 0.65rem;
+  height: 76px;
+  border-radius: 1.25rem;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow);
+}
+
+html[data-layout="topbar"] .player-bar {
+  height: 74px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+html[data-layout="compact"] .card {
+  border-radius: 0.65rem;
+}
+html[data-layout="compact"] .player-bar {
+  height: 68px;
+}
+
+html[data-layout="focus"] .card {
+  border-color: transparent;
+  border-radius: 0.85rem;
+}
+html[data-layout="focus"] .player-bar {
+  border-top: 1px solid var(--border);
+}

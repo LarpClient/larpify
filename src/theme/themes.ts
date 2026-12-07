@@ -3,7 +3,18 @@
  * to <html>. Palettes are original, inspired by popular community styles
  * (space, sleek, nord, comfy, vivid sidebar, bloom) — no assets are copied.
  */
-export type ThemeId = 'larpify' | 'cosmos' | 'velvet' | 'nord' | 'comfy' | 'emerald' | 'bloom';
+export type ThemeId =
+  | 'larpify'
+  | 'cosmos'
+  | 'velvet'
+  | 'nord'
+  | 'comfy'
+  | 'emerald'
+  | 'bloom'
+  | 'crimson'
+  | 'sunset'
+  | 'cyber'
+  | 'sakura';
 
 export interface ThemeTokens {
   accent: string;
@@ -127,6 +138,52 @@ export const THEMES: ThemeDef[] = [
       border: 'rgb(230 200 255 / 0.08)', fg: '#f4eefb', fgMuted: '#b1a7bf', fgSubtle: '#776d86', glass: 'rgb(26 23 31 / 0.8)',
       liked: ['#f3e3ff', '#b98cf0', '#3b2160'],
       sidebar: '#cfa9fb', sidebarFg: '#22123a', sidebarFgMuted: 'rgb(34 18 58 / 0.65)',
+    },
+  },
+  {
+    id: 'crimson',
+    name: 'Crimson OLED',
+    description: { pl: 'Czysta czerń OLED z ostrym czerwonym neonem.', en: 'Pure OLED black with sharp crimson neon.' },
+    dark: {
+      accent: '#ff3355', accentStrong: '#ff5c77', accentFg: '#190308', logoAccent: '#ff3355', logoCut: '#000000',
+      bg: '#000000', bgElev: '#09090b', surface: '#0c0c0f', surface2: '#16161b', surfaceHover: '#22181d',
+      border: 'rgb(255 51 85 / 0.14)', fg: '#f7f3f4', fgMuted: '#a6989b', fgSubtle: '#6b5e61', glass: 'rgb(10 8 10 / 0.82)',
+      liked: ['#ff5c77', '#d9163a', '#3b0510'],
+    },
+  },
+  {
+    id: 'sunset',
+    name: 'Amber Sunset',
+    description: { pl: 'Ciepły bursztyn i złoty zachód na głębokim espresso.', en: 'Warm amber and golden dusk on deep espresso.' },
+    dark: {
+      accent: '#ff9e43', accentStrong: '#ffba73', accentFg: '#1f1002', logoAccent: '#ff9e43', logoCut: '#140c06',
+      bg: '#110c09', bgElev: '#1b130e', surface: '#19120d', surface2: '#261b14', surfaceHover: '#33241b',
+      border: 'rgb(255 180 110 / 0.1)', fg: '#fbf3ec', fgMuted: '#bfa898', fgSubtle: '#7d685a', glass: 'rgb(25 18 13 / 0.8)',
+      liked: ['#ffba73', '#ff5e62', '#47150a'],
+    },
+  },
+  {
+    id: 'cyber',
+    name: 'Cyberpunk',
+    description: { pl: 'Elektryczny cyjan i nocne niebo w stylu synthwave.', en: 'Electric cyan and synthwave night sky.' },
+    starfield: true,
+    dark: {
+      accent: '#00f0ff', accentStrong: '#66f7ff', accentFg: '#02151a', logoAccent: '#00f0ff', logoCut: '#060814',
+      bg: '#050712', bgElev: 'rgb(11 16 34 / 0.92)', surface: 'rgb(12 18 38 / 0.68)', surface2: 'rgb(24 34 68 / 0.55)',
+      surfaceHover: 'rgb(0 240 255 / 0.14)', border: 'rgb(0 240 255 / 0.16)', fg: '#ebfaff', fgMuted: '#8eb2c9', fgSubtle: '#526f87',
+      glass: 'rgb(9 14 30 / 0.78)', liked: ['#00f0ff', '#ff2a85', '#1a0938'],
+    },
+  },
+  {
+    id: 'sakura',
+    name: 'Sakura',
+    description: { pl: 'Delikatny japoński róż na miękkim ciemnym tle.', en: 'Soft Japanese blossom pink on warm charcoal.' },
+    dark: {
+      accent: '#ff8fb8', accentStrong: '#ffb3cf', accentFg: '#240b15', logoAccent: '#ff8fb8', logoCut: '#181316',
+      bg: '#130f12', bgElev: '#1d161b', surface: '#1b1519', surface2: '#281f25', surfaceHover: '#352831',
+      border: 'rgb(255 180 210 / 0.1)', fg: '#fcf2f6', fgMuted: '#bca3ae', fgSubtle: '#7a636e', glass: 'rgb(27 21 25 / 0.8)',
+      liked: ['#ffc4db', '#ff7aa8', '#4a172b'],
+      sidebar: '#221920', sidebarFg: '#fcf2f6', sidebarFgMuted: 'rgb(252 242 246 / 0.66)',
     },
   },
 ];

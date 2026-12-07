@@ -11,6 +11,7 @@ import { PROVIDERS } from '@/providers/registry';
 import { Toggle } from '@/components/QueueList';
 import { Logo } from '@/brand/Logo';
 import { ThemePicker } from '@/theme/ThemePicker';
+import { LayoutPicker } from '@/theme/LayoutPicker';
 import { getTheme } from '@/theme/themes';
 import { env, isTauri } from '@/lib/platform';
 import { APP_VERSION, useUpdater } from '@/services/updater';
@@ -133,6 +134,10 @@ export default function SettingsPage() {
         <div>
           <div className="pt-3 font-medium">{t('settings.colorTheme')}</div>
           <ThemePicker />
+        </div>
+        <div>
+          <div className="pt-3 font-medium">{t('settings.layout')}</div>
+          <LayoutPicker />
         </div>
         <Row label={t('settings.theme')} hint={getTheme(s.colorTheme).light ? undefined : t('settings.lightNote')}>
           <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">

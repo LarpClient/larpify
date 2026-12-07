@@ -4,6 +4,7 @@ import { Heart, ListMusic, MicVocal, Maximize2, Disc3, Play, Pause, Moon, Gauge,
 import { usePlayer, useClock } from '@/player/store';
 import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
+import { useSettings } from '@/stores/settings';
 import { useT } from '@/i18n';
 import { Artwork } from './Artwork';
 import { ArtistLinks } from './TrackRow';
@@ -25,6 +26,7 @@ export function PlayerBar() {
   const sleepTimer = usePlayer((s) => s.sleepTimer);
   const setSleepTimer = usePlayer((s) => s.setSleepTimer);
   const { rightPanel, toggleRightPanel, openPanel, setFullscreen, setMiniMode } = useUi();
+  const isTopBar = useSettings((s) => s.layout === 'topbar');
   const [popover, setPopover] = useState<'speed' | 'sleep' | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
 
@@ -41,7 +43,7 @@ export function PlayerBar() {
   const sleepRemainingMin = sleepTimer.mode === 'time' ? Math.max(1, Math.ceil((sleepTimer.endsAt - Date.now()) / 60_000)) : null;
 
   return (
-    <footer className="hidden h-[84px] shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] items-center gap-4 px-3 md:grid" aria-label="Player">
+    <footer className="player-bar hidden h-[84px] shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] items-center gap-4 px-3 md:grid" aria-label="Player">
       <div className="flex min-w-0 items-center gap-3">
         {track ? (
           <>
@@ -104,7 +106,7 @@ export function PlayerBar() {
         </button>
 
         {popover === 'speed' && (
-          <div className="glass absolute bottom-12 right-24 z-50 w-36 rounded-xl border border-[var(--border)] p-1.5 shadow-[var(--shadow)]">
+          <div className={cn('glass absolute right-24 z-50 w-36 rounded-xl border border-[var(--border)] p-1.5 shadow-[var(--shadow)]', isTopBar ? 'top-12' : 'bottom-12')}>
             <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('player.speed')}</div>
             {SPEEDS.map((sp) => (
               <button
@@ -121,7 +123,7 @@ export function PlayerBar() {
         )}
 
         {popover === 'sleep' && (
-          <div className="glass absolute bottom-12 right-16 z-50 w-48 rounded-xl border border-[var(--border)] p-1.5 shadow-[var(--shadow)]">
+          <div className={cn('glass absolute right-16 z-50 w-48 rounded-xl border border-[var(--border)] p-1.5 shadow-[var(--shadow)]', isTopBar ? 'top-12' : 'bottom-12')}>
             <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('player.sleepTimer')}</div>
             {SLEEP_PRESETS.map((preset) => {
               const label = preset === 'off' ? t('player.sleepOff') : preset === 'track' ? t('player.sleepEndOfTrack') : t('player.sleepMinutes', { n: preset });

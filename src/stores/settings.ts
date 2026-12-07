@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ProviderId } from '@/core/types';
 import type { ThemeId } from '@/theme/themes';
+import type { LayoutId } from '@/theme/layouts';
 
 export type Theme = 'dark' | 'light' | 'system';
 export type ShuffleMode = 'smart' | 'true';
@@ -9,6 +10,7 @@ export type ShuffleMode = 'smart' | 'true';
 export interface SettingsState {
   theme: Theme;
   colorTheme: ThemeId;
+  layout: LayoutId;
   language: 'pl' | 'en';
   provider: ProviderId;
   youtubeApiKey: string;
@@ -45,6 +47,7 @@ export const useSettings = create<SettingsState>()(
     (set, get) => ({
       theme: 'dark',
       colorTheme: 'larpify',
+      layout: 'classic',
       language: defaultLang(),
       provider: 'ytmusic',
       youtubeApiKey: '',

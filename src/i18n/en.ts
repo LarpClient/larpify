@@ -394,6 +394,7 @@ export const en = {
   'local.keepExisting': 'Leave blank to keep existing',
   'local.savedMeta': 'Track metadata saved',
   'artist.localFiles': 'Local files',
+  'settings.layout': 'App layout',
 } as const;
 
 export type MessageKey = keyof typeof en;

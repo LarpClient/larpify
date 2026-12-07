@@ -396,4 +396,5 @@ export const pl: Record<MessageKey, string> = {
   'local.keepExisting': 'Zostaw puste, aby zachować obecne',
   'local.savedMeta': 'Zapisano metadane utworu',
   'artist.localFiles': 'Pliki lokalne',
+  'settings.layout': 'Układ aplikacji',
 };
