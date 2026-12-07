@@ -37,7 +37,7 @@
         "img-src": "'self' data: blob: https://*.googleusercontent.com https://*.ggpht.com https://*.ytimg.com https://i.scdn.co https://*.spotifycdn.com https://mosaic.scdn.co",
         "font-src": "'self' data:",
         "frame-src": "https://www.youtube.com https://www.youtube-nocookie.com",
-        "connect-src": "'self' ipc: http://ipc.localhost https://lrclib.net https://www.googleapis.com https://*.supabase.co wss://*.supabase.co https://accounts.spotify.com https://api.spotify.com https://api.listenbrainz.org https://ws.audioscrobbler.com",
+        "connect-src": "'self' ipc: http://ipc.localhost https://lrclib.net https://www.googleapis.com https://*.supabase.co wss://*.supabase.co https://accounts.spotify.com https://api.spotify.com https://api.listenbrainz.org https://ws.audioscrobbler.com https://api.github.com",
         "media-src": "'self'"
       }
     }

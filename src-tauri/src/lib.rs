@@ -118,6 +118,79 @@ fn set_discord_presence(details: Option<String>, state: Option<String>, duration
     });
 }
 
+fn validate_update_url(url: &str) -> Result<reqwest::Url, String> {
+    let parsed = reqwest::Url::parse(url).map_err(|e| format!("invalid url: {e}"))?;
+    if parsed.scheme() != "https" {
+        return Err("only https is allowed".into());
+    }
+    match parsed.host_str() {
+        Some(h) if h == "github.com" || h.ends_with(".githubusercontent.com") => Ok(parsed),
+        other => Err(format!("update host not allowed: {other:?}")),
+    }
+}
+
+#[derive(Serialize, Clone)]
+struct UpdateProgress {
+    downloaded: u64,
+    total: u64,
+}
+
+#[tauri::command]
+async fn download_and_install_update(app: AppHandle, url: String, filename: String) -> Result<(), String> {
+    use std::io::Write;
+    let parsed = validate_update_url(&url)?;
+    let safe_name: String = filename
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+        .collect();
+    if safe_name.is_empty() || (!safe_name.ends_with(".exe") && !safe_name.ends_with(".msi")) {
+        return Err("invalid installer filename".into());
+    }
+
+    let mut res = CLIENT
+        .get(parsed)
+        .send()
+        .await
+        .map_err(|e| format!("download failed: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!("download returned HTTP {}", res.status().as_u16()));
+    }
+
+    let total = res.content_length().unwrap_or(0);
+    let dest = std::env::temp_dir().join(&safe_name);
+    let mut file = std::fs::File::create(&dest).map_err(|e| format!("cannot create temp file: {e}"))?;
+    let mut downloaded: u64 = 0;
+
+    while let Some(chunk) = res.chunk().await.map_err(|e| format!("read error: {e}"))? {
+        file.write_all(&chunk).map_err(|e| format!("write error: {e}"))?;
+        downloaded += chunk.len() as u64;
+        let _ = app.emit("update-progress", UpdateProgress { downloaded, total });
+    }
+    file.flush().map_err(|e| format!("flush error: {e}"))?;
+    drop(file);
+
+    #[cfg(windows)]
+    {
+        if safe_name.ends_with(".msi") {
+            std::process::Command::new("msiexec")
+                .args(["/i", &dest.to_string_lossy()])
+                .spawn()
+                .map_err(|e| format!("failed to launch installer: {e}"))?;
+        } else {
+            std::process::Command::new(&dest)
+                .spawn()
+                .map_err(|e| format!("failed to launch installer: {e}"))?;
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = dest;
+    }
+
+    app.exit(0);
+    Ok(())
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -170,7 +243,8 @@ pub fn run() {
             set_close_to_tray,
             set_tray_tooltip,
             set_global_shortcuts,
-            set_discord_presence
+            set_discord_presence,
+            download_and_install_update
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

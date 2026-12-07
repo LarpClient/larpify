@@ -29,6 +29,7 @@ import { TitleBar } from '@/components/TitleBar';
 import { NewPlaylistDialog, ShortcutsDialog, ShortcutRouterBridge } from '@/components/AppDialogs';
 import { CommandPalette } from '@/components/CommandPalette';
 import { MiniPlayerWindow } from '@/components/MiniPlayerWindow';
+import { UpdateDialog } from '@/components/UpdateDialog';
 
 const Home = lazy(() => import('@/pages/Home'));
 const Search = lazy(() => import('@/pages/Search'));
@@ -163,6 +164,7 @@ export default function App() {
         <FullscreenPlayer />
         <MiniPlayerWindow />
         <CommandPalette />
+        <UpdateDialog />
         <VideoHost />
         <PlaylistPicker />
         <NewPlaylistDialog />

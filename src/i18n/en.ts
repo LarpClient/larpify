@@ -354,6 +354,16 @@ export const en = {
   'settings.lastFmSession': 'Last.fm session key',
   'settings.lastFmHint': 'Optional Last.fm scrobbling. Keys stay local and are never synced.',
   'shortcuts.commandPalette': 'Command palette',
+  'update.title': 'Update available',
+  'update.warning': 'A newer version of Larpify is available on GitHub.',
+  'update.versionChange': 'v{current} → v{next}',
+  'update.downloadInstall': 'Download & install',
+  'update.downloading': 'Downloading update… {pct}%',
+  'update.later': 'Later',
+  'update.viewGithub': 'View on GitHub',
+  'update.check': 'Check for updates',
+  'update.checking': 'Checking…',
+  'update.upToDate': 'You are on the latest version.',
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -13,6 +13,7 @@ import { Logo } from '@/brand/Logo';
 import { ThemePicker } from '@/theme/ThemePicker';
 import { getTheme } from '@/theme/themes';
 import { env, isTauri } from '@/lib/platform';
+import { APP_VERSION, useUpdater } from '@/services/updater';
 import type { ProviderId } from '@/core/types';
 
 const REGIONS = ['PL', 'US', 'GB', 'DE', 'FR', 'ES', 'IT', 'NL', 'SE', 'UA', 'CZ', 'BR', 'JP', 'KR', 'IN'];
@@ -233,11 +234,29 @@ export default function SettingsPage() {
       </section>
 
       <section className="card space-y-3 p-5">
-        <h2 className="font-display text-lg font-bold">{t('settings.about')}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-bold">{t('settings.about')}</h2>
+          <UpdateCheckButton />
+        </div>
         <Logo size={36} />
-        <p className="text-sm text-[var(--fg-muted)]">Larpify 0.1.0 — {t('app.tagline')}</p>
+        <p className="text-sm text-[var(--fg-muted)]">Larpify {APP_VERSION} — {t('app.tagline')}</p>
         <p className="text-sm text-[var(--fg-muted)]">{t('settings.legal')}</p>
       </section>
+    </div>
+  );
+}
+
+function UpdateCheckButton() {
+  const t = useT();
+  const { checking, upToDate, error, checkForUpdates } = useUpdater();
+  return (
+    <div className="flex items-center gap-3">
+      {upToDate && <span className="text-xs accent-text">{t('update.upToDate')}</span>}
+      {error && <span className="text-xs text-red-400">{error}</span>}
+      <button type="button" disabled={checking} onClick={() => void checkForUpdates(true)} className="chip flex items-center gap-2 text-xs">
+        <RefreshCw className={checking ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
+        {checking ? t('update.checking') : t('update.check')}
+      </button>
     </div>
   );
 }
