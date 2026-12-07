@@ -20,7 +20,8 @@ export function MiniPlayerWindow() {
   const mini = useUi((s) => s.miniMode);
   const setMini = useUi((s) => s.setMiniMode);
   const track = usePlayer((s) => s.queue[s.index]);
-  const showVideo = !!track && track.source.kind === 'youtube' && useSettings((s) => s.provider !== 'spotify');
+  const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
+  const showVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider;
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
   const toggleLike = useLibrary((s) => s.toggleLike);
   const prevGeom = useRef<{ width: number; height: number; maximized: boolean } | null>(null);

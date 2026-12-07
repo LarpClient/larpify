@@ -23,7 +23,8 @@ export function FullscreenPlayer() {
   const open = useUi((s) => s.fullscreen);
   const setOpen = useUi((s) => s.setFullscreen);
   const track = usePlayer((s) => s.queue[s.index]);
-  const isYtVideo = !!track && track.source.kind === 'youtube' && useSettings((s) => s.provider !== 'spotify');
+  const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
+  const isYtVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider;
   const contextLabel = usePlayer((s) => s.contextLabel);
   const playing = usePlayer((s) => s.status === 'playing');
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
