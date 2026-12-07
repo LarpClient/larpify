@@ -56,6 +56,11 @@ export class MultiEngine implements PlaybackEngine {
     const nextKind = source.kind;
     if (this.active !== nextKind) {
       this.currentEngine().pause();
+      if (this.active === 'youtube' && nextKind === 'spotify' && this.ytMounted) {
+        // Tear down YouTube iframe so it never lingers in RAM alongside Spotify SDK.
+        this.yt.destroy();
+        this.ytMounted = false;
+      }
       this.active = nextKind;
     }
     if (nextKind === 'spotify') {
@@ -67,6 +72,10 @@ export class MultiEngine implements PlaybackEngine {
       this.sp.setMuted(this.muted);
       this.sp.load(source, opts);
     } else {
+      if (!this.ytMounted && this.container && this.events) {
+        this.ytMounted = true;
+        void this.yt.mount(this.container, this.wrapEvents('youtube'));
+      }
       this.yt.setVolume(this.volume);
       this.yt.setMuted(this.muted);
       this.yt.setPlaybackRate(this.rate);

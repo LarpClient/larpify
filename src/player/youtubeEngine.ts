@@ -46,11 +46,23 @@ export class YouTubeEngine implements PlaybackEngine {
   private muted = false;
   private playbackRate = 1;
   private mountPromise: Promise<void> | null = null;
+  private container: HTMLElement | null = null;
 
   /** Idempotent: React StrictMode may call this twice. */
   mount(container: HTMLElement, events: EngineEvents): Promise<void> {
+    this.container = container;
     if (!this.mountPromise) this.mountPromise = this.doMount(container, events);
     return this.mountPromise;
+  }
+
+  /** Tears down the YouTube iframe completely so its WebView2 subframe process exits. */
+  destroy(): void {
+    try { this.player?.destroy?.(); } catch { /* ignore */ }
+    if (this.container) this.container.innerHTML = '';
+    this.player = null;
+    this.ready = false;
+    this.mountPromise = null;
+    this.pending = null;
   }
 
   private async doMount(container: HTMLElement, events: EngineEvents): Promise<void> {

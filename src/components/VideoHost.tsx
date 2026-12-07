@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { MonitorPlay, Move } from 'lucide-react';
 import { engine, usePlayer } from '@/player/store';
+import { useSettings } from '@/stores/settings';
 import { useT } from '@/i18n';
 import { cn, uid } from '@/lib/utils';
 import { isTauri } from '@/lib/platform';
@@ -43,6 +44,10 @@ export function VideoHost() {
     const tr = s.queue[s.index];
     return !!tr && tr.source.kind === 'youtube';
   });
+  const isIdle = usePlayer((s) => s.status === 'idle');
+  const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
+  // Don't spawn YouTube iframe on idle startup if the user switched their provider to Spotify.
+  const shouldMountYt = hasTrack && !(isSpotifyProvider && isIdle);
   const [floating, setFloating] = useState(true);
   // Floating card position (free drag). null = default spot above the player bar.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {
@@ -113,9 +118,9 @@ export function VideoHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Lazy-mount the YouTube iframe only once there is actually a track in the queue (saves ~86 MB RAM on idle launch).
+  // Lazy-mount the YouTube iframe only when a YouTube track is actually active.
   useEffect(() => {
-    if (!hasTrack) return;
+    if (!shouldMountYt) return;
     const el = mountRef.current;
     if (!el || el.childElementCount) return;
     void engine
@@ -125,7 +130,7 @@ export function VideoHost() {
         onError: (e) => usePlayer.getState()._onEngineError(e.code),
       })
       .catch((err) => console.error('[larpify] YouTube player failed to load', err));
-  }, [hasTrack]);
+  }, [shouldMountYt]);
 
   // Follow the best slot using event-driven observers (0% idle CPU instead of a 60 FPS rAF loop).
   useEffect(() => {
