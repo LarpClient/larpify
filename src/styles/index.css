@@ -232,3 +232,88 @@ html[data-layout="focus"] .card {
 html[data-layout="focus"] .player-bar {
   border-top: 1px solid var(--border);
 }
+
+/* ── Larpify Wrapped ───────────────────────────────────────── */
+@keyframes wr-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.wr-progress-fill { transform-origin: left; animation: wr-progress var(--wr-dur, 7s) linear forwards; }
+.reduce-motion .wr-progress-fill { animation-duration: var(--wr-dur, 7s) !important; }
+
+@keyframes wr-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.wr-marquee { animation: wr-marquee var(--wr-speed, 18s) linear infinite; will-change: transform; }
+.wr-marquee-rev { animation-direction: reverse; }
+
+@keyframes wr-spin { to { transform: rotate(360deg); } }
+.wr-spin { animation: wr-spin var(--wr-speed, 6s) linear infinite; }
+
+@keyframes wr-rise {
+  0% { transform: translate3d(0, 0, 0) scale(var(--s, 1)); opacity: 0; }
+  10% { opacity: var(--o, .7); }
+  90% { opacity: var(--o, .7); }
+  100% { transform: translate3d(var(--dx, 0px), -110vh, 0) scale(var(--s, 1)); opacity: 0; }
+}
+.wr-particle { animation: wr-rise var(--d, 12s) linear infinite; animation-delay: var(--delay, 0s); }
+
+@keyframes wr-grain {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4%, 3%); }
+  40% { transform: translate(3%, -5%); }
+  60% { transform: translate(-6%, -2%); }
+  80% { transform: translate(5%, 4%); }
+}
+.wr-grain {
+  position: absolute; inset: -50%; pointer-events: none; opacity: .14; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: wr-grain .6s steps(4) infinite;
+}
+
+.wr-outline { color: transparent; -webkit-text-stroke: 1.5px rgb(255 255 255 / .22); }
+
+@keyframes wr-glitch-a {
+  0%, 100% { clip-path: inset(0 0 85% 0); transform: translate(-3px, 0); }
+  20% { clip-path: inset(40% 0 35% 0); transform: translate(3px, 0); }
+  40% { clip-path: inset(75% 0 5% 0); transform: translate(-2px, 0); }
+  60% { clip-path: inset(10% 0 70% 0); transform: translate(4px, 0); }
+  80% { clip-path: inset(55% 0 20% 0); transform: translate(-4px, 0); }
+}
+@keyframes wr-glitch-b {
+  0%, 100% { clip-path: inset(70% 0 10% 0); transform: translate(3px, 0); }
+  25% { clip-path: inset(15% 0 60% 0); transform: translate(-3px, 0); }
+  50% { clip-path: inset(45% 0 30% 0); transform: translate(2px, 0); }
+  75% { clip-path: inset(5% 0 80% 0); transform: translate(-4px, 0); }
+}
+.wr-glitch { position: relative; display: inline-block; }
+.wr-glitch > .wr-g { position: absolute; inset: 0; pointer-events: none; }
+.wr-glitch > .wr-g-a { color: #00f0ff; mix-blend-mode: screen; animation: wr-glitch-a 2.2s steps(2) infinite; }
+.wr-glitch > .wr-g-b { color: #ff2d78; mix-blend-mode: screen; animation: wr-glitch-b 1.7s steps(2) infinite; }
+
+@keyframes wr-shimmer { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+.wr-holo {
+  background: linear-gradient(115deg, transparent 20%, rgb(255 255 255 / .28) 35%, rgb(0 240 255 / .25) 42%, rgb(255 45 149 / .25) 50%, rgb(181 255 101 / .25) 58%, transparent 72%);
+  background-size: 200% 100%;
+  animation: wr-shimmer 3.2s linear infinite;
+  mix-blend-mode: overlay;
+}
+
+.wr-vinyl {
+  background:
+    radial-gradient(circle, transparent 0 30%, rgb(0 0 0 / 0) 30%),
+    repeating-radial-gradient(circle, #0c0c0e 0 1.5px, #1c1c20 1.5px 3px);
+}
+.wr-vinyl-sheen { background: conic-gradient(from 30deg, transparent 0 12%, rgb(255 255 255 / .16) 16%, transparent 22% 62%, rgb(255 255 255 / .12) 66%, transparent 72%); }
+
+@keyframes wr-pulse-ring { 0% { transform: scale(.85); opacity: .7; } 100% { transform: scale(1.6); opacity: 0; } }
+.wr-pulse-ring { animation: wr-pulse-ring 1.8s cubic-bezier(.2,.6,.3,1) infinite; }
+
+@keyframes wr-wipe {
+  0% { clip-path: inset(0 100% 0 0); }
+  45% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 0 0 100%); }
+}
+@keyframes wr-wipe-rev {
+  0% { clip-path: inset(0 0 0 100%); }
+  45% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 100% 0 0); }
+}
+.wr-wipe { clip-path: inset(0 0 0 100%); animation: wr-wipe .6s cubic-bezier(.65,0,.35,1) forwards; }
+.wr-wipe-rev { clip-path: inset(0 100% 0 0); animation-name: wr-wipe-rev; }
+.reduce-motion .wr-wipe { display: none; }
