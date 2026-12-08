@@ -191,7 +191,7 @@ export default function Search() {
 
       {link && <div className="mt-6"><LinkResult link={link} /></div>}
       {q && !link && (
-        <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto">
+        <div className="mt-5 flex flex-wrap gap-2">
           {filters.map((f) => (
             <button key={f} data-active={filter === f} onClick={() => setFilter(f)} className="chip shrink-0">{t(`search.${f}` as const)}</button>
           ))}
