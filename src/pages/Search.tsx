@@ -4,6 +4,7 @@ import { Search as SearchIcon, X, Clock, Play, Library as LibraryIcon } from 'lu
 import { useT } from '@/i18n';
 import { useProvider } from '@/services/provider';
 import { getProvider } from '@/providers/registry';
+import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
 import { useSettings } from '@/stores/settings';
 import { useAsync, useDebounced } from '@/lib/hooks';
 import { useLibrary } from '@/stores/library';
@@ -34,7 +35,7 @@ export default function Search() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
   const rawFilter = (params.get('f') as FilterTab) || 'all';
-  const ytTabEnabled = provider.id !== 'ytmusic';
+  const ytTabEnabled = true;
   const scEnabled = isSoundCloudAvailable();
   const bcEnabled = isBandcampAvailable();
   const filter: FilterTab =
@@ -81,6 +82,9 @@ export default function Search() {
     async () => {
       const s = useSettings.getState();
       const yt = getProvider({ id: 'ytmusic', region: s.region, lang: s.language });
+      if (yt instanceof YtMusicProvider) {
+        return yt.searchYouTube(q);
+      }
       const res = await yt.search(q, 'tracks');
       return res.tracks.map((tr) =>
         tr.source.kind === 'youtube'

@@ -109,7 +109,17 @@ const LyricLineRow = memo(function LyricLineRow({
 });
 
 /** Synced lyrics with isolated karaoke highlighting and zero re-renders between line changes. */
-export function LyricsView({ track, large = false, compact = false }: { track: Track | undefined; large?: boolean; compact?: boolean }) {
+export function LyricsView({
+  track,
+  large = false,
+  compact = false,
+  onAvailability,
+}: {
+  track: Track | undefined;
+  large?: boolean;
+  compact?: boolean;
+  onAvailability?: (hasLyrics: boolean) => void;
+}) {
   const t = useT();
   const { data, loading } = useAsync(async () => {
     if (!track) return null;
@@ -123,6 +133,11 @@ export function LyricsView({ track, large = false, compact = false }: { track: T
   const offset = useSettings((s) => (track ? (s.lyricsOffsets[track.id] ?? 0) : 0));
   const setLyricsOffset = useSettings((s) => s.setLyricsOffset);
   const lines = data?.synced ?? null;
+  const hasLyrics = !!data && !(data.instrumental && !lines && !data.plain);
+
+  useEffect(() => {
+    if (!loading && track) onAvailability?.(hasLyrics);
+  }, [loading, hasLyrics, track, onAvailability]);
 
   // Subscribes ONLY to the derived active line index (primitive number),
   // so LyricsView re-renders only when the active line actually changes (~every 3–5s instead of 2–30x/s).
@@ -151,6 +166,7 @@ export function LyricsView({ track, large = false, compact = false }: { track: T
   if (!track) return null;
   if (loading) return <div className="flex h-full items-center justify-center"><Spinner /></div>;
   if (!data) {
+    if (compact) return null;
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-[var(--fg-muted)]">
         <MicVocal className="h-8 w-8 opacity-50" />
@@ -159,6 +175,7 @@ export function LyricsView({ track, large = false, compact = false }: { track: T
     );
   }
   if (data.instrumental && !lines && !data.plain) {
+    if (compact) return null;
     return <div className="flex h-full items-center justify-center text-[var(--fg-muted)]">{t('lyrics.instrumental')}</div>;
   }
 

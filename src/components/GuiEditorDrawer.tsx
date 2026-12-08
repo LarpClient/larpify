@@ -10,21 +10,92 @@ import {
   SlidersHorizontal,
   X,
   Eye,
+  EyeOff,
+  LayoutGrid,
+  PlaySquare,
+  Sparkles,
+  Minus,
+  Plus,
 } from 'lucide-react';
 import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { useT } from '@/i18n';
+import { Toggle } from '@/components/QueueList';
 import {
   DEFAULT_GUI_LAYOUT,
   GUI_LIMITS,
+  GUI_PRESETS,
   moveGuiPanel,
+  movePlayerSection,
   sanitizeGuiLayout,
   type GuiLayoutConfig,
   type GuiPanelId,
+  type GuiPlayerSectionId,
 } from '@/theme/guiLayout';
 import { cn } from '@/lib/utils';
 
 type NumericKey = keyof typeof GUI_LIMITS;
+type EditorTab = 'hud' | 'layout' | 'style';
+
+function SliderRow({
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+  onChange: (next: number) => void;
+}) {
+  const pct = ((value - min) / (max - min)) * 100;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="font-medium text-[var(--fg)]">{label}</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={value <= min}
+            onClick={() => onChange(Math.max(min, value - step))}
+            aria-label={`${label} -`}
+            className="rounded bg-[var(--surface-2)] p-0.5 text-[var(--fg-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] disabled:opacity-30"
+          >
+            <Minus className="h-3 w-3" />
+          </button>
+          <span className="w-12 text-center font-mono text-[11px] font-semibold tabular-nums text-[var(--fg-muted)]">
+            {value}{unit}
+          </span>
+          <button
+            type="button"
+            disabled={value >= max}
+            onClick={() => onChange(Math.min(max, value + step))}
+            aria-label={`${label} +`}
+            className="rounded bg-[var(--surface-2)] p-0.5 text-[var(--fg-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] disabled:opacity-30"
+          >
+            <Plus className="h-3 w-3" />
+          </button>
+        </div>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{ '--pct': `${pct}%` } as React.CSSProperties}
+        className="range"
+      />
+    </div>
+  );
+}
 
 export function GuiEditorDrawer() {
   const open = useUi((s) => s.guiEditorOpen);
@@ -32,9 +103,11 @@ export function GuiEditorDrawer() {
   const rightPanel = useUi((s) => s.rightPanel);
   const setRightPanel = useUi((s) => s.setRightPanel);
   const rawGui = useSettings((s) => s.guiLayout);
+  const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
   const setSettings = useSettings((s) => s.set);
   const t = useT();
   const [dockSide, setDockSide] = useState<'right' | 'left'>('right');
+  const [tab, setTab] = useState<EditorTab>('hud');
 
   if (!open) return null;
 
@@ -46,8 +119,19 @@ export function GuiEditorDrawer() {
     });
   };
 
+  const applyPreset = (presetConfig: Partial<GuiLayoutConfig>) => {
+    setSettings({
+      guiLayout: sanitizeGuiLayout({
+        ...DEFAULT_GUI_LAYOUT,
+        ...presetConfig,
+      }),
+    });
+  };
+
   const reset = () => {
-    setSettings({ guiLayout: { ...DEFAULT_GUI_LAYOUT, panelOrder: [...DEFAULT_GUI_LAYOUT.panelOrder] } });
+    setSettings({
+      guiLayout: sanitizeGuiLayout(DEFAULT_GUI_LAYOUT),
+    });
   };
 
   const panelLabel = (id: GuiPanelId) => {
@@ -56,33 +140,52 @@ export function GuiEditorDrawer() {
     return t('gui.panel.right');
   };
 
-  const sliders: Array<{ key: NumericKey; label: string; unit: string }> = [
-    { key: 'sidebarWidth', label: t('gui.sidebarWidth'), unit: 'px' },
-    { key: 'rightPanelWidth', label: t('gui.rightPanelWidth'), unit: 'px' },
-    { key: 'playerHeight', label: t('gui.playerHeight'), unit: 'px' },
-    { key: 'panelGap', label: t('gui.panelGap'), unit: 'px' },
-    { key: 'cardRadius', label: t('gui.cardRadius'), unit: 'px' },
-    { key: 'cardWidth', label: t('gui.cardWidth'), unit: 'px' },
+  const playerSecLabel = (id: GuiPlayerSectionId) => {
+    if (id === 'track') return t('gui.psec.track');
+    if (id === 'controls') return t('gui.psec.controls');
+    return t('gui.psec.tools');
+  };
+
+  const renderSlider = (key: NumericKey, label: string, unit: string) => {
+    const { min, max, step } = GUI_LIMITS[key];
+    return (
+      <SliderRow
+        key={key}
+        label={label}
+        value={cfg[key]}
+        min={min}
+        max={max}
+        step={step}
+        unit={unit}
+        onChange={(v) => update({ [key]: v })}
+      />
+    );
+  };
+
+  const tabs: Array<{ id: EditorTab; label: string; icon: typeof PlaySquare }> = [
+    { id: 'hud', label: t('gui.tab.hud'), icon: PlaySquare },
+    { id: 'layout', label: t('gui.tab.layout'), icon: LayoutGrid },
+    { id: 'style', label: t('gui.tab.style'), icon: Sparkles },
   ];
 
   return (
     <aside
       aria-label={t('gui.title')}
       className={cn(
-        'glass fixed top-14 z-[80] flex max-h-[calc(100vh-8.5rem)] w-[340px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border)] shadow-[var(--shadow)]',
+        'glass fixed top-14 z-[80] flex max-h-[calc(100vh-8.5rem)] w-[364px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border)] shadow-[var(--shadow)]',
         dockSide === 'right' ? 'right-4' : 'left-4',
       )}
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           <SlidersHorizontal className="h-4 w-4 shrink-0 accent-text" />
           <div className="min-w-0">
             <h2 className="truncate font-display text-sm font-bold">{t('gui.title')}</h2>
             <p className="truncate text-[11px] text-[var(--fg-muted)]">{t('gui.liveHint')}</p>
           </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => setDockSide((s) => (s === 'right' ? 'left' : 'right'))}
@@ -103,129 +206,239 @@ export function GuiEditorDrawer() {
         </div>
       </div>
 
-      {/* Scrollable controls */}
+      {/* Quick Presets */}
+      <div className="border-b border-[var(--border)] px-4 py-2.5">
+        <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.presets')}</div>
+        <div className="grid grid-cols-4 gap-1">
+          {GUI_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => applyPreset(p.config)}
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 px-1.5 py-1.5 text-[11px] font-medium text-[var(--fg)] transition-colors hover:border-[var(--accent)]/60 hover:bg-[var(--surface-hover)]"
+            >
+              {t(`gui.preset.${p.id}` as const)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="grid grid-cols-3 gap-1 border-b border-[var(--border)] p-2">
+        {tabs.map((tb) => (
+          <button
+            key={tb.id}
+            type="button"
+            data-active={tab === tb.id}
+            onClick={() => setTab(tb.id)}
+            className="chip flex items-center justify-center gap-1.5 !rounded-xl !px-2 !py-1.5 text-xs"
+          >
+            <tb.icon className="h-3.5 w-3.5" />
+            <span className="truncate">{tb.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Scrollable tab body */}
       <div className="scroll-area space-y-4 p-4">
-        {/* Panel arrangement */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.positions')}</span>
-            {!rightPanel && (
-              <button
-                type="button"
-                onClick={() => setRightPanel('nowPlaying')}
-                className="flex items-center gap-1 text-[11px] font-medium accent-text hover:underline"
-              >
-                <Eye className="h-3 w-3" /> {t('gui.showRightPanel')}
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-2">
-            {cfg.panelOrder.map((panel, idx) => (
-              <div
-                key={panel}
-                className={cn(
-                  'flex flex-col items-center justify-between gap-2 rounded-lg border px-1.5 py-2 text-center',
-                  panel === 'main'
-                    ? 'border-[var(--accent)]/40 bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface))]'
-                    : 'border-[var(--border)] bg-[var(--surface)]',
-                )}
-              >
-                <span className="text-[11px] font-semibold leading-tight">{panelLabel(panel)}</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={idx === 0}
-                    onClick={() => update({ panelOrder: moveGuiPanel(cfg.panelOrder, panel, -1) })}
-                    aria-label={`${panelLabel(panel)} ←`}
-                    className="rounded-md bg-[var(--surface-2)] p-1 text-[var(--fg)] transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-30"
+        {tab === 'hud' && (
+          <>
+            {/* Player bar position & dock mode */}
+            <div className="space-y-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.playerBar')}</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  data-active={cfg.playerPosition === 'bottom'}
+                  onClick={() => update({ playerPosition: 'bottom' })}
+                  className="chip flex items-center justify-center gap-1.5 !py-2 text-xs"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" /> {t('gui.playerBottom')}
+                </button>
+                <button
+                  type="button"
+                  data-active={cfg.playerPosition === 'top'}
+                  onClick={() => update({ playerPosition: 'top' })}
+                  className="chip flex items-center justify-center gap-1.5 !py-2 text-xs"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" /> {t('gui.playerTop')}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  data-active={!cfg.playerFloating && cfg.playerWidthPct === 100}
+                  onClick={() => update({ playerFloating: false, playerWidthPct: 100 })}
+                  className="chip !py-1.5 text-xs"
+                >
+                  {t('gui.playerDocked')}
+                </button>
+                <button
+                  type="button"
+                  data-active={cfg.playerFloating || cfg.playerWidthPct < 100}
+                  onClick={() => update({ playerFloating: true })}
+                  className="chip !py-1.5 text-xs"
+                >
+                  {t('gui.playerFloating')}
+                </button>
+              </div>
+            </div>
+
+            {/* HUD size & scaling sliders */}
+            <div className="space-y-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.hudSize')}</span>
+              {renderSlider('playerWidthPct', t('gui.playerWidth'), '%')}
+              {renderSlider('playerHeight', t('gui.playerHeight'), 'px')}
+              {renderSlider('playerScale', t('gui.playerScale'), '%')}
+              {renderSlider('playerArtSize', t('gui.playerArtSize'), 'px')}
+              {renderSlider('playerRadius', t('gui.playerRadius'), 'px')}
+              {renderSlider('progressHeight', t('gui.progressHeight'), 'px')}
+            </div>
+
+            {/* Order of sections inside PlayerBar */}
+            <div className="space-y-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.playerSections')}</span>
+              <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-2">
+                {cfg.playerSectionOrder.map((sec, idx) => (
+                  <div
+                    key={sec}
+                    className={cn(
+                      'flex flex-col items-center justify-between gap-2 rounded-lg border px-1.5 py-2 text-center',
+                      sec === 'controls'
+                        ? 'border-[var(--accent)]/40 bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface))]'
+                        : 'border-[var(--border)] bg-[var(--surface)]',
+                    )}
                   >
-                    <ArrowLeft className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={idx === 2}
-                    onClick={() => update({ panelOrder: moveGuiPanel(cfg.panelOrder, panel, 1) })}
-                    aria-label={`${panelLabel(panel)} →`}
-                    className="rounded-md bg-[var(--surface-2)] p-1 text-[var(--fg)] transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-30"
-                  >
-                    <ArrowRight className="h-3 w-3" />
-                  </button>
+                    <span className="text-[11px] font-semibold leading-tight">{playerSecLabel(sec)}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => update({ playerSectionOrder: movePlayerSection(cfg.playerSectionOrder, sec, -1) })}
+                        aria-label={`${playerSecLabel(sec)} ←`}
+                        className="rounded-md bg-[var(--surface-2)] p-1 text-[var(--fg)] transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-30"
+                      >
+                        <ArrowLeft className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === 2}
+                        onClick={() => update({ playerSectionOrder: movePlayerSection(cfg.playerSectionOrder, sec, 1) })}
+                        aria-label={`${playerSecLabel(sec)} →`}
+                        className="rounded-md bg-[var(--surface-2)] p-1 text-[var(--fg)] transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-30"
+                      >
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* HUD Element visibility toggles */}
+            <div className="space-y-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.hudElements')}</span>
+              <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium">{t('gui.showPlayerArt')}</span>
+                  <Toggle checked={cfg.showPlayerArt} onChange={(v) => update({ showPlayerArt: v })} label={t('gui.showPlayerArt')} />
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium">{t('gui.showPlayerExtras')}</span>
+                  <Toggle checked={cfg.showPlayerExtras} onChange={(v) => update({ showPlayerExtras: v })} label={t('gui.showPlayerExtras')} />
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium">{t('gui.showPlayerVolume')}</span>
+                  <Toggle checked={cfg.showPlayerVolume} onChange={(v) => update({ showPlayerVolume: v })} label={t('gui.showPlayerVolume')} />
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
+          </>
+        )}
 
-        {/* Player bar position & style */}
-        <div className="space-y-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.playerBar')}</span>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              data-active={cfg.playerPosition === 'bottom'}
-              onClick={() => update({ playerPosition: 'bottom' })}
-              className="chip flex items-center justify-center gap-1.5 !py-2 text-xs"
-            >
-              <ArrowDown className="h-3.5 w-3.5" /> {t('gui.playerBottom')}
-            </button>
-            <button
-              type="button"
-              data-active={cfg.playerPosition === 'top'}
-              onClick={() => update({ playerPosition: 'top' })}
-              className="chip flex items-center justify-center gap-1.5 !py-2 text-xs"
-            >
-              <ArrowUp className="h-3.5 w-3.5" /> {t('gui.playerTop')}
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              data-active={!cfg.playerFloating}
-              onClick={() => update({ playerFloating: false })}
-              className="chip !py-1.5 text-xs"
-            >
-              {t('gui.playerDocked')}
-            </button>
-            <button
-              type="button"
-              data-active={cfg.playerFloating}
-              onClick={() => update({ playerFloating: true })}
-              className="chip !py-1.5 text-xs"
-            >
-              {t('gui.playerFloating')}
-            </button>
-          </div>
-        </div>
+        {tab === 'layout' && (
+          <>
+            <div className="space-y-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.positions')}</span>
+              <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-2">
+                {cfg.panelOrder.map((panel, idx) => (
+                  <div
+                    key={panel}
+                    className={cn(
+                      'flex flex-col items-center justify-between gap-2 rounded-lg border px-1.5 py-2 text-center',
+                      panel === 'main'
+                        ? 'border-[var(--accent)]/40 bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface))]'
+                        : 'border-[var(--border)] bg-[var(--surface)]',
+                    )}
+                  >
+                    <span className="text-[11px] font-semibold leading-tight">{panelLabel(panel)}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => update({ panelOrder: moveGuiPanel(cfg.panelOrder, panel, -1) })}
+                        aria-label={`${panelLabel(panel)} ←`}
+                        className="rounded-md bg-[var(--surface-2)] p-1 text-[var(--fg)] transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-30"
+                      >
+                        <ArrowLeft className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === 2}
+                        onClick={() => update({ panelOrder: moveGuiPanel(cfg.panelOrder, panel, 1) })}
+                        aria-label={`${panelLabel(panel)} →`}
+                        className="rounded-md bg-[var(--surface-2)] p-1 text-[var(--fg)] transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-30"
+                      >
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
 
-        {/* Size sliders */}
-        <div className="space-y-3">
-          <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.sizes')}</span>
-          {sliders.map(({ key, label, unit }) => {
-            const { min, max, step } = GUI_LIMITS[key];
-            const val = cfg[key];
-            const pct = ((val - min) / (max - min)) * 100;
-            return (
-              <label key={key} className="block space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--fg)]">{label}</span>
-                  <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--fg-muted)]">
-                    {val}{unit}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={min}
-                  max={max}
-                  step={step}
-                  value={val}
-                  onChange={(e) => update({ [key]: Number(e.target.value) })}
-                  style={{ '--pct': `${pct}%` } as React.CSSProperties}
-                  className="range"
-                />
-              </label>
-            );
-          })}
-        </div>
+            <div className="space-y-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.panelVisibility')}</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRightPanel(rightPanel ? null : 'nowPlaying')}
+                  className="chip flex items-center justify-center gap-1.5 !py-2 text-xs"
+                  data-active={!!rightPanel}
+                >
+                  {rightPanel ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                  {t('gui.panel.right')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettings({ sidebarCollapsed: !sidebarCollapsed })}
+                  className="chip flex items-center justify-center gap-1.5 !py-2 text-xs"
+                  data-active={!sidebarCollapsed}
+                >
+                  {!sidebarCollapsed ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                  {t('gui.panel.sidebar')}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.sizes')}</span>
+              {renderSlider('sidebarWidth', t('gui.sidebarWidth'), 'px')}
+              {renderSlider('rightPanelWidth', t('gui.rightPanelWidth'), 'px')}
+              {renderSlider('panelGap', t('gui.panelGap'), 'px')}
+            </div>
+          </>
+        )}
+
+        {tab === 'style' && (
+          <div className="space-y-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.styleSection')}</span>
+            {renderSlider('uiScale', t('gui.uiScale'), '%')}
+            {renderSlider('cardRadius', t('gui.cardRadius'), 'px')}
+            {renderSlider('cardWidth', t('gui.cardWidth'), 'px')}
+            {renderSlider('glassBlur', t('gui.glassBlur'), 'px')}
+          </div>
+        )}
       </div>
 
       {/* Footer */}

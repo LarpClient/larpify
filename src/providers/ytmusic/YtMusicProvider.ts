@@ -118,6 +118,59 @@ export class YtMusicProvider implements MusicProvider {
     });
   }
 
+  /**
+   * Searches regular YouTube (www.youtube.com) for videos, mixes, blends,
+   * remixes, and channels that don't exist in YouTube Music's official catalog.
+   */
+  async searchYouTube(query: string): Promise<Track[]> {
+    const q = query.trim();
+    if (!q) return [];
+    const videos = await this.call(`search:ytweb:${q}`, async (yt) => {
+      const res = await yt.search(q, { type: 'video' });
+      const raw: any[] = res.videos ?? res.results ?? [];
+      const seen = new Set<string>();
+      const out: Track[] = [];
+      for (const v of raw) {
+        const id: string | undefined = typeof v?.id === 'string' ? v.id : v?.video_id;
+        if (!id || id.length !== 11 || seen.has(id)) continue;
+        // Skip live streams without duration if marked live
+        if (v?.is_live) continue;
+        const title = nodeText(v?.title);
+        if (!title) continue;
+        seen.add(id);
+        const authorName = nodeText(v?.author?.name) ?? (typeof v?.author?.name === 'string' ? v.author.name : undefined) ?? 'YouTube';
+        const authorId = typeof v?.author?.id === 'string' ? v.author.id : undefined;
+        const durationSec = typeof v?.duration?.seconds === 'number' && v.duration.seconds > 0
+          ? v.duration.seconds
+          : undefined;
+        const artwork =
+          v?.best_thumbnail?.url ??
+          v?.thumbnails?.[0]?.url ??
+          `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+        out.push({
+          id: `ytmusic:${id}`,
+          provider: 'ytmusic',
+          externalId: id,
+          title,
+          artists: [{ id: authorId, name: authorName }],
+          durationSec,
+          artwork,
+          format: 'YouTube',
+          source: { kind: 'youtube', videoId: id, pinSource: true },
+        });
+      }
+      return out;
+    }).catch(() => [] as Track[]);
+
+    if (videos.length > 0) return videos;
+    const fallback = await this.searchVideos(q).catch(() => [] as Track[]);
+    return fallback.map((tr) =>
+      tr.source.kind === 'youtube'
+        ? { ...tr, format: tr.format ?? 'YouTube', source: { ...tr.source, pinSource: true } }
+        : tr,
+    );
+  }
+
   async suggestions(query: string): Promise<string[]> {
     const q = query.trim();
     if (!q) return [];

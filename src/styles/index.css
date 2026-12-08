@@ -550,6 +550,7 @@ html[data-gui-custom="true"] .app-shell {
   gap: var(--gui-gap, 8px) !important;
   padding: var(--gui-gap, 8px) !important;
   flex-direction: row !important;
+  zoom: var(--gui-ui-scale, 1);
 }
 html[data-gui-custom="true"] .sidebar {
   order: var(--gui-order-sidebar, 0);
@@ -567,22 +568,63 @@ html[data-gui-custom="true"] .right-panel {
 html[data-gui-custom="true"] .card {
   border-radius: var(--gui-radius, 16px) !important;
 }
+html[data-gui-custom="true"][data-theme="lucid"] .card::before {
+  backdrop-filter: blur(var(--gui-glass-blur, 14px)) saturate(1.45) !important;
+  -webkit-backdrop-filter: blur(var(--gui-glass-blur, 14px)) saturate(1.45) !important;
+}
+html[data-gui-custom="true"][data-theme="lucid"] .card .card::before {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
 html[data-gui-custom="true"] .player-bar {
   height: var(--gui-player-h, 84px) !important;
+  grid-template-columns: var(--gui-player-cols, minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)) !important;
+  zoom: var(--gui-player-scale, 1);
+}
+html[data-gui-custom="true"] .player-bar .player-sec-track {
+  order: var(--gui-psec-track, 0);
+}
+html[data-gui-custom="true"] .player-bar .player-sec-controls {
+  order: var(--gui-psec-controls, 1);
+}
+html[data-gui-custom="true"] .player-bar .player-sec-tools {
+  order: var(--gui-psec-tools, 2);
+}
+html[data-gui-custom="true"] .player-bar .player-art-box {
+  width: var(--gui-player-art, 56px) !important;
+  height: var(--gui-player-art, 56px) !important;
+}
+html[data-gui-custom="true"] .player-bar .range {
+  height: var(--gui-progress-h, 5px) !important;
 }
 html[data-gui-custom="true"][data-gui-player-floating="true"] .player-bar {
   margin: 0 var(--gui-gap, 8px) var(--gui-gap, 8px) !important;
-  border-radius: var(--gui-radius, 16px) !important;
+  border-radius: var(--gui-player-radius, 20px) !important;
   border: 1px solid var(--border) !important;
   background: var(--glass) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(var(--gui-glass-blur, 14px)) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(var(--gui-glass-blur, 14px)) saturate(1.5) !important;
   box-shadow: var(--shadow);
+}
+html[data-gui-custom="true"][data-gui-player-narrow="true"] .player-bar {
+  width: var(--gui-player-w, 100%) !important;
+  align-self: center;
+  margin-left: auto !important;
+  margin-right: auto !important;
 }
 html[data-gui-custom="true"]:not([data-gui-player-floating="true"]) .player-bar {
   margin: 0 !important;
   border-radius: 0 !important;
+  width: 100% !important;
 }
 html[data-gui-custom="true"] .media-card {
   width: var(--gui-card-w, 176px) !important;
+}
+
+/* Visual HUD guide outlines while the GUI Editor is open */
+html[data-gui-editing="true"] .player-bar,
+html[data-gui-editing="true"] .sidebar,
+html[data-gui-editing="true"] .right-panel {
+  outline: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
 }

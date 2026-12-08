@@ -163,12 +163,19 @@ export default function App() {
   const artBackdrop = useSettings((s) => getTheme(s.colorTheme).artBackdrop);
   const layout = useSettings((s) => s.layout);
   const guiLayout = useSettings((s) => s.guiLayout);
+  const guiEditorOpen = useUi((s) => s.guiEditorOpen);
   const playerOnTop = guiLayout?.customized ? guiLayout.playerPosition === 'top' : layout === 'topbar';
   const trayHidden = useUi((s) => s.trayHidden);
 
   useEffect(() => {
     applyGuiLayout(guiLayout);
   }, [guiLayout]);
+
+  useEffect(() => {
+    if (guiEditorOpen) document.documentElement.setAttribute('data-gui-editing', 'true');
+    else document.documentElement.removeAttribute('data-gui-editing');
+    return () => document.documentElement.removeAttribute('data-gui-editing');
+  }, [guiEditorOpen]);
 
   useEffect(() => {
     void useAuth.getState().init();
