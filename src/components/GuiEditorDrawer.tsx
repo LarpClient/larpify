@@ -25,6 +25,7 @@ import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { useT } from '@/i18n';
 import { Toggle } from '@/components/QueueList';
+import { clearBackdropBlob, IDB_BACKDROP_SENTINEL, saveBackdropBlob } from '@/lib/backdropStore';
 import {
   DEFAULT_GUI_LAYOUT,
   GUI_LIMITS,
@@ -465,7 +466,11 @@ export function GuiEditorDrawer() {
                 {customBackdropUrl && (
                   <button
                     type="button"
-                    onClick={() => { setSettings({ customBackdropUrl: '' }); setBackdropInput(''); }}
+                    onClick={() => {
+                      void clearBackdropBlob();
+                      setSettings({ customBackdropUrl: '' });
+                      setBackdropInput('');
+                    }}
                     className="flex items-center gap-1 text-[11px] font-medium text-red-400 hover:underline"
                   >
                     <Trash2 className="h-3 w-3" /> {t('gui.backdropClear')}
@@ -502,18 +507,18 @@ export function GuiEditorDrawer() {
                   const file = e.target.files?.[0];
                   e.target.value = '';
                   if (!file) return;
-                  if (file.type.startsWith('video/')) {
-                    const objUrl = URL.createObjectURL(file);
-                    setSettings({ customBackdropUrl: objUrl, customBackdropType: 'video' });
-                  } else {
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      if (typeof reader.result === 'string') {
-                        setSettings({ customBackdropUrl: reader.result, customBackdropType: 'image' });
-                      }
-                    };
-                    reader.readAsDataURL(file);
-                  }
+                  const kind = file.type.startsWith('video/') ? 'video' : 'image';
+                  void saveBackdropBlob(file).then((ok) => {
+                    if (ok) {
+                      // Toggle sentinel cleanly so ArtBackdrop reloads even when replacing one local file with another.
+                      setSettings({ customBackdropUrl: '', customBackdropType: kind });
+                      queueMicrotask(() => {
+                        useSettings.getState().set({ customBackdropUrl: IDB_BACKDROP_SENTINEL, customBackdropType: kind });
+                      });
+                    } else {
+                      useUi.getState().toast(t('common.error'), 'error');
+                    }
+                  });
                 }}
               />
               <button

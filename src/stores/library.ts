@@ -5,6 +5,7 @@ import { uid } from '@/lib/utils';
 import { idbStorage } from '@/lib/idbStorage';
 import { env } from '@/lib/platform';
 import { findDuplicateTrackIndices } from '@/lib/playlistTools';
+import { useSettings } from '@/stores/settings';
 
 /**
  * Local-first library. Every mutation also appends an operation to `outbox`,
@@ -228,6 +229,20 @@ export const useLibrary = create<LibraryState>()(
         deletePlaylist: (id) => {
           set({ playlists: get().playlists.filter((p) => p.id !== id) });
           op({ kind: 'playlist_delete', playlistId: id, at: now() });
+          const st = useSettings.getState();
+          const hasPin = st.pinnedPlaylistIds.includes(id);
+          const hasInFolder = (st.playlistFolders ?? []).some((f) => f.playlistIds.includes(id));
+          if (hasPin || hasInFolder) {
+            st.set({
+              pinnedPlaylistIds: hasPin ? st.pinnedPlaylistIds.filter((pid) => pid !== id) : st.pinnedPlaylistIds,
+              playlistFolders: hasInFolder
+                ? st.playlistFolders.map((f) => ({
+                    ...f,
+                    playlistIds: f.playlistIds.filter((pid) => pid !== id),
+                  }))
+                : st.playlistFolders,
+            });
+          }
         },
         addToPlaylist: (id, tracks) => {
           let added = 0;

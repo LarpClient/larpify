@@ -161,6 +161,7 @@ export default function App() {
   const starfield = useSettings((s) => getTheme(s.colorTheme).starfield);
   const dynamicTheme = useSettings((s) => getTheme(s.colorTheme).dynamic);
   const artBackdrop = useSettings((s) => getTheme(s.colorTheme).artBackdrop);
+  const hasCustomBackdrop = useSettings((s) => Boolean(s.customBackdropUrl));
   const layout = useSettings((s) => s.layout);
   const guiLayout = useSettings((s) => s.guiLayout);
   const guiEditorOpen = useUi((s) => s.guiEditorOpen);
@@ -227,7 +228,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
       {dynamicTheme && <DynamicAccent />}
-      {!trayHidden && artBackdrop && <ArtBackdrop />}
+      {!trayHidden && (artBackdrop || hasCustomBackdrop) && <ArtBackdrop />}
       {!trayHidden && starfield && <Starfield />}
       <Router>
         {!trayHidden && (

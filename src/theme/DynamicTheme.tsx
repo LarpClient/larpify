@@ -4,6 +4,7 @@ import { usePlayer } from '@/player/store';
 import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { useNotifications } from '@/stores/notifications';
+import { IDB_BACKDROP_SENTINEL, loadBackdropBlob } from '@/lib/backdropStore';
 import { artworkUrl } from '@/lib/utils';
 import { dominantColor, FALLBACK } from '@/services/color';
 
@@ -90,17 +91,38 @@ export function ArtBackdrop() {
   // Heavily blurred backdrop needs only a 64px texture (cuts decoded bitmap VRAM ~4x).
   const url = art ? artworkUrl(art, 64) : undefined;
   const [failed, setFailed] = useState<string | null>(null);
+  const [idbUrl, setIdbUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (customUrl !== IDB_BACKDROP_SENTINEL) {
+      setIdbUrl(null);
+      return;
+    }
+    let alive = true;
+    let created: string | null = null;
+    void loadBackdropBlob().then((blob) => {
+      if (!alive || !blob) return;
+      created = URL.createObjectURL(blob);
+      setIdbUrl(created);
+    });
+    return () => {
+      alive = false;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [customUrl]);
+
   if (occluded) return null;
 
-  if (customUrl) {
+  const resolvedCustomUrl = customUrl === IDB_BACKDROP_SENTINEL ? idbUrl : customUrl;
+  if (resolvedCustomUrl) {
     const dimAlpha = Math.min(0.92, Math.max(0, customDim / 100));
     const filter = customBlur > 0 ? `blur(${customBlur}px) saturate(1.15)` : undefined;
     return (
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden>
         {customType === 'video' ? (
           <video
-            key={customUrl}
-            src={customUrl}
+            key={resolvedCustomUrl}
+            src={resolvedCustomUrl}
             autoPlay
             loop
             muted
@@ -110,8 +132,8 @@ export function ArtBackdrop() {
           />
         ) : (
           <img
-            key={customUrl}
-            src={customUrl}
+            key={resolvedCustomUrl}
+            src={resolvedCustomUrl}
             alt=""
             decoding="async"
             referrerPolicy="no-referrer"

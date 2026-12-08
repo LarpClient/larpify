@@ -45,7 +45,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     PostQuitMessage, RegisterClassW, SendMessageW, SetCursor, SetWindowLongPtrW,
     GetWindowLongPtrW, ShowWindow, TranslateMessage, CREATESTRUCTW, DI_NORMAL, GWLP_USERDATA,
     HICON, HTCAPTION, IDC_ARROW, IDC_HAND, IMAGE_ICON, LR_DEFAULTSIZE, LR_SHARED, MB_ICONERROR,
-    MB_ICONINFORMATION, MB_OK, MSG, SM_CXSCREEN, SM_CYSCREEN, SW_SHOW, WM_APP, WM_DESTROY,
+    MB_ICONINFORMATION, MB_OK, MSG, SM_CXSCREEN, SM_CYSCREEN, SW_SHOW, WM_APP, WM_CLOSE, WM_DESTROY,
     WM_ERASEBKGND, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCCREATE, WM_NCLBUTTONDOWN,
     WM_PAINT, WM_SETCURSOR, WNDCLASSW, WS_EX_APPWINDOW, WS_POPUP, WS_VISIBLE,
 };
@@ -776,7 +776,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_millis(450));
                     let target = HWND(hwnd_raw as *mut core::ffi::c_void);
-                    let _ = PostMessageW(Some(target), WM_DESTROY, WPARAM(0), LPARAM(0));
+                    let _ = PostMessageW(Some(target), WM_CLOSE, WPARAM(0), LPARAM(0));
                 });
             } else {
                 state.phase = Phase::Failed;
