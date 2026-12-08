@@ -155,13 +155,39 @@ mod win {
     #[implement(IAudioSessionNotification)]
     struct SessionNotify {
         tx: SyncSender<()>,
+        self_pid: u32,
+        display_name: HSTRING,
+        icon_path: HSTRING,
+        icon_path_str: String,
     }
 
     impl IAudioSessionNotification_Impl for SessionNotify_Impl {
         fn OnSessionCreated(
             &self,
-            _newsession: windows::core::Ref<'_, IAudioSessionControl>,
+            newsession: windows::core::Ref<'_, IAudioSessionControl>,
         ) -> windows::core::Result<()> {
+            if let Some(ctl) = newsession.as_ref() {
+                let parents = snapshot_parent_pids();
+                unsafe {
+                    if let Ok(ctl2) = ctl.cast::<IAudioSessionControl2>() {
+                        if let Ok(pid) = ctl2.GetProcessId() {
+                            if is_descendant_or_self(pid, self.self_pid, &parents) {
+                                let cur_name = ctl.GetDisplayName().map(|p| take_pwstr(p)).unwrap_or_default();
+                                if cur_name != DISPLAY_NAME {
+                                    let _ = ctl.SetDisplayName(&self.display_name, std::ptr::null());
+                                }
+                                let cur_icon = ctl.GetIconPath().map(|p| take_pwstr(p)).unwrap_or_default();
+                                if cur_icon != self.icon_path_str {
+                                    let _ = ctl.SetIconPath(&self.icon_path, std::ptr::null());
+                                }
+                                if ctl.GetGroupingParam().ok() != Some(LARPIFY_GROUP_GUID) {
+                                    let _ = ctl.SetGroupingParam(&LARPIFY_GROUP_GUID, std::ptr::null());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             let _ = self.tx.try_send(());
             Ok(())
         }
@@ -346,17 +372,23 @@ mod win {
                     }
                 };
 
-                let session_cb: IAudioSessionNotification = SessionNotify { tx: tx.clone() }.into();
-                let device_cb: IMMNotificationClient = DeviceNotify { tx: tx.clone() }.into();
-                unsafe {
-                    let _ = enumerator.RegisterEndpointNotificationCallback(&device_cb);
-                }
-
                 let self_pid = std::process::id();
                 let icon_path_str = resolve_icon_path();
                 register_aumid_metadata(&icon_path_str);
                 let display_name = HSTRING::from(DISPLAY_NAME);
                 let icon_path = HSTRING::from(&icon_path_str);
+                let session_cb: IAudioSessionNotification = SessionNotify {
+                    tx: tx.clone(),
+                    self_pid,
+                    display_name: display_name.clone(),
+                    icon_path: icon_path.clone(),
+                    icon_path_str: icon_path_str.clone(),
+                }
+                .into();
+                let device_cb: IMMNotificationClient = DeviceNotify { tx: tx.clone() }.into();
+                unsafe {
+                    let _ = enumerator.RegisterEndpointNotificationCallback(&device_cb);
+                }
                 let mut registered_managers: HashMap<String, IAudioSessionManager2> = HashMap::new();
 
                 // Initial pass to attach notifications to active endpoints.

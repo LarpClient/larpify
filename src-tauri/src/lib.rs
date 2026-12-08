@@ -712,27 +712,8 @@ async fn bc_stream(page_url: String, track_id: Option<String>) -> Result<String,
     bandcamp::resolve_stream(&CLIENT, &page_url, track_id.as_deref()).await
 }
 
-#[cfg(windows)]
-fn set_process_aumid() {
-    #[link(name = "shell32")]
-    extern "system" {
-        fn SetCurrentProcessExplicitAppUserModelID(app_id: *const u16) -> i32;
-    }
-    let aumid: Vec<u16> = "app.larpify.desktop\0".encode_utf16().collect();
-    unsafe {
-        let _ = SetCurrentProcessExplicitAppUserModelID(aumid.as_ptr());
-    }
-}
-
-#[cfg(not(windows))]
-fn set_process_aumid() {}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Must be called BEFORE WebView2/Tauri initializes so child msedgewebview2.exe
-    // processes inherit Larpify's AppUserModelID for Windows SMTC & Media Flyout.
-    set_process_aumid();
-
     let Some(show_event) = single_instance::acquire() else {
         return;
     };
