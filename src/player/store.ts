@@ -430,18 +430,31 @@ export const usePlayer = create<PlayerState>()(
       name: 'larpify.player',
       version: 2,
       storage: createJSONStorage(() => idbStorage),
-      partialize: (s) => ({
-        queue: s.queue,
-        originalQueue: s.originalQueue,
-        index: s.index,
-        priorityCount: s.priorityCount,
-        shuffle: s.shuffle,
-        repeat: s.repeat,
-        volume: s.volume,
-        muted: s.muted,
-        playbackRate: s.playbackRate,
-        contextLabel: s.contextLabel,
-      }),
+      partialize: (s) => {
+        // Persist at most a 400-track window around `index` and skip `originalQueue`
+        // so playing a 4,000+ track Liked list never serializes ~15 MB of duplicate JSON on every track change.
+        const MAX_PERSIST_QUEUE = 400;
+        let persistedQueue = s.queue;
+        let persistedIndex = s.index;
+        if (s.queue.length > MAX_PERSIST_QUEUE) {
+          const cur = Math.max(0, Math.min(s.index, s.queue.length - 1));
+          const start = Math.max(0, Math.min(cur - 50, s.queue.length - MAX_PERSIST_QUEUE));
+          persistedQueue = s.queue.slice(start, start + MAX_PERSIST_QUEUE);
+          persistedIndex = cur - start;
+        }
+        return {
+          queue: persistedQueue,
+          originalQueue: null,
+          index: persistedIndex,
+          priorityCount: s.priorityCount,
+          shuffle: s.shuffle,
+          repeat: s.repeat,
+          volume: s.volume,
+          muted: s.muted,
+          playbackRate: s.playbackRate,
+          contextLabel: s.contextLabel,
+        };
+      },
       onRehydrateStorage: () => (state) => {
         if (!state) return;
         if (state.queue.length === 0) state.index = -1;

@@ -27,7 +27,7 @@ export interface LikedTrack { track: Track; likedAt: string }
 export interface SavedAlbum { album: Album; savedAt: string }
 export interface FollowedArtist { artist: Artist; followedAt: string }
 
-const HISTORY_LIMIT = 6000;
+const HISTORY_LIMIT = 2500;
 const OUTBOX_LIMIT = 1000;
 
 function isSyncConfigured(): boolean {

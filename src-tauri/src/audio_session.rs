@@ -374,7 +374,7 @@ mod win {
                 // WebView2 AudioService processes (YouTube iframe / HLS / device switch) never
                 // stay branded as "msedgewebview2".
                 loop {
-                    match rx.recv_timeout(Duration::from_secs(5)) {
+                    match rx.recv_timeout(Duration::from_secs(15)) {
                         Ok(()) => {
                             while rx.try_recv().is_ok() {}
                             brand_all_endpoints(

@@ -16,8 +16,8 @@ import { LikeHeart } from './LikeHeart';
 
 export const TRACK_DRAG_MIME = 'application/x-larpify-tracks';
 const ROW_HEIGHT = 56;
-const VIRTUALIZE_THRESHOLD = 80;
-const OVERSCAN = 12;
+const VIRTUALIZE_THRESHOLD = 60;
+const OVERSCAN = 6;
 
 export function bandcampAlbumHref(track: Track): string | null {
   if (track.source.kind !== 'bandcamp' || !track.source.pageUrl) return null;
@@ -281,7 +281,9 @@ export function TrackList({
     const scroller = listEl.closest<HTMLElement>('.scroll-area');
     if (!scroller) return;
 
+    let raf = 0;
     const update = () => {
+      raf = 0;
       const listRect = listEl.getBoundingClientRect();
       const scrollerRect = scroller.getBoundingClientRect();
       const offsetInList = scrollerRect.top - listRect.top;
@@ -290,13 +292,17 @@ export function TrackList({
       const end = Math.min(tracks.length, Math.ceil((offsetInList + viewH) / ROW_HEIGHT) + OVERSCAN);
       setRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
     };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
 
     update();
-    scroller.addEventListener('scroll', update, { passive: true });
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    scroller.addEventListener('scroll', schedule, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
     ro?.observe(scroller);
     return () => {
-      scroller.removeEventListener('scroll', update);
+      if (raf) cancelAnimationFrame(raf);
+      scroller.removeEventListener('scroll', schedule);
       ro?.disconnect();
     };
   }, [virtualize, tracks.length]);
