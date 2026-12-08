@@ -501,6 +501,14 @@ export const en = {
   'import.soundcloudDirect': 'Keep as native SoundCloud tracks (recommended for remixes / unreleased)',
   'import.soundcloudMatch': 'Match against active catalog (Spotify / YouTube)',
   'import.soundcloudDesktopOnly': 'Direct SoundCloud streaming & import is available in the Larpify desktop app.',
+  'link.bandcampTitle': 'Bandcamp link',
+  'search.bandcamp': 'Bandcamp',
+  'import.bandcamp': 'Bandcamp',
+  'import.bandcampHint': 'Paste a Bandcamp album or track URL. Public tracks stream directly as MP3 and mix into any Larpify playlist.',
+  'import.bandcampPlaceholder': 'https://artist.bandcamp.com/album/album-name',
+  'import.bandcampDirect': 'Keep as native Bandcamp tracks (recommended for underground / indie)',
+  'import.bandcampMatch': 'Match against active catalog (Spotify / YouTube)',
+  'import.bandcampDesktopOnly': 'Direct Bandcamp streaming & import is available in the Larpify desktop app.',
 } as const;
 
 export type MessageKey = keyof typeof en;

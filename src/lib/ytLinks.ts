@@ -12,8 +12,9 @@ export type SpotifyLink =
   | { kind: 'spotify_artist'; id: string; url: string };
 
 export type SoundCloudLink = { kind: 'soundcloud'; url: string };
+export type BandcampLink = { kind: 'bandcamp'; url: string };
 
-export type MusicLink = YtLink | SpotifyLink | SoundCloudLink;
+export type MusicLink = YtLink | SpotifyLink | SoundCloudLink | BandcampLink;
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
@@ -119,6 +120,24 @@ export function parseSoundCloudLink(input: string): SoundCloudLink | null {
   return { kind: 'soundcloud', url: cleanUrl };
 }
 
+export function parseBandcampLink(input: string): BandcampLink | null {
+  const raw = input.trim();
+  if (!raw || /\s/.test(raw)) return null;
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (!host.endsWith('.bandcamp.com')) return null;
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (parts.length < 2) return null;
+  const kind = parts[0].toLowerCase();
+  if (kind !== 'track' && kind !== 'album') return null;
+  return { kind: 'bandcamp', url: `https://${host}/${kind}/${parts[1]}` };
+}
+
 export function parseMusicLink(input: string): MusicLink | null {
-  return parseYouTubeLink(input) ?? parseSpotifyLink(input) ?? parseSoundCloudLink(input);
+  return parseYouTubeLink(input) ?? parseSpotifyLink(input) ?? parseSoundCloudLink(input) ?? parseBandcampLink(input);
 }

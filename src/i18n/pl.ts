@@ -503,4 +503,12 @@ export const pl: Record<MessageKey, string> = {
   'import.soundcloudDirect': 'Zachowaj jako natywne utwory SoundCloud (zalecane dla remixów / unreleased)',
   'import.soundcloudMatch': 'Dopasuj do aktywnego katalogu (Spotify / YouTube)',
   'import.soundcloudDesktopOnly': 'Bezpośrednie słuchanie i import z SoundCloud działa w aplikacji desktopowej Larpify.',
+  'link.bandcampTitle': 'Link z Bandcamp',
+  'search.bandcamp': 'Bandcamp',
+  'import.bandcamp': 'Bandcamp',
+  'import.bandcampHint': 'Wklej link do albumu lub utworu z Bandcamp. Publiczne wydania grają bezpośrednio jako MP3 i możesz je mieszać w dowolnej playliście.',
+  'import.bandcampPlaceholder': 'https://artysta.bandcamp.com/album/nazwa-albumu',
+  'import.bandcampDirect': 'Zachowaj jako natywne utwory Bandcamp (zalecane dla niszowych wydań)',
+  'import.bandcampMatch': 'Dopasuj do aktywnego katalogu (Spotify / YouTube)',
+  'import.bandcampDesktopOnly': 'Bezpośrednie słuchanie i import z Bandcamp działa w aplikacji desktopowej Larpify.',
 };

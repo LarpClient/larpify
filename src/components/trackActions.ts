@@ -27,7 +27,7 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
       onClick: () => ui.openLocalEditor([track]),
       divider: true,
     });
-  } else if (track.source.kind !== 'soundcloud') {
+  } else if (track.source.kind !== 'soundcloud' && track.source.kind !== 'bandcamp') {
     items.push({ label: t('common.startRadio'), icon: Radio, onClick: () => void usePlayer.getState().playRadio(track), divider: true });
   }
   const artist = track.artists.find((a) => a.id);
@@ -42,7 +42,9 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
         ? track.source.path
         : track.source.kind === 'soundcloud'
           ? (track.source.permalinkUrl ?? `https://soundcloud.com/tracks/${track.source.trackId}`)
-          : `https://music.youtube.com/watch?v=${track.source.videoId}`;
+          : track.source.kind === 'bandcamp'
+            ? track.source.pageUrl
+            : `https://music.youtube.com/watch?v=${track.source.videoId}`;
   items.push({
     label: t('common.copyLink'), icon: Link2,
     onClick: () => void navigator.clipboard?.writeText(shareUrl).then(() => ui.toast(t('common.copied'))),

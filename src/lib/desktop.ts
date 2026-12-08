@@ -107,7 +107,9 @@ export function startDesktopIntegration(): () => void {
               ? `https://music.youtube.com/watch?v=${tr.source.videoId}`
               : tr.source.kind === 'soundcloud'
                 ? (tr.source.permalinkUrl ?? null)
-                : null;
+                : tr.source.kind === 'bandcamp'
+                  ? tr.source.pageUrl
+                  : null;
         const trackButtonLabel =
           tr.source.kind === 'spotify'
             ? (language === 'pl' ? 'Odtwórz na Spotify' : 'Listen on Spotify')
@@ -115,7 +117,9 @@ export function startDesktopIntegration(): () => void {
               ? (language === 'pl' ? 'Odtwórz na YouTube' : 'Listen on YouTube')
               : tr.source.kind === 'soundcloud' && tr.source.permalinkUrl
                 ? (language === 'pl' ? 'Odtwórz na SoundCloud' : 'Listen on SoundCloud')
-                : null;
+                : tr.source.kind === 'bandcamp'
+                  ? (language === 'pl' ? 'Odtwórz na Bandcamp' : 'Listen on Bandcamp')
+                  : null;
 
         const art = artworkUrl(tr.artwork, 512) || null;
         void invoke<string>('set_discord_presence', {

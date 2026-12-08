@@ -5,8 +5,9 @@ import { YouTubeEngine } from './youtubeEngine';
 import { SpotifyEngine } from './spotifyEngine';
 import { LocalAudioEngine } from './localEngine';
 import { SoundCloudEngine } from './soundcloudEngine';
+import { BandcampEngine } from './bandcampEngine';
 
-type EngineKind = 'youtube' | 'spotify' | 'local' | 'soundcloud';
+type EngineKind = 'youtube' | 'spotify' | 'local' | 'soundcloud' | 'bandcamp';
 
 /** Which engine was last asked to load a track (null until the first load). Drives YouTube iframe visibility. */
 export const useLoadedEngine = create<{ kind: EngineKind | null }>()(() => ({ kind: null }));
@@ -22,6 +23,7 @@ export class MultiEngine implements PlaybackEngine {
   private sp = new SpotifyEngine();
   private local = new LocalAudioEngine();
   private sc = new SoundCloudEngine();
+  private bc = new BandcampEngine();
   private active: EngineKind = 'youtube';
   private events: EngineEvents | null = null;
   private container: HTMLElement | null = null;
@@ -29,6 +31,7 @@ export class MultiEngine implements PlaybackEngine {
   private spMounted = false;
   private localMounted = false;
   private scMounted = false;
+  private bcMounted = false;
   private volume = 80;
   private muted = false;
   private rate = 1;
@@ -65,6 +68,7 @@ export class MultiEngine implements PlaybackEngine {
     if (this.active === 'spotify') return this.sp;
     if (this.active === 'local') return this.local;
     if (this.active === 'soundcloud') return this.sc;
+    if (this.active === 'bandcamp') return this.bc;
     return this.yt;
   }
 
@@ -74,11 +78,13 @@ export class MultiEngine implements PlaybackEngine {
     if (this.active !== nextKind) {
       this.currentEngine().pause();
       if (this.active === 'youtube' && nextKind !== 'youtube' && this.ytMounted) {
-        // Tear down YouTube iframe so it never lingers in RAM alongside Spotify SDK, Local FLAC, or SoundCloud.
+        // Tear down YouTube iframe so it never lingers in RAM alongside other engines.
         this.yt.destroy();
         this.ytMounted = false;
       } else if (this.active === 'soundcloud' && nextKind !== 'soundcloud') {
         this.sc.release();
+      } else if (this.active === 'bandcamp' && nextKind !== 'bandcamp') {
+        this.bc.release();
       }
       this.active = nextKind;
     }
@@ -108,6 +114,15 @@ export class MultiEngine implements PlaybackEngine {
       this.sc.setMuted(this.muted);
       this.sc.setPlaybackRate(this.rate);
       this.sc.load(source, opts);
+    } else if (nextKind === 'bandcamp') {
+      if (!this.bcMounted && this.events) {
+        this.bcMounted = true;
+        void this.bc.mount(this.container ?? document.body, this.wrapEvents('bandcamp'));
+      }
+      this.bc.setVolume(this.volume);
+      this.bc.setMuted(this.muted);
+      this.bc.setPlaybackRate(this.rate);
+      this.bc.load(source, opts);
     } else {
       if (!this.ytMounted && this.container && this.events) {
         this.ytMounted = true;
@@ -130,6 +145,7 @@ export class MultiEngine implements PlaybackEngine {
     this.sp.setVolume(v);
     this.local.setVolume(v);
     this.sc.setVolume(v);
+    this.bc.setVolume(v);
   }
 
   setMuted(m: boolean): void {
@@ -138,6 +154,7 @@ export class MultiEngine implements PlaybackEngine {
     this.sp.setMuted(m);
     this.local.setMuted(m);
     this.sc.setMuted(m);
+    this.bc.setMuted(m);
   }
 
   setPlaybackRate(rate: number): void {
@@ -145,6 +162,7 @@ export class MultiEngine implements PlaybackEngine {
     this.yt.setPlaybackRate(rate);
     this.local.setPlaybackRate(rate);
     this.sc.setPlaybackRate(rate);
+    this.bc.setPlaybackRate(rate);
   }
 
   currentTime(): number { return this.currentEngine().currentTime(); }

@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { Play, ListEnd, ListMusic, ListPlus, Disc3, UserRound, Link2, Search } from 'lucide-react';
-import type { MusicLink, SoundCloudLink, SpotifyLink } from '@/lib/ytLinks';
+import type { BandcampLink, MusicLink, SoundCloudLink, SpotifyLink } from '@/lib/ytLinks';
 import type { Album, Artist, RemotePlaylist, Track } from '@/core/types';
 import { useProvider } from '@/services/provider';
 import { getProvider } from '@/providers/registry';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { resolveSoundCloudUrl } from '@/services/soundcloud';
+import { resolveBandcampUrl } from '@/services/bandcamp';
 import { useAsync } from '@/lib/hooks';
 import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
@@ -41,7 +42,11 @@ function isSoundCloudLink(link: MusicLink): link is SoundCloudLink {
   return link.kind === 'soundcloud';
 }
 
-/** Direct tile for a pasted YouTube / YouTube Music, Spotify, or SoundCloud link. */
+function isBandcampLink(link: MusicLink): link is BandcampLink {
+  return link.kind === 'bandcamp';
+}
+
+/** Direct tile for a pasted YouTube / YouTube Music, Spotify, SoundCloud, or Bandcamp link. */
 export function LinkResult({ link }: { link: MusicLink }) {
   const t = useT();
   const navigate = useNavigate();
@@ -50,6 +55,7 @@ export function LinkResult({ link }: { link: MusicLink }) {
 
   const isSpotify = isSpotifyLink(link);
   const isSoundCloud = isSoundCloudLink(link);
+  const isBandcamp = isBandcampLink(link);
   const videoId = link.kind === 'video' ? link.videoId : null;
 
   const ytTrack = useAsync(
@@ -62,6 +68,12 @@ export function LinkResult({ link }: { link: MusicLink }) {
     () => (isSoundCloud ? resolveSoundCloudUrl((link as SoundCloudLink).url) : Promise.resolve(null)),
     [isSoundCloud ? (link as SoundCloudLink).url : ''],
     isSoundCloud,
+  );
+
+  const bcResolved = useAsync(
+    () => (isBandcamp ? resolveBandcampUrl((link as BandcampLink).url) : Promise.resolve(null)),
+    [isBandcamp ? (link as BandcampLink).url : ''],
+    isBandcamp,
   );
 
   const spResolved = useAsync<ResolvedSpotify | null>(
@@ -118,11 +130,97 @@ export function LinkResult({ link }: { link: MusicLink }) {
   const shell = (children: React.ReactNode) => (
     <section className="animate-fade-in">
       <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold">
-        <Link2 className="h-5 w-5 accent-text" /> {isSpotify ? t('link.spotifyTitle') : isSoundCloud ? t('link.soundcloudTitle') : t('link.title')}
+        <Link2 className="h-5 w-5 accent-text" /> {isSpotify ? t('link.spotifyTitle') : isSoundCloud ? t('link.soundcloudTitle') : isBandcamp ? t('link.bandcampTitle') : t('link.title')}
       </h2>
       <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-[var(--surface-2)] p-4">{children}</div>
     </section>
   );
+
+  if (isBandcampLink(link)) {
+    if (bcResolved.loading) {
+      return shell(<><Skeleton className="h-20 w-20" /><div className="flex-1 space-y-2"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-4 w-1/3" /></div></>);
+    }
+    if (bcResolved.error) return <ErrorState error={bcResolved.error} onRetry={bcResolved.reload} />;
+    const res = bcResolved.data;
+    if (!res) return shell(<p className="text-[var(--fg-muted)]">{t('link.notFound')}</p>);
+
+    if (res.kind === 'track' && res.track) {
+      const tr = res.track;
+      return shell(
+        <>
+          <Artwork src={tr.artwork} size={300} className="h-20 w-20 shadow-lg" />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#3cc2e6]">
+              Bandcamp · {t('search.tracks')}
+            </div>
+            <div className="truncate font-display text-2xl font-bold">{tr.title}</div>
+            <div className="truncate text-sm text-[var(--fg-muted)]">
+              {artistNames(tr.artists)}{tr.durationSec ? ` • ${formatTime(tr.durationSec)}` : ''}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => playTracks([tr], 0)} className="btn-accent flex items-center gap-2 px-5 py-2.5">
+              <Play className="h-4 w-4" fill="currentColor" /> {t('link.play')}
+            </button>
+            <button
+              onClick={() => { usePlayer.getState().addToQueue([tr]); useUi.getState().toast(t('queue.added'), 'success'); }}
+              className="chip flex items-center gap-2"
+            >
+              <ListEnd className="h-4 w-4" /> {t('common.addToQueue')}
+            </button>
+            <button
+              onClick={() => useUi.getState().openPlaylistPicker([tr])}
+              className="chip flex items-center gap-2"
+            >
+              <ListPlus className="h-4 w-4" /> {t('common.addToPlaylist')}
+            </button>
+          </div>
+        </>,
+      );
+    }
+
+    return (
+      <div className="space-y-4">
+        {shell(
+          <>
+            <Artwork src={res.artwork} kind="playlist" size={300} className="h-20 w-20 shadow-lg" />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#3cc2e6]">
+                Bandcamp · {t('common.songs', { n: res.tracks.length })}
+              </div>
+              <div className="truncate font-display text-2xl font-bold">{res.title}</div>
+              <div className="truncate text-sm text-[var(--fg-muted)]">{res.artist}</div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {res.tracks.length > 0 && (
+                <>
+                  <button onClick={() => playTracks(res.tracks, 0, res.title)} className="btn-accent flex items-center gap-2 px-5 py-2.5">
+                    <Play className="h-4 w-4" fill="currentColor" /> {t('link.play')}
+                  </button>
+                  <button
+                    onClick={() => {
+                      const p = useLibrary.getState().createPlaylist(`${res.artist} — ${res.title}`, res.tracks, {
+                        importedFrom: 'bandcamp',
+                        coverUrl: res.artwork,
+                      });
+                      useUi.getState().toast(t('playlist.created'), 'success');
+                      navigate(`/playlist/${p.id}`);
+                    }}
+                    className="chip flex items-center gap-2"
+                  >
+                    <ListMusic className="h-4 w-4" /> {t('playlist.saveCopy')}
+                  </button>
+                </>
+              )}
+            </div>
+          </>,
+        )}
+        {res.tracks.length > 0 && (
+          <TrackList tracks={res.tracks} contextLabel={res.title} showAlbum={false} />
+        )}
+      </div>
+    );
+  }
 
   if (isSoundCloudLink(link)) {
     if (scResolved.loading) {

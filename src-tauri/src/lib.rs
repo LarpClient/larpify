@@ -5,6 +5,7 @@
 //! as googlevideo.com are deliberately not allowed.
 
 mod audio_session;
+mod bandcamp;
 mod discord;
 mod hotkeys;
 mod local_files;
@@ -634,6 +635,21 @@ async fn sc_stream(track_id: u64) -> Result<soundcloud::ScStreamInfo, String> {
     soundcloud::resolve_stream(&CLIENT, track_id).await
 }
 
+#[tauri::command]
+async fn bc_resolve(url: String) -> Result<bandcamp::BcResolveResult, String> {
+    bandcamp::resolve(&CLIENT, &url).await
+}
+
+#[tauri::command]
+async fn bc_search(query: String, limit: Option<u32>) -> Result<Vec<bandcamp::BcSearchHit>, String> {
+    bandcamp::search(&CLIENT, &query, limit.unwrap_or(20)).await
+}
+
+#[tauri::command]
+async fn bc_stream(page_url: String, track_id: Option<String>) -> Result<String, String> {
+    bandcamp::resolve_stream(&CLIENT, &page_url, track_id.as_deref()).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let Some(show_event) = single_instance::acquire() else {
@@ -661,7 +677,10 @@ pub fn run() {
             read_local_lrc,
             sc_resolve,
             sc_search,
-            sc_stream
+            sc_stream,
+            bc_resolve,
+            bc_search,
+            bc_stream
         ])
         .setup(move |app| {
             if cfg!(debug_assertions) {

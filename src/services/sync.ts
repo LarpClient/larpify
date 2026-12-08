@@ -40,7 +40,9 @@ export const rowTrack = (r: TrackRow): Track => {
         ? { kind: 'local', path: r.external_id }
         : r.provider === 'soundcloud'
           ? { kind: 'soundcloud', trackId: r.external_id }
-          : { kind: 'youtube', videoId: r.external_id };
+          : r.provider === 'bandcamp'
+            ? { kind: 'bandcamp', pageUrl: r.external_id, trackId: r.id.replace(/^bandcamp:/, '') }
+            : { kind: 'youtube', videoId: r.external_id };
   return {
     id: r.id,
     provider: r.provider as Track['provider'],

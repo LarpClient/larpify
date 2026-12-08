@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Upload, FileText, Link2, LogOut, Check, Heart, RefreshCw, Search, X, CheckSquare, Square, Layers, AlertCircle, Cloud,
+  Upload, FileText, Link2, LogOut, Check, Heart, RefreshCw, Search, X, CheckSquare, Square, Layers, AlertCircle, Cloud, Disc3,
 } from 'lucide-react';
 import { useT, errorKey } from '@/i18n';
 import { useProvider } from '@/services/provider';
@@ -14,7 +14,8 @@ import {
 } from '@/services/spotifyImport';
 import { getSpotifyRedirectUri } from '@/services/spotifyAuth';
 import { isSoundCloudAvailable, resolveSoundCloudUrl } from '@/services/soundcloud';
-import { parseSoundCloudLink } from '@/lib/ytLinks';
+import { isBandcampAvailable, resolveBandcampUrl } from '@/services/bandcamp';
+import { parseBandcampLink, parseSoundCloudLink } from '@/lib/ytLinks';
 import { Artwork } from '@/components/Artwork';
 import { Spinner } from '@/components/States';
 import { cn } from '@/lib/utils';
@@ -68,10 +69,13 @@ export default function ImportPage() {
   const [textName, setTextName] = useState('');
   const [scUrl, setScUrl] = useState('');
   const [scMode, setScMode] = useState<'direct' | 'match'>('direct');
+  const [bcUrl, setBcUrl] = useState('');
+  const [bcMode, setBcMode] = useState<'direct' | 'match'>('direct');
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const scAvailable = isSoundCloudAvailable();
+  const bcAvailable = isBandcampAvailable();
 
   const hasClientId = spotifyConfigured() || Boolean(spotifyClientId.trim());
 
@@ -347,6 +351,61 @@ export default function ImportPage() {
         cancelled: controller.signal.aborted,
       });
       useUi.getState().toast(t('import.done', { matched: matched.length, total: ext.length, name: p.name }), 'success');
+    } catch (e) {
+      setError(e instanceof Error && !('code' in e) ? e.message : t(errorKey(e)));
+    } finally {
+      setProgress(null);
+      abortRef.current = null;
+    }
+  };
+
+  const runBandcampImport = async () => {
+    const parsed = parseBandcampLink(bcUrl);
+    if (!parsed) {
+      setError(t('link.notFound'));
+      return;
+    }
+    setError(null);
+    setSummary(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setProgress({ itemIndex: 1, itemTotal: 1, itemName: 'Bandcamp', phase: 'fetching', done: 0, total: 1 });
+    try {
+      const resolved = await resolveBandcampUrl(parsed.url);
+      if (!resolved.tracks.length) throw new Error(t('search.noResults', { q: resolved.title }));
+      const name = resolved.kind === 'album' ? `${resolved.artist} — ${resolved.title}` : resolved.title;
+
+      let matched = resolved.tracks;
+      let unmatched: ExternalTrack[] = [];
+      const total = resolved.tracks.length;
+      if (bcMode === 'match') {
+        const ext: ExternalTrack[] = resolved.tracks.map((tr) => ({
+          title: tr.title,
+          artists: tr.artists.map((a) => a.name),
+          album: tr.album?.name,
+          durationMs: tr.durationSec ? tr.durationSec * 1000 : undefined,
+        }));
+        setProgress({ itemIndex: 1, itemTotal: 1, itemName: name, phase: 'matching', done: 0, total: ext.length });
+        const res = await matchAll(
+          provider,
+          ext,
+          (done, tot) => setProgress({ itemIndex: 1, itemTotal: 1, itemName: name, phase: 'matching', done, total: tot }),
+          controller.signal,
+        );
+        matched = res.matched;
+        unmatched = res.unmatched;
+      }
+
+      const p = useLibrary.getState().createPlaylist(name, matched, {
+        importedFrom: 'bandcamp',
+        coverUrl: resolved.artwork,
+      });
+      setSummary({
+        entries: [{ kind: 'playlist', id: p.id, name: p.name, image: p.coverUrl, matched: matched.length, total, unmatched }],
+        cancelled: controller.signal.aborted,
+      });
+      setBcUrl('');
+      useUi.getState().toast(t('import.done', { matched: matched.length, total, name: p.name }), 'success');
     } catch (e) {
       setError(e instanceof Error && !('code' in e) ? e.message : t(errorKey(e)));
     } finally {
@@ -774,6 +833,42 @@ export default function ImportPage() {
               type="button"
               disabled={busy || !scUrl.trim()}
               onClick={() => void runSoundCloudImport()}
+              className="btn-accent px-5 py-2 text-sm disabled:opacity-50"
+            >
+              {t('import.start')}
+            </button>
+          </>
+        )}
+      </section>
+
+      <section className="card space-y-3 p-5">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+          <Disc3 className="h-5 w-5 text-[#3cc2e6]" /> {t('import.bandcamp')}
+        </h2>
+        <p className="text-sm text-[var(--fg-muted)]">
+          {bcAvailable ? t('import.bandcampHint') : t('import.bandcampDesktopOnly')}
+        </p>
+        {bcAvailable && (
+          <>
+            <input
+              className="input text-sm"
+              value={bcUrl}
+              onChange={(e) => setBcUrl(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !busy && bcUrl.trim()) void runBandcampImport(); }}
+              placeholder={t('import.bandcampPlaceholder')}
+            />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" data-active={bcMode === 'direct'} onClick={() => setBcMode('direct')} className="chip text-xs">
+                {t('import.bandcampDirect')}
+              </button>
+              <button type="button" data-active={bcMode === 'match'} onClick={() => setBcMode('match')} className="chip text-xs">
+                {t('import.bandcampMatch')}
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={busy || !bcUrl.trim()}
+              onClick={() => void runBandcampImport()}
               className="btn-accent px-5 py-2 text-sm disabled:opacity-50"
             >
               {t('import.start')}

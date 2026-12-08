@@ -15,8 +15,10 @@ import { artistNames, cn } from '@/lib/utils';
 import { parseMusicLink } from '@/lib/ytLinks';
 import { LinkResult } from '@/components/LinkResult';
 import { isSoundCloudAvailable, searchSoundCloudTracks } from '@/services/soundcloud';
+import { isBandcampAvailable, resolveBandcampUrl, searchBandcamp } from '@/services/bandcamp';
+import { useUi } from '@/stores/ui';
 
-type FilterTab = SearchFilter | 'soundcloud';
+type FilterTab = SearchFilter | 'soundcloud' | 'bandcamp';
 const FILTERS: SearchFilter[] = ['all', 'tracks', 'albums', 'artists', 'playlists'];
 
 export default function Search() {
@@ -31,8 +33,14 @@ export default function Search() {
   }, [location.state]);
   const rawFilter = (params.get('f') as FilterTab) || 'all';
   const scEnabled = isSoundCloudAvailable();
-  const filter: FilterTab = rawFilter === 'soundcloud' && !scEnabled ? 'all' : rawFilter;
+  const bcEnabled = isBandcampAvailable();
+  const filter: FilterTab =
+    (rawFilter === 'soundcloud' && !scEnabled) || (rawFilter === 'bandcamp' && !bcEnabled)
+      ? 'all'
+      : rawFilter;
   const isScFilter = filter === 'soundcloud';
+  const isBcFilter = filter === 'bandcamp';
+  const isExternalFilter = isScFilter || isBcFilter;
   const q = useDebounced(input.trim(), 350);
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,16 +67,21 @@ export default function Search() {
   const suggestQuery = useDebounced(input, 150);
   const link = useMemo(() => parseMusicLink(input), [input]);
   const results = useAsync(
-    () => provider.search(q, (isScFilter ? 'all' : filter) as SearchFilter),
-    [q, filter, isScFilter, provider],
-    q.length > 0 && !link && !isScFilter,
+    () => provider.search(q, (isExternalFilter ? 'all' : filter) as SearchFilter),
+    [q, filter, isExternalFilter, provider],
+    q.length > 0 && !link && !isExternalFilter,
   );
   const scResults = useAsync(
     () => searchSoundCloudTracks(q, 25),
     [q],
     q.length > 0 && !link && isScFilter,
   );
-  const suggestions = useAsync(() => provider.suggestions?.(suggestQuery) ?? Promise.resolve([]), [suggestQuery, provider], focused && input.trim().length > 1 && !!provider.suggestions && !link && !isScFilter);
+  const bcResults = useAsync(
+    () => searchBandcamp(q, 25),
+    [q],
+    q.length > 0 && !link && isBcFilter,
+  );
+  const suggestions = useAsync(() => provider.suggestions?.(suggestQuery) ?? Promise.resolve([]), [suggestQuery, provider], focused && input.trim().length > 1 && !!provider.suggestions && !link && !isExternalFilter);
 
   const libraryMatches = useMemo(() => {
     const needle = q.toLowerCase();
@@ -102,9 +115,9 @@ export default function Search() {
   const hasLibraryHits = showLibTracks || showLibPlaylists || showLibAlbums || showLibArtists;
 
   useEffect(() => {
-    if ((results.data || scResults.data) && q) addRecent(q);
+    if ((results.data || scResults.data || bcResults.data) && q) addRecent(q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results.data, scResults.data]);
+  }, [results.data, scResults.data, bcResults.data]);
 
   const setFilter = (f: FilterTab) => {
     const next = new URLSearchParams(params);
@@ -117,6 +130,7 @@ export default function Search() {
   const filters: FilterTab[] = [
     ...FILTERS.filter((f) => f === 'all' || f === 'tracks' || (f === 'albums' ? provider.capabilities.albums : f === 'artists' ? true : provider.capabilities.remotePlaylists)),
     ...(scEnabled ? (['soundcloud'] as const) : []),
+    ...(bcEnabled ? (['bandcamp'] as const) : []),
   ];
 
   return (
@@ -224,10 +238,55 @@ export default function Search() {
             <p className="py-10 text-center text-[var(--fg-muted)]">{t('search.noResults', { q })}</p>
           )
         )}
-        {q && !isScFilter && results.loading && !data && (filter === 'tracks' ? <ListSkeleton /> : <><ListSkeleton rows={4} /><ShelfSkeleton /></>)}
-        {q && !isScFilter && !!results.error && <ErrorState error={results.error} onRetry={results.reload} />}
-        {q && !isScFilter && empty && !hasLibraryHits && !results.loading && <p className="py-10 text-center text-[var(--fg-muted)]">{t('search.noResults', { q })}</p>}
-        {!isScFilter && data && !empty && (
+        {q && isBcFilter && bcResults.loading && !bcResults.data && <ListSkeleton />}
+        {q && isBcFilter && !!bcResults.error && <ErrorState error={bcResults.error} onRetry={bcResults.reload} />}
+        {q && isBcFilter && bcResults.data && (
+          bcResults.data.length > 0 ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {bcResults.data.map((hit) => (
+                <div
+                  key={hit.url}
+                  onClick={() => setInput(hit.url)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => e.key === 'Enter' && setInput(hit.url)}
+                  className="group flex cursor-pointer items-center gap-3 rounded-xl bg-[var(--surface-2)] p-2.5 transition-colors hover:bg-[var(--surface-hover)]"
+                >
+                  <Artwork src={hit.artwork ?? undefined} kind={hit.kind === 'album' ? 'playlist' : 'track'} size={160} className="h-14 w-14 shrink-0" rounded="rounded-lg" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">{hit.title}</div>
+                    <div className="truncate text-xs text-[var(--fg-muted)]">{hit.artist}{hit.album ? ` · ${hit.album}` : ''}</div>
+                    <span className="mt-1 inline-block rounded bg-[#1da0c3]/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#3cc2e6]">
+                      {hit.kind === 'album' ? t('search.albums') : t('search.tracks')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={t('common.play')}
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      try {
+                        const res = await resolveBandcampUrl(hit.url);
+                        if (res.tracks.length) usePlayer.getState().playTracks(res.tracks, 0, res.title);
+                      } catch (err) {
+                        useUi.getState().toast(err instanceof Error ? err.message : t('common.error'), 'error');
+                      }
+                    }}
+                    className="btn-accent flex h-9 w-9 shrink-0 items-center justify-center rounded-full opacity-90 transition-transform hover:scale-105 group-hover:opacity-100"
+                  >
+                    <Play className="ml-0.5 h-4 w-4" fill="currentColor" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="py-10 text-center text-[var(--fg-muted)]">{t('search.noResults', { q })}</p>
+          )
+        )}
+        {q && !isExternalFilter && results.loading && !data && (filter === 'tracks' ? <ListSkeleton /> : <><ListSkeleton rows={4} /><ShelfSkeleton /></>)}
+        {q && !isExternalFilter && !!results.error && <ErrorState error={results.error} onRetry={results.reload} />}
+        {q && !isExternalFilter && empty && !hasLibraryHits && !results.loading && <p className="py-10 text-center text-[var(--fg-muted)]">{t('search.noResults', { q })}</p>}
+        {!isExternalFilter && data && !empty && (
           <div className={cn('space-y-8 transition-opacity', results.loading && 'opacity-60')}>
             {filter === 'all' && (
               <>

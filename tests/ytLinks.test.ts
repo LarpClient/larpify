@@ -1,6 +1,35 @@
 import { describe, it, expect } from 'vitest';
-import { parseMusicLink, parseSoundCloudLink, parseSpotifyLink, parseYouTubeLink } from '@/lib/ytLinks';
+import { parseBandcampLink, parseMusicLink, parseSoundCloudLink, parseSpotifyLink, parseYouTubeLink } from '@/lib/ytLinks';
 import { mapSoundCloudTrack } from '@/services/soundcloud';
+import { mapBandcampTrack } from '@/services/bandcamp';
+
+describe('parseBandcampLink & mapBandcampTrack', () => {
+  it('parses Bandcamp album and track URLs and rejects other pages', () => {
+    expect(parseBandcampLink('https://aphextwin.bandcamp.com/album/drukqs?from=search')).toEqual({
+      kind: 'bandcamp',
+      url: 'https://aphextwin.bandcamp.com/album/drukqs',
+    });
+    expect(parseMusicLink('aphextwin.bandcamp.com/track/jynweythek')?.kind).toBe('bandcamp');
+    expect(parseBandcampLink('https://aphextwin.bandcamp.com/')).toBeNull();
+    expect(parseBandcampLink('https://aphextwin.bandcamp.com/music')).toBeNull();
+    expect(parseBandcampLink('https://evil.example/album/x')).toBeNull();
+  });
+
+  it('maps Bandcamp track DTOs to a native bandcamp source', () => {
+    const tr = mapBandcampTrack({
+      id: '3570341042',
+      title: 'Jynweythek',
+      artist: 'Aphex Twin',
+      album: 'Drukqs',
+      durationSec: 144,
+      pageUrl: 'https://aphextwin.bandcamp.com/track/jynweythek',
+    });
+    expect(tr.id).toBe('bandcamp:3570341042');
+    expect(tr.provider).toBe('bandcamp');
+    expect(tr.album?.name).toBe('Drukqs');
+    expect(tr.source).toEqual({ kind: 'bandcamp', pageUrl: 'https://aphextwin.bandcamp.com/track/jynweythek', trackId: '3570341042' });
+  });
+});
 
 describe('parseYouTubeLink', () => {
   it('parses watch, short and youtu.be links', () => {

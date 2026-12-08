@@ -110,7 +110,9 @@ export const TrackRow = memo(function TrackRow({
                     ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
                     : track.format === 'SoundCloud' || track.format.startsWith('SC ·')
                       ? 'bg-[#ff7700]/15 text-[#ff8822] ring-1 ring-inset ring-[#ff7700]/35'
-                      : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
+                      : track.format === 'Bandcamp'
+                        ? 'bg-[#1da0c3]/15 text-[#3cc2e6] ring-1 ring-inset ring-[#1da0c3]/35'
+                        : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
                 )}
               >
                 {track.format}
