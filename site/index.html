@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>larpify. — Your music. Your rules.</title>
-  <meta name="description" content="Larpify — lekki odtwarzacz muzyki na Windows zbudowany w Rust (Tauri) i React. Katalog YouTube Music, synchronizowane teksty, 11 motywów, 5 układów, paleta Ctrl+K, Discord RPC, pliki FLAC, statystyki i Larpify Wrapped." />
+  <meta name="description" content="Larpify — lekki odtwarzacz muzyki na Windows zbudowany w Rust (Tauri) i React. Spotify, YouTube, SoundCloud, Bandcamp i pliki FLAC w jednej playliście, synchronizowane teksty, 21 motywów, edytor GUI/HUD na żywo, foldery playlist, paleta Ctrl+K, Discord RPC, statystyki i Larpify Wrapped." />
   <meta name="theme-color" content="#07080a" />
   <meta property="og:title" content="larpify. — Your music. Your rules." />
-  <meta property="og:description" content="Lekki odtwarzacz muzyki desktop + web. Rust + Tauri, instalator ~2.5 MB." />
+  <meta property="og:description" content="Lekki odtwarzacz muzyki na Windows. Spotify, YouTube, SoundCloud, Bandcamp i FLAC w jednym miejscu. Rust + Tauri, instalator ~3.5 MB." />
   <meta property="og:image" content="media/poster.jpg" />
   <link rel="icon" type="image/svg+xml" href="larpify-icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -231,6 +231,73 @@
     .flac span { font: 700 .78rem Inter; letter-spacing: .06em; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.04); }
     .flac span.hi { border-color: var(--accent); color: var(--accent); }
 
+    /* ── What's new ──────────────────────────────────── */
+    .card .new-tag { position: absolute; top: 24px; right: 24px; font: 700 .68rem 'Space Grotesk', sans-serif; letter-spacing: .14em; padding: 5px 10px; border-radius: 999px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+    /* mini: HUD editor */
+    .hud { margin-top: 24px; display: grid; grid-template-columns: 1fr 210px; gap: 16px; align-items: stretch; }
+    .hud .app { position: relative; border-radius: 16px; background: #0a0b0d; border: 1px solid var(--border-strong); min-height: 190px; overflow: hidden; }
+    .hud .app .sb { position: absolute; left: 10px; top: 10px; bottom: 10px; width: 22%; border-radius: 8px; background: rgba(255,255,255,.07); animation: hudSb 8s var(--ease) infinite; }
+    .hud .app .mn { position: absolute; top: 10px; right: 10px; bottom: 62px; left: calc(22% + 20px); border-radius: 8px; background: rgba(255,255,255,.04); animation: hudMn 8s var(--ease) infinite; }
+    .hud .app .pl { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 42px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 22%, #15181c); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); display: flex; align-items: center; gap: 8px; padding: 0 10px; animation: hudPl 8s var(--ease) infinite; }
+    .hud .app .pl i { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, #ff6b2c, #7b3fe4); flex: none; }
+    .hud .app .pl b { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.15); position: relative; overflow: hidden; }
+    .hud .app .pl b:after { content: ''; position: absolute; inset: 0 40% 0 0; background: var(--accent); }
+    @keyframes hudSb { 0%, 20% { width: 22%; } 30%, 55% { width: 14%; } 65%, 100% { width: 22%; } }
+    @keyframes hudMn { 0%, 20% { left: calc(22% + 20px); bottom: 62px; } 30%, 55% { left: calc(14% + 20px); bottom: 62px; } 65%, 100% { left: calc(22% + 20px); bottom: 74px; } }
+    @keyframes hudPl { 0%, 20% { left: 10px; right: 10px; bottom: 10px; border-radius: 8px; } 30%, 55% { left: 10px; right: 10px; bottom: 10px; border-radius: 8px; } 65%, 100% { left: 18%; right: 18%; bottom: 16px; border-radius: 999px; } }
+    .hud .ctl { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.03); border: 1px solid var(--border); font-size: .76rem; color: var(--muted); }
+    .hud .sl2 { display: flex; flex-direction: column; gap: 6px; }
+    .hud .sl2 span { display: block; height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); position: relative; }
+    .hud .sl2 span:after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--v, 50%); border-radius: inherit; background: var(--accent); animation: slv 8s var(--ease) infinite; animation-delay: var(--dl, 0s); }
+    @keyframes slv { 0%, 20% { width: var(--v); } 30%, 55% { width: calc(var(--v) - 22%); } 65%, 100% { width: var(--v); } }
+    .hud .code { font: 600 .7rem ui-monospace, Consolas, monospace; color: var(--accent); background: #0a0b0d; border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 8px; padding: 7px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .chips span { font: 600 .76rem Inter; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.04); color: var(--fg); }
+    /* mini: sources */
+    .src { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
+    .src .row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--border); font-size: .86rem; opacity: 0; transform: translateX(-10px); transition: opacity .7s var(--ease), transform .7s var(--ease); transition-delay: calc(var(--k) * 90ms + 200ms); }
+    .in .src .row { opacity: 1; transform: none; }
+    .src .row i { width: 26px; height: 26px; border-radius: 6px; background: var(--c); flex: none; opacity: .85; }
+    .src .row b { font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge { font: 800 .62rem Inter; letter-spacing: .08em; padding: 3px 7px; border-radius: 6px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+    /* mini: backdrop */
+    .bd { position: relative; height: 130px; margin-top: 22px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border-strong); background: linear-gradient(120deg, #ff6b2c, #7b3fe4, #00d4ff, #ff2d95); background-size: 300% 300%; animation: bdMove 10s ease-in-out infinite alternate; }
+    .bd:after { content: ''; position: absolute; inset: 0; background: rgba(5,6,7,.35); backdrop-filter: blur(6px); }
+    .bd span { position: absolute; z-index: 2; left: 12px; bottom: 10px; font: 700 .72rem Inter; letter-spacing: .08em; padding: 4px 9px; border-radius: 999px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.18); }
+    @keyframes bdMove { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+    /* mini: pip */
+    .pip { position: relative; height: 130px; margin-top: 22px; border-radius: 14px; border: 1px solid var(--border); background: repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 12px, transparent 12px 24px), #0a0b0d; overflow: hidden; }
+    .pip .w { position: absolute; right: 12px; bottom: 12px; width: 150px; padding: 10px; border-radius: 12px; display: flex; gap: 10px; align-items: center; background: rgba(30,32,36,.92); border: 1px solid var(--border-strong); box-shadow: 0 14px 40px -10px rgba(0,0,0,.9); font-size: .72rem; animation: pipOp 5s ease-in-out infinite; }
+    .pip .w i { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg, #00d4ff, #1b2a6b); flex: none; }
+    .pip .pin { position: absolute; top: 10px; left: 12px; font: 700 .68rem Inter; color: var(--accent); }
+    @keyframes pipOp { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+    /* mini: folders */
+    .fold { margin-top: 20px; display: flex; flex-direction: column; gap: 4px; font-size: .86rem; }
+    .fold div { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 9px; }
+    .fold .f { font-weight: 700; background: rgba(255,255,255,.04); }
+    .fold .p { margin-left: 22px; color: var(--muted); }
+    .fold .p.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+    /* mini: multi-tap */
+    .taps { display: grid; gap: 8px; margin-top: 20px; font-size: .84rem; }
+    .taps div { display: flex; align-items: center; gap: 10px; }
+    .taps kbd { font: 700 .72rem Inter; min-width: 46px; text-align: center; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.05); color: var(--accent); }
+    /* mini: normalization */
+    .norm { display: flex; align-items: center; gap: 6px; height: 80px; margin-top: 24px; position: relative; }
+    .norm i { flex: 1; border-radius: 6px; background: rgba(255,255,255,.12); height: var(--h); transition: height 1.2s var(--ease); transition-delay: calc(var(--k) * 60ms + 300ms); }
+    .in .norm i { height: 62%; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+    .norm:after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
+    /* changelog */
+    .log { margin-top: 56px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); overflow: hidden; }
+    .log .lh { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--border); font: 600 .9rem 'Space Grotesk', sans-serif; }
+    .log .lh a { color: var(--muted); font: 500 .84rem Inter; } .log .lh a:hover { color: var(--fg); }
+    .log ol { list-style: none; }
+    .log li { display: grid; grid-template-columns: 86px 1fr; gap: 16px; padding: 13px 22px; border-bottom: 1px solid var(--border); font-size: .92rem; align-items: baseline; }
+    .log li:last-child { border-bottom: 0; }
+    .log li code { font: 700 .8rem ui-monospace, Consolas, monospace; color: var(--accent); }
+    .log li span { color: var(--muted); }
+    .log li span b { color: var(--fg); font-weight: 600; }
+    .themes .grp { width: 100%; text-align: center; color: var(--subtle); font: 700 .72rem 'Space Grotesk', sans-serif; letter-spacing: .22em; text-transform: uppercase; margin: 14px 0 2px; }
+
     /* ── Showcase ────────────────────────────────────── */
     .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 28px; }
     .tab { position: relative; overflow: hidden; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.04); color: var(--muted); font: 600 .9rem Inter; cursor: pointer; transition: color .2s, border-color .2s; }
@@ -321,6 +388,8 @@
       .wrapped { grid-template-columns: 1fr; padding: 40px 26px; }
       .layouts { grid-template-columns: repeat(2, 1fr); }
       .float { display: none; }
+      .hud { grid-template-columns: 1fr; }
+      .log li { grid-template-columns: 1fr; gap: 2px; }
     }
     @media (max-width: 560px) { .nav-r .gh { display: none; } .hero { padding-top: 130px; } }
     @media (prefers-reduced-motion: reduce) {
@@ -343,6 +412,7 @@
       <div class="links">
         <a href="#demo" data-i18n="nav.demo">Demo</a>
         <a href="#features" data-i18n="nav.features">Funkcje</a>
+        <a href="#new" data-i18n="nav.new">Nowości</a>
         <a href="#wrapped">Wrapped</a>
         <a href="#themes" data-i18n="nav.themes">Motywy</a>
         <a href="#download" data-i18n="nav.download">Pobierz</a>
@@ -380,9 +450,9 @@
     <header class="hero">
       <div class="wrap">
         <div class="orb"><img class="logo" src="larpify-icon.svg" alt="" width="96" height="96" style="position:relative;z-index:2;border-radius:24px" /></div>
-        <a class="pill" href="#wrapped"><span class="tag" id="verTag">v0.2.5</span><span data-i18n="hero.pill">Nowość: Larpify Wrapped</span><span class="arr">→</span></a>
+        <a class="pill" href="#new"><span class="tag" id="verTag">v1.6.1</span><span data-i18n="hero.pill">Nowość: edytor HUD, foldery playlist i SoundCloud + Bandcamp</span><span class="arr">→</span></a>
         <h1 id="heroTitle" data-pl="Twoja muzyka.|Twoje zasady." data-en="Your music.|Your rules."></h1>
-        <p class="sub" data-i18n="hero.sub">Błyskawiczny odtwarzacz muzyki zbudowany w Rust + Tauri. Katalog YouTube Music, teksty na żywo, 11 motywów, paleta Ctrl+K, Discord RPC, pliki FLAC i prywatne statystyki — bez Electrona i bez zakładania konta.</p>
+        <p class="sub" data-i18n="hero.sub">Błyskawiczny odtwarzacz muzyki zbudowany w Rust + Tauri. Spotify, YouTube, SoundCloud, Bandcamp i pliki FLAC w jednej playliście, teksty na żywo, 21 motywów, edytor GUI na żywo, paleta Ctrl+K, Discord RPC i prywatne statystyki — bez Electrona i bez zakładania konta.</p>
         <div class="cta">
           <a class="btn btn-accent btn-lg dl-exe magnetic" href="https://github.com/LarpClient/larpify/releases/latest">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>
@@ -391,7 +461,7 @@
           <a class="btn btn-ghost btn-lg" href="#demo"><span data-i18n="hero.watch">▶ Zobacz demo</span></a>
         </div>
         <div class="meta">
-          <span id="sizeMeta" data-i18n="hero.m1">Instalator ~2.5 MB</span>
+          <span id="sizeMeta" data-i18n="hero.m1">Instalator ~3.5 MB</span>
           <span data-i18n="hero.m2">Zero Electrona</span>
           <span data-i18n="hero.m3">Bez konta i kluczy API</span>
           <span data-i18n="hero.m4">Open Source</span>
@@ -403,15 +473,15 @@
           <div class="float f2"><div class="ic">⌘</div><div><b>Ctrl + K</b><small data-i18n="fl.pal">Wszystko w jednym oknie</small></div></div>
           <div class="float f3"><div class="ic">✦</div><div><b>Larpify Wrapped</b><small data-i18n="fl.wr">Twój miesiąc w muzyce</small></div></div>
           <div class="window" id="window">
-            <div class="bar"><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>larpify<b class="accent">.</b><span class="ver" id="verBar">v0.2.5</span></div>
+            <div class="bar"><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>larpify<b class="accent">.</b><span class="ver" id="verBar">v1.6.1</span></div>
             <video id="vid" src="media/demo.mp4?v=0.2.5" poster="media/poster.jpg?v=0.2.5" autoplay muted loop playsinline preload="metadata"></video>
           </div>
         </div>
 
         <div class="stats">
-          <div class="stat reveal"><div class="n"><span data-count="2.5" data-dec="1">0</span><small>MB</small></div><div class="l" data-i18n="st.size">instalator</div></div>
-          <div class="stat reveal" style="--d:80ms"><div class="n"><span data-count="11">0</span></div><div class="l" data-i18n="st.themes">motywów kolorystycznych</div></div>
-          <div class="stat reveal" style="--d:160ms"><div class="n"><span data-count="5">0</span></div><div class="l" data-i18n="st.layouts">układów interfejsu</div></div>
+          <div class="stat reveal"><div class="n"><span data-count="3.5" data-dec="1">0</span><small>MB</small></div><div class="l" data-i18n="st.size">instalator</div></div>
+          <div class="stat reveal" style="--d:80ms"><div class="n"><span data-count="21">0</span></div><div class="l" data-i18n="st.themes">motywów kolorystycznych</div></div>
+          <div class="stat reveal" style="--d:160ms"><div class="n"><span data-count="5">0</span></div><div class="l" data-i18n="st.sources">źródeł muzyki w jednej playliście</div></div>
           <div class="stat reveal" style="--d:240ms"><div class="n"><span data-count="60">0</span><small>FPS</small></div><div class="l" data-i18n="st.fps">płynne teksty</div></div>
           <div class="stat reveal" style="--d:320ms"><div class="n"><span data-count="0">0</span></div><div class="l" data-i18n="st.el">linijek Electrona</div></div>
         </div>
@@ -489,6 +559,135 @@
       </div>
     </section>
 
+    <!-- WHAT'S NEW -->
+    <section id="new">
+      <div class="wrap">
+        <div class="head reveal">
+          <span class="eyebrow" data-i18n="n.eyebrow">Co nowego · v1.0 → v1.6</span>
+          <h2 data-i18n="n.title">Larpify urósł. Instalator wciąż mały.</h2>
+          <p data-i18n="n.sub">Edytor HUD, nowe źródła muzyki, foldery playlist, własne tła i natywny instalator — wszystko, co weszło od ostatniej wersji strony.</p>
+        </div>
+        <div class="bento">
+          <article class="card w4 reveal">
+            <span class="new-tag">v1.5 – v1.6</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M9 15h12"/></svg></div>
+            <h3 data-i18n="n.hud.t">Edytor GUI i HUD na żywo</h3>
+            <p data-i18n="n.hud.p">Przesuwaj panele, zmieniaj szerokości, odstępy, zaokrąglenia i skalę całego interfejsu — z podglądem na żywo. Pasek odtwarzacza na dole lub na górze, pełnej szerokości albo pływający, z własną kolejnością sekcji i elementów.</p>
+            <div class="hud">
+              <div class="app"><div class="sb"></div><div class="mn"></div><div class="pl"><i></i><b></b></div></div>
+              <div class="ctl">
+                <div class="sl2"><small data-i18n="n.hud.s1">Szerokość paska bocznego</small><span style="--v:70%"></span></div>
+                <div class="sl2"><small data-i18n="n.hud.s2">Skala HUD</small><span style="--v:58%;--dl:-.4s"></span></div>
+                <div class="sl2"><small data-i18n="n.hud.s3">Rozmycie szkła</small><span style="--v:80%;--dl:-.8s"></span></div>
+                <div class="code">LARPHUD:eyJwbGF5ZXJGbG9h…</div>
+              </div>
+            </div>
+            <div class="chips"><span data-i18n="n.hud.c1">Presety: Domyślny · Pływający · Kompakt · Kinowy</span><span data-i18n="n.hud.c2">Kody HUD do udostępniania</span></div>
+          </article>
+          <article class="card w2 reveal" style="--d:80ms">
+            <span class="new-tag">v1.3 – v1.6.1</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 11 16M15.5 7.5 13 16"/></svg></div>
+            <h3 data-i18n="n.src.t">Pięć źródeł, jedna playlista</h3>
+            <p data-i18n="n.src.p">Remixy i leaki z SoundCloud, niszowe wydania z Bandcamp, Spotify, YouTube i Twoje FLAC-i — miksujesz je dowolnie. Kolorowe odznaki pokazują źródło.</p>
+            <div class="src">
+              <div class="row" style="--k:0;--c:#1ed760"><i></i><b>Blinding Lights</b><span class="badge">SPOTIFY</span></div>
+              <div class="row" style="--k:1;--c:#ff5500"><i></i><b>Midnight (VIP Edit)</b><span class="badge">SOUNDCLOUD</span></div>
+              <div class="row" style="--k:2;--c:#1da0c3"><i></i><b>Hollow Tapes</b><span class="badge">BANDCAMP</span></div>
+              <div class="row" style="--k:3;--c:#ff3b3b"><i></i><b>Live at Red Rocks</b><span class="badge">YOUTUBE</span></div>
+              <div class="row" style="--k:4;--c:#b5ff65"><i></i><b>Get Lucky</b><span class="badge">FLAC</span></div>
+            </div>
+          </article>
+          <article class="card w2 reveal">
+            <span class="new-tag">v1.6</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15" cy="9" r="1.5"/></svg></div>
+            <h3 data-i18n="n.bd.t">Własne tło w motywie Lucid</h3>
+            <p data-i18n="n.bd.p">Tapeta, GIF albo wideo MP4/WebM pod szkłem interfejsu — z regulacją rozmycia i przyciemnienia. Lucid to teraz domyślny motyw, który bierze kolory z okładki.</p>
+            <div class="bd"><span>MP4 · GIF · JPG</span></div>
+          </article>
+          <article class="card w2 reveal" style="--d:80ms">
+            <span class="new-tag">v1.6</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1"/></svg></div>
+            <h3 data-i18n="n.pip.t">Mini-player jak PiP</h3>
+            <p data-i18n="n.pip.p">Ustaw przezroczystość okienka i przypnij je „zawsze na wierzchu” — gra nad grą, przeglądarką albo edytorem.</p>
+            <div class="pip"><span class="pin" data-i18n="n.pip.pin">📌 Zawsze na wierzchu</span><div class="w"><i></i><div><b>Instant Crush</b><br /><small style="color:var(--muted)">Daft Punk</small></div></div></div>
+          </article>
+          <article class="card w2 reveal" style="--d:160ms">
+            <span class="new-tag">v1.0 – v1.6</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+            <h3 data-i18n="n.fold.t">Foldery i narzędzia playlist</h3>
+            <p data-i18n="n.fold.p">Grupuj playlisty w foldery, duplikuj je, usuwaj duplikaty, eksportuj i wgrywaj własne okładki. Polubione: bez duplikatów i z ręczną kolejnością.</p>
+            <div class="fold">
+              <div class="f">📁 <span data-i18n="n.fold.f1">Siłownia</span></div>
+              <div class="p on">♪ Pre-workout 🔥</div>
+              <div class="p">♪ Cardio 160 BPM</div>
+              <div class="f">📁 Rap</div>
+            </div>
+          </article>
+          <article class="card w2 reveal">
+            <span class="new-tag">v1.2</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></div>
+            <h3 data-i18n="n.imp.t">Import ze Spotify jednym klikiem</h3>
+            <p data-i18n="n.imp.p">Połącz konto i przenieś wybrane albo wszystkie playlisty — z oryginalnymi okładkami — oraz Polubione utwory prosto do Larpify. Przerwany import zachowuje to, co już przeszło.</p>
+            <div class="chips"><span data-i18n="n.imp.c1">Zaznacz wszystkie</span><span data-i18n="n.imp.c2">Polubione → Polubione</span><span data-i18n="n.imp.c3">Okładki playlist</span></div>
+          </article>
+          <article class="card w2 reveal" style="--d:80ms">
+            <span class="new-tag">v0.2.9 – v1.6</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></div>
+            <h3 data-i18n="n.tap.t">Multi-tap i własne skróty</h3>
+            <p data-i18n="n.tap.p">Przypisz dowolny klawisz (np. przycisk multimedialny SteelSeries) i zmieniaj globalne skróty. Środkowy klik na utworze = zagraj jako następny.</p>
+            <div class="taps">
+              <div><kbd>1×</kbd><span data-i18n="n.tap.1">pauza / odtwórz</span></div>
+              <div><kbd>2×</kbd><span data-i18n="n.tap.2">następny utwór</span></div>
+              <div><kbd>3×</kbd><span data-i18n="n.tap.3">poprzedni utwór</span></div>
+            </div>
+          </article>
+          <article class="card w2 reveal" style="--d:160ms">
+            <span class="new-tag">v1.6</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></div>
+            <h3 data-i18n="n.norm.t">Wyrównywanie głośności</h3>
+            <p data-i18n="n.norm.p">Spotify, YouTube, SoundCloud, Bandcamp i pliki lokalne grają na jednym poziomie. Larpify ma też własną ikonę w mikserze Windows i EarTrumpet.</p>
+            <div class="norm"><i style="--h:30%;--k:0"></i><i style="--h:92%;--k:1"></i><i style="--h:48%;--k:2"></i><i style="--h:100%;--k:3"></i><i style="--h:22%;--k:4"></i><i style="--h:70%;--k:5"></i><i style="--h:40%;--k:6"></i><i style="--h:86%;--k:7"></i></div>
+          </article>
+          <article class="card w3 reveal">
+            <span class="new-tag">v1.6.1</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+            <h3 data-i18n="n.inst.t">Nowy natywny instalator</h3>
+            <p data-i18n="n.inst.p">Własny, minimalistyczny Larpify-Setup.exe napisany w Rust: jedno okno, pasek postępu i gotowe w kilka sekund. Plus autostart z systemem i automatyczne skanowanie folderów lokalnych.</p>
+            <div class="flac"><span class="hi">Larpify-Setup.exe</span><span>Rust</span><span>~3.5 MB</span></div>
+          </article>
+          <article class="card w3 reveal" style="--d:80ms">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></div>
+            <h3 data-i18n="n.more.t">I sporo drobiazgów</h3>
+            <p data-i18n="n.more.p">Rzeczy, które sprawiają, że codzienne słuchanie jest przyjemniejsze.</p>
+            <div class="chips">
+              <span data-i18n="n.more.1">Pełne wyszukiwanie wideo YouTube</span>
+              <span data-i18n="n.more.2">Tekst w panelu „Teraz odtwarzane”</span>
+              <span data-i18n="n.more.3">Gradient z okładki</span>
+              <span data-i18n="n.more.4">Polub wiele utworów naraz</span>
+              <span data-i18n="n.more.5">Polubione utwory wykonawcy</span>
+              <span data-i18n="n.more.6">Przytulne animacje</span>
+              <span data-i18n="n.more.7">Niższe zużycie RAM/CPU</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="log reveal">
+          <div class="lh"><span style="display:inline-flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--accent)"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-11.5 7.5"/></svg>main · CHANGELOG</span><a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener" data-i18n="n.log.all">Wszystkie wydania →</a></div>
+          <ol>
+            <li><code>v1.6.1</code><span data-i18n="n.log.161"><b>Zielone odznaki Spotify</b> z przełącznikiem w Ustawieniach · nowy natywny instalator</span></li>
+            <li><code>v1.6.0</code><span data-i18n="n.log.160"><b>Kody presetów HUD</b>, własne tło Lucid, Mini-player z przezroczystością i przypinaniem, foldery playlist, porządki w Polubionych, środkowy klik = następny, normalizacja głośności</span></li>
+            <li><code>v1.5.1</code><span data-i18n="n.log.151"><b>Zaawansowany edytor HUD</b>, pełne wyszukiwanie wideo YouTube, czystsze teksty w „Teraz odtwarzane”</span></li>
+            <li><code>v1.5.0</code><span data-i18n="n.log.150"><b>Lucid jako domyślny motyw</b>, zwijany wybór motywów, edytor GUI na żywo, optymalizacje RAM/CPU</span></li>
+            <li><code>v1.4.0</code><span data-i18n="n.log.140"><b>Bandcamp</b> — słuchanie i import albumów oraz utworów</span></li>
+            <li><code>v1.3.0</code><span data-i18n="n.log.130"><b>SoundCloud</b> — playlisty, profile, /likes i pojedyncze utwory</span></li>
+            <li><code>v1.2.0</code><span data-i18n="n.log.120"><b>Nowy import ze Spotify</b> — wybór playlist, okładki i Polubione</span></li>
+            <li><code>v1.1.0</code><span data-i18n="n.log.110"><b>Polubione u wykonawcy</b> i ikona w mikserze głośności Windows</span></li>
+            <li><code>v1.0.0</code><span data-i18n="n.log.100"><b>Pierwsze stabilne wydanie</b> — narzędzia playlist, konfigurowalne skróty, autostart, autoskan plików lokalnych</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
     <!-- SHOWCASE -->
     <section id="screens">
       <div class="wrap">
@@ -509,7 +708,7 @@
       <div class="wrap">
         <div class="wrapped reveal">
           <div style="position:relative">
-            <span class="eyebrow" style="color:#ff2d95" data-i18n="w.eyebrow">Nowość w v0.2.5</span>
+            <span class="eyebrow" style="color:#ff2d95" data-i18n="w.eyebrow">Twoje podsumowanie</span>
             <h2 style="margin-top:16px">Larpify <em>Wrapped</em></h2>
             <p data-i18n="w.p">Co miesiąc i co rok dostajesz pełnoekranowe story o swojej muzyce — z animacjami, które robią wrażenie.</p>
             <ul>
@@ -535,8 +734,8 @@
       <div class="wrap">
         <div class="head reveal">
           <span class="eyebrow" data-i18n="t.eyebrow">Personalizacja</span>
-          <h2 data-i18n="t.title">11 motywów. 5 układów. Twoje zasady.</h2>
-          <p data-i18n="t.sub">Kliknij motyw — ta strona zmieni kolor razem z nim.</p>
+          <h2 data-i18n="t.title">21 motywów. 5 układów. Edytor GUI.</h2>
+          <p data-i18n="t.sub">11 motywów Larpify i 10 społecznościowych w stylu Spicetify — każdy zmienia kształty, odstępy i pasek, nie tylko kolory. Kliknij motyw — ta strona zmieni kolor razem z nim.</p>
         </div>
         <div class="themes reveal" id="themeList"></div>
         <div class="layouts reveal" id="layoutList"></div>
@@ -551,10 +750,10 @@
           <div style="position:relative">
             <span class="eyebrow" data-i18n="d.eyebrow">Gotowy do słuchania?</span>
             <h2 style="margin-top:16px" data-i18n="d.title">Pobierz Larpify za darmo</h2>
-            <p data-i18n="d.p">Działa od razu — bez konta i bez kluczy API. Opcjonalnie podłączysz Supabase do synchronizacji albo zaimportujesz playlisty ze Spotify.</p>
+            <p data-i18n="d.p">Działa od razu — bez konta i bez kluczy API. Nowy natywny instalator kończy w kilka sekund, a aplikacja sama się aktualizuje. Opcjonalnie podłączysz Spotify albo Supabase do synchronizacji.</p>
             <div class="cta">
-              <a class="btn btn-accent btn-lg dl-exe magnetic" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.exe">⬇ Pobierz instalator (.exe)</span><span class="shine"></span></a>
-              <a class="btn btn-ghost btn-lg dl-msi" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.msi">Instalator .msi</span></a>
+              <a class="btn btn-accent btn-lg dl-exe magnetic" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.exe">⬇ Pobierz Larpify-Setup.exe</span><span class="shine"></span></a>
+              <a class="btn btn-ghost btn-lg" href="#new"><span data-i18n="d.msi">Co nowego?</span></a>
             </div>
             <div class="small"><span id="dlInfo">Windows 10/11 · x64</span> · <a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener" style="text-decoration:underline" data-i18n="d.all">Wszystkie wydania</a></div>
           </div>
@@ -567,7 +766,7 @@
     <div class="wrap">
       <div class="row">
         <a class="brand" href="#top"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#mark" /></svg><span>larpify<b>.</b></span></a>
-        <div data-i18n="foot.note">Larpify nie przechowuje plików audio. Odtwarzanie przez oficjalny osadzony odtwarzacz YouTube.</div>
+        <div data-i18n="foot.note">Larpify nie przechowuje ani nie hostuje plików audio — odtwarza je bezpośrednio z Spotify, YouTube, SoundCloud, Bandcamp i z Twojego dysku.</div>
         <div class="fl"><a href="https://github.com/LarpClient/larpify" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener" data-i18n="foot.rel">Wydania</a></div>
       </div>
     </div>
@@ -579,12 +778,36 @@
     const REPO = 'LarpClient/larpify';
     const I18N = {
       en: {
-        'nav.demo': 'Demo', 'nav.features': 'Features', 'nav.themes': 'Themes', 'nav.download': 'Download', 'nav.get': 'Download',
-        'hero.pill': 'New: Larpify Wrapped',
-        'hero.sub': 'A lightning-fast music player built with Rust + Tauri. YouTube Music catalog, live lyrics, 11 themes, Ctrl+K palette, Discord RPC, FLAC files and private stats — no Electron, no account required.',
-        'hero.dl': 'Download for Windows', 'hero.watch': '▶ Watch the demo', 'hero.m1': '~2.5 MB installer', 'hero.m2': 'Zero Electron', 'hero.m3': 'No account or API keys', 'hero.m4': 'Open Source',
+        'nav.demo': 'Demo', 'nav.features': 'Features', 'nav.new': "What's new", 'nav.themes': 'Themes', 'nav.download': 'Download', 'nav.get': 'Download',
+        'hero.pill': 'New: HUD editor, playlist folders and SoundCloud + Bandcamp',
+        'hero.sub': 'A lightning-fast music player built with Rust + Tauri. Spotify, YouTube, SoundCloud, Bandcamp and FLAC files in one playlist, live lyrics, 21 themes, a live GUI editor, Ctrl+K palette, Discord RPC and private stats — no Electron, no account required.',
+        'hero.dl': 'Download for Windows', 'hero.watch': '▶ Watch the demo', 'hero.m1': '~3.5 MB installer', 'hero.m2': 'Zero Electron', 'hero.m3': 'No account or API keys', 'hero.m4': 'Open Source',
         'fl.lyr': 'Live lyrics', 'fl.pal': 'Everything in one window', 'fl.wr': 'Your month in music',
-        'st.size': 'installer', 'st.themes': 'color themes', 'st.layouts': 'interface layouts', 'st.fps': 'smooth lyrics', 'st.el': 'lines of Electron',
+        'st.size': 'installer', 'st.themes': 'color themes', 'st.sources': 'music sources in one playlist', 'st.fps': 'smooth lyrics', 'st.el': 'lines of Electron',
+        'n.eyebrow': "What's new · v1.0 → v1.6", 'n.title': 'Larpify grew up. The installer stayed tiny.', 'n.sub': 'HUD editor, new music sources, playlist folders, custom backdrops and a native installer — everything that shipped since the last version of this page.',
+        'n.hud.t': 'Live GUI & HUD editor', 'n.hud.p': 'Move panels, change widths, gaps, corner radius and the scale of the whole interface — with a live preview. Player bar at the bottom or top, full-width or floating, with your own section and element order.',
+        'n.hud.s1': 'Sidebar width', 'n.hud.s2': 'HUD scale', 'n.hud.s3': 'Glass blur', 'n.hud.c1': 'Presets: Default · Floating · Compact · Cinematic', 'n.hud.c2': 'Shareable HUD codes',
+        'n.src.t': 'Five sources, one playlist', 'n.src.p': 'Remixes and leaks from SoundCloud, niche Bandcamp releases, Spotify, YouTube and your FLACs — mix them however you like. Colored badges show where each track comes from.',
+        'n.bd.t': 'Custom backdrop in Lucid', 'n.bd.p': 'A wallpaper, GIF or MP4/WebM video under the glass UI — with blur and dim controls. Lucid is now the default theme and takes its colors from the artwork.',
+        'n.pip.t': 'Mini player as PiP', 'n.pip.p': 'Set the window opacity and pin it "always on top" — it plays over your game, browser or editor.', 'n.pip.pin': '📌 Always on top',
+        'n.fold.t': 'Playlist folders & tools', 'n.fold.p': 'Group playlists into folders, duplicate them, remove duplicates, export and upload your own covers. Liked Songs: deduped and manually reorderable.', 'n.fold.f1': 'Gym',
+        'n.imp.t': 'One-click Spotify import', 'n.imp.p': 'Connect your account and move selected or all playlists — with their original covers — plus your Liked Songs straight into Larpify. A cancelled import keeps what already came through.',
+        'n.imp.c1': 'Select all', 'n.imp.c2': 'Liked → Liked', 'n.imp.c3': 'Playlist covers',
+        'n.tap.t': 'Multi-tap & custom shortcuts', 'n.tap.p': 'Bind any key (e.g. a SteelSeries media button) and remap global shortcuts. Middle-click a track = play next.', 'n.tap.1': 'play / pause', 'n.tap.2': 'next track', 'n.tap.3': 'previous track',
+        'n.norm.t': 'Volume normalization', 'n.norm.p': 'Spotify, YouTube, SoundCloud, Bandcamp and local files all play at one level. Larpify also gets its own icon in the Windows Volume Mixer and EarTrumpet.',
+        'n.inst.t': 'New native installer', 'n.inst.p': 'A custom, minimalist Larpify-Setup.exe written in Rust: one window, a progress bar and done in seconds. Plus launch on startup and automatic local folder scanning.',
+        'n.more.t': 'And plenty of small things', 'n.more.p': 'The stuff that makes everyday listening nicer.',
+        'n.more.1': 'Full YouTube video search', 'n.more.2': 'Lyrics in the Now Playing panel', 'n.more.3': 'Gradient from the artwork', 'n.more.4': 'Bulk like tracks', 'n.more.5': "An artist's liked tracks", 'n.more.6': 'Cozy animations', 'n.more.7': 'Lower RAM/CPU usage',
+        'n.log.all': 'All releases →',
+        'n.log.161': '<b>Green Spotify badges</b> with a Settings toggle · new native installer',
+        'n.log.160': '<b>HUD preset codes</b>, custom Lucid backdrop, Mini player opacity & pin, playlist folders, Liked cleanup, middle-click = play next, volume normalization',
+        'n.log.151': '<b>Advanced HUD editor</b>, full YouTube video search, cleaner Now Playing lyrics',
+        'n.log.150': '<b>Lucid as the default theme</b>, collapsible theme picker, live GUI editor, RAM/CPU optimizations',
+        'n.log.140': '<b>Bandcamp</b> — play and import albums and tracks',
+        'n.log.130': '<b>SoundCloud</b> — playlists, profiles, /likes and single tracks',
+        'n.log.120': '<b>New Spotify import</b> — pick playlists, covers and Liked Songs',
+        'n.log.110': '<b>Liked on artist pages</b> and an icon in the Windows Volume Mixer',
+        'n.log.100': '<b>First stable release</b> — playlist tools, configurable shortcuts, autostart, local file auto-scan',
         'f.eyebrow': 'Features', 'f.title': 'Everything other apps were missing', 'f.sub': 'Power-user features in an app smaller than a single phone photo.',
         'c.lyr.t': 'Lyrics synced at 60 FPS', 'c.lyr.p': 'Line-by-line and word-by-word from LRCLIB. Click a line to seek. A ±0.5 s offset saved per track.',
         'c.pal.p': 'One window for your library, the live catalog and commands.',
@@ -595,13 +818,13 @@
         'c.q.t': 'Priority Queue', 'c.q.p': 'Manually added tracks play before the rest of the playlist (FIFO). Queue history, save as playlist, "radio" autoplay.',
         'c.desk.t': 'Desktop superpowers', 'c.desk.p': 'Always-on-top mini player, global shortcuts, Spotify & CSV import, automatic updates.',
         's.eyebrow': 'Preview', 's.title': 'Designed for people who really listen',
-        'w.eyebrow': 'New in v0.2.5', 'w.p': 'Every month and every year you get a full-screen story about your music — with animations that hit hard.',
+        'w.eyebrow': 'Your recap', 'w.p': 'Every month and every year you get a full-screen story about your music — with animations that hit hard.',
         'w.l1': 'Minutes count-up, top artist and top track on vinyl', 'w.l2': '24h listening clock and your listening style', 'w.l3': 'Summary card with confetti and playlist saving', 'w.l4': 'Tap = next, hold = pause — just like Instagram',
         'w.s1': 'Minutes of music', 'w.s1b': "that's 208 hours", 'w.s2': 'Your #1 artist', 'w.s3': 'Your #1 song', 'w.s4': 'Your listening style', 'w.s4b': 'Night Owl',
-        't.eyebrow': 'Personalization', 't.title': '11 themes. 5 layouts. Your rules.', 't.sub': 'Click a theme — this page changes color with it.',
-        'd.eyebrow': 'Ready to listen?', 'd.title': 'Get Larpify for free', 'd.p': 'Works right away — no account, no API keys. Optionally connect Supabase for sync or import playlists from Spotify.',
-        'd.exe': '⬇ Download installer (.exe)', 'd.msi': '.msi installer', 'd.all': 'All releases',
-        'foot.note': 'Larpify does not store audio files. Playback via the official embedded YouTube player.', 'foot.rel': 'Releases',
+        't.eyebrow': 'Personalization', 't.title': '21 themes. 5 layouts. A GUI editor.', 't.sub': '11 Larpify themes and 10 community themes in the Spicetify style — each changes shapes, spacing and the sidebar, not just colors. Click a theme — this page changes color with it.',
+        'd.eyebrow': 'Ready to listen?', 'd.title': 'Get Larpify for free', 'd.p': 'Works right away — no account, no API keys. The new native installer finishes in seconds and the app updates itself. Optionally connect Spotify or Supabase for sync.',
+        'd.exe': '⬇ Download Larpify-Setup.exe', 'd.msi': "What's new?", 'd.all': 'All releases',
+        'foot.note': 'Larpify does not store or host audio files — it plays them straight from Spotify, YouTube, SoundCloud, Bandcamp and your own drive.', 'foot.rel': 'Releases',
       },
     };
     const SHOTS = [
@@ -609,16 +832,18 @@
       { img: 'media/lyrics.jpg', pl: ['Teksty i pełny ekran', 'Kinowy tryb pełnoekranowy z tekstem, który płynie razem z muzyką.'], en: ['Lyrics & fullscreen', 'A cinematic fullscreen mode with lyrics that flow with the music.'] },
       { img: 'media/command-palette.jpg', pl: ['Paleta Ctrl+K', 'Szukaj w bibliotece i katalogu, odpalaj komendy — bez odrywania rąk od klawiatury.'], en: ['Ctrl+K palette', 'Search your library and the catalog, run commands — hands never leave the keyboard.'] },
       { img: 'media/artist.jpg', pl: ['Strony wykonawców', 'Popularne utwory, pełna dyskografia, albumy i single.'], en: ['Artist pages', 'Popular tracks, full discography, albums and singles.'] },
-      { img: 'media/cosmos-theme.jpg', pl: ['Motyw Cosmos', 'Jeden z 11 motywów — każdy zmienia akcenty, tła i logo.'], en: ['Cosmos theme', 'One of 11 themes — each changes accents, backgrounds and the logo.'] },
+      { img: 'media/cosmos-theme.jpg', pl: ['Motyw Cosmos', 'Jeden z 21 motywów — każdy zmienia akcenty, tła i logo.'], en: ['Cosmos theme', 'One of 21 themes — each changes accents, backgrounds and the logo.'] },
       { img: 'media/stats.jpg', pl: ['Statystyki', 'Czas słuchania, top artyści, zapisane tygodnie — w 100% lokalnie.'], en: ['Stats', 'Listening time, top artists, saved weeks — 100% local.'] },
       { img: 'media/wrapped.jpg', pl: ['Larpify Wrapped', 'Twój miesiąc i rok w muzyce jako animowane story.'], en: ['Larpify Wrapped', 'Your month and year in music as an animated story.'] },
     ];
     const THEMES = [['Larpify', '#b5ff65', '#7b3fe4'], ['Cosmos', '#a98bff', '#3d2b8a'], ['Velvet', '#f0628a', '#6b2bb5'], ['Nord', '#88c0d0', '#2e3a5a'], ['Comfy', '#7aa2ff', '#1f2c5c'], ['Emerald', '#2ee37a', '#0b5c4a'],
-      ['Bloom', '#d7b4ff', '#7a3fb0'], ['Crimson', '#ff3355', '#5c0a1a'], ['Sunset', '#ff9e43', '#a3264f'], ['Cyber', '#00f0ff', '#5b2bd6'], ['Sakura', '#ff8fb8', '#7a3a6b']];
+      ['Bloom', '#d7b4ff', '#7a3fb0'], ['Crimson', '#ff3355', '#5c0a1a'], ['Sunset', '#ff9e43', '#a3264f'], ['Cyber', '#00f0ff', '#5b2bd6'], ['Sakura', '#ff8fb8', '#7a3a6b'],
+      ['Lucid', '#8ab4f8', '#3b4a8a', 1], ['Fluent', '#00befd', '#1b3a5c', 1], ['Bloom Neon', '#00ffa1', '#202330', 1], ['Spotify Dark', '#35afea', '#181818', 1], ['Neko', '#b693ce', '#eda1db', 1],
+      ['Dracula', '#bd93f9', '#ff79c6', 1], ['Blossom', '#8da0c4', '#282e33', 1], ['Catppuccin', '#89b4fa', '#74c7ec', 1], ['Rosé Pine', '#ebbcba', '#f6c177', 1], ['Everforest', '#a7c080', '#2d353b', 1]];
     const LAYOUTS = [['Classic', [[4, 4, 22, 84], [30, 4, 46, 84], [80, 4, 16, 84], [4, 90, 92, 6, 'a']]], ['Floating', [[8, 10, 20, 70], [32, 10, 60, 70], [20, 84, 60, 9, 'a']]],
       ['Top bar', [[4, 4, 92, 10, 'a'], [4, 18, 66, 72], [74, 18, 22, 72]]], ['Compact', [[4, 4, 10, 88], [18, 4, 78, 80], [18, 88, 78, 6, 'a']]], ['Focus', [[20, 10, 60, 62], [30, 78, 40, 10, 'a']]]];
-    const MARQ = { pl: ['Teksty 60 FPS', 'Discord Rich Presence', 'Larpify Wrapped', 'Paleta Ctrl+K', 'FLAC 24-bit', 'Priority Queue', 'Mini-player', 'Import ze Spotify', 'Last.fm', 'Statystyki local-first', '11 motywów', 'Rust + Tauri'],
-                   en: ['60 FPS lyrics', 'Discord Rich Presence', 'Larpify Wrapped', 'Ctrl+K palette', 'FLAC 24-bit', 'Priority Queue', 'Mini player', 'Spotify import', 'Last.fm', 'Local-first stats', '11 themes', 'Rust + Tauri'] };
+    const MARQ = { pl: ['Edytor HUD', 'SoundCloud', 'Bandcamp', 'Teksty 60 FPS', 'Discord Rich Presence', 'Larpify Wrapped', 'Foldery playlist', 'Paleta Ctrl+K', 'FLAC 24-bit', 'Normalizacja głośności', 'Mini-player PiP', 'Import ze Spotify', 'Last.fm', '21 motywów', 'Rust + Tauri'],
+                   en: ['HUD editor', 'SoundCloud', 'Bandcamp', '60 FPS lyrics', 'Discord Rich Presence', 'Larpify Wrapped', 'Playlist folders', 'Ctrl+K palette', 'FLAC 24-bit', 'Volume normalization', 'Mini player PiP', 'Spotify import', 'Last.fm', '21 themes', 'Rust + Tauri'] };
 
     let lang = localStorage.getItem('larpify-site-lang') || ((navigator.language || 'pl').toLowerCase().startsWith('pl') ? 'pl' : 'en');
     const PL = {};
@@ -672,14 +897,16 @@
       themeIdx = i;
       const [, a, b] = THEMES[i];
       root.style.setProperty('--accent', a); root.style.setProperty('--accent-2', b);
-      [...themeList.children].forEach((el, k) => el.classList.toggle('on', k === i));
+      themeBtns.forEach((el, k) => el.classList.toggle('on', k === i));
     }
-    THEMES.forEach(([n, c], i) => {
+    const themeBtns = [];
+    THEMES.forEach(([n, c, , community], i) => {
+      if (community && !THEMES[i - 1][3]) { const g = document.createElement('div'); g.className = 'grp'; g.textContent = 'Community · Spicetify'; themeList.appendChild(g); }
       const b = document.createElement('button'); b.type = 'button'; b.className = 'theme'; b.style.setProperty('--c', c); b.innerHTML = `<i></i>${n}`;
       b.addEventListener('click', () => { themeAuto = false; setTheme(i); });
-      themeList.appendChild(b);
+      themeList.appendChild(b); themeBtns.push(b);
     });
-    themeList.children[0].classList.add('on');
+    themeBtns[0].classList.add('on');
     const themesSec = document.getElementById('themes');
     let themeTimer = null;
     new IntersectionObserver(([e]) => {
