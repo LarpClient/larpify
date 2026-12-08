@@ -1,7 +1,7 @@
 {
   "name": "larpify",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Larpify — Your music. Your rules.",
   "type": "module",
   "scripts": {

@@ -29,7 +29,6 @@ export class SoundCloudEngine implements PlaybackEngine {
     }
     const audio = new Audio();
     audio.preload = 'metadata';
-    audio.crossOrigin = 'anonymous';
     audio.volume = Math.max(0, Math.min(1, this.volume / 100));
     audio.muted = this.muted;
     audio.playbackRate = this.rate;
