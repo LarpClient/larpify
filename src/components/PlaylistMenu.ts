@@ -1,4 +1,4 @@
-import { Copy, Folder, FolderMinus, ListEnd, Pin, Play, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Folder, FolderMinus, ListEnd, Pin, Play, Trash2 } from 'lucide-react';
 import { openMenuFromEvent, type MenuItem } from './Menu';
 import { useLibrary } from '@/stores/library';
 import { usePlayer } from '@/player/store';
@@ -34,6 +34,8 @@ export function openPlaylistContextMenu(e: React.MouseEvent, playlist: Playlist,
 
   const folders = useSettings.getState().playlistFolders ?? [];
   const currentFolder = folders.find((f) => f.playlistIds.includes(playlist.id));
+  const playlists = useLibrary.getState().playlists;
+  const plIdx = playlists.findIndex((p) => p.id === playlist.id);
 
   items.push(
     {
@@ -42,6 +44,20 @@ export function openPlaylistContextMenu(e: React.MouseEvent, playlist: Playlist,
       divider: items.length > 0,
       onClick: () => useSettings.getState().togglePinPlaylist(playlist.id),
     },
+    ...(plIdx > 0
+      ? [{
+          label: t('sidebar.moveUp'),
+          icon: ArrowUp,
+          onClick: () => useLibrary.getState().shiftPlaylist(playlist.id, -1),
+        }]
+      : []),
+    ...(plIdx >= 0 && plIdx < playlists.length - 1
+      ? [{
+          label: t('sidebar.moveDown'),
+          icon: ArrowDown,
+          onClick: () => useLibrary.getState().shiftPlaylist(playlist.id, 1),
+        }]
+      : []),
     {
       label: t('playlist.duplicate'),
       icon: Copy,

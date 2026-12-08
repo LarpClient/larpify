@@ -69,6 +69,8 @@ interface LibraryState {
   deduplicatePlaylist: (id: string) => number;
   updatePlaylist: (id: string, patch: Partial<Pick<Playlist, 'name' | 'description' | 'coverUrl'>>) => void;
   deletePlaylist: (id: string) => void;
+  movePlaylist: (fromId: string, toId: string) => void;
+  shiftPlaylist: (id: string, delta: -1 | 1) => void;
   addToPlaylist: (id: string, tracks: Track[]) => number;
   insertIntoPlaylist: (id: string, track: Track, index: number) => void;
   removeFromPlaylist: (id: string, index: number) => void;
@@ -243,6 +245,34 @@ export const useLibrary = create<LibraryState>()(
                 : st.playlistFolders,
             });
           }
+        },
+        movePlaylist: (fromId, toId) => {
+          if (fromId === toId) return;
+          const list = get().playlists.slice();
+          const from = list.findIndex((p) => p.id === fromId);
+          const to = list.findIndex((p) => p.id === toId);
+          if (from < 0 || to < 0) return;
+          const [item] = list.splice(from, 1);
+          list.splice(to, 0, item);
+          set({ playlists: list });
+
+          // Keep pinned order in sync when both playlists are pinned.
+          const st = useSettings.getState();
+          const pFrom = st.pinnedPlaylistIds.indexOf(fromId);
+          const pTo = st.pinnedPlaylistIds.indexOf(toId);
+          if (pFrom >= 0 && pTo >= 0) {
+            const nextPinned = st.pinnedPlaylistIds.slice();
+            const [pItem] = nextPinned.splice(pFrom, 1);
+            nextPinned.splice(pTo, 0, pItem);
+            st.set({ pinnedPlaylistIds: nextPinned });
+          }
+        },
+        shiftPlaylist: (id, delta) => {
+          const list = get().playlists;
+          const idx = list.findIndex((p) => p.id === id);
+          const target = idx + delta;
+          if (idx < 0 || target < 0 || target >= list.length) return;
+          get().movePlaylist(id, list[target].id);
         },
         addToPlaylist: (id, tracks) => {
           let added = 0;

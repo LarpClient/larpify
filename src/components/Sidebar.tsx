@@ -18,6 +18,8 @@ import { useMediaQuery } from '@/lib/hooks';
 import { useUi } from '@/stores/ui';
 import type { Track } from '@/core/types';
 
+const PLAYLIST_DRAG_MIME = 'application/x-larpify-playlist-id';
+
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   cn(
     'nav-link flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
@@ -55,6 +57,7 @@ function SidebarInner() {
 
   const [filter, setFilter] = useState('');
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [reorderTarget, setReorderTarget] = useState<string | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [folderName, setFolderName] = useState('');
 
@@ -236,23 +239,52 @@ function SidebarInner() {
             const renderPlaylistRow = (p: (typeof sortedPlaylists)[number], nested = false) => {
               const pinned = pinnedIds.includes(p.id);
               const isDrop = dropTarget === p.id;
+              const isReorderDrop = reorderTarget === p.id;
+              const canDragPlaylist = !collapsed && !filter.trim();
               return (
                 <div
                   key={p.id}
+                  draggable={canDragPlaylist}
+                  onDragStart={(e) => {
+                    if (!canDragPlaylist) return;
+                    e.dataTransfer.setData(PLAYLIST_DRAG_MIME, p.id);
+                    e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragEnd={() => {
+                    setReorderTarget(null);
+                    setDropTarget(null);
+                  }}
                   onContextMenu={(e) => openPlaylistContextMenu(e, p, t)}
                   onDragOver={(e) => {
-                    if (e.dataTransfer.types.includes(TRACK_DRAG_MIME)) {
+                    if (e.dataTransfer.types.includes(PLAYLIST_DRAG_MIME)) {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (reorderTarget !== p.id) setReorderTarget(p.id);
+                    } else if (e.dataTransfer.types.includes(TRACK_DRAG_MIME)) {
                       e.preventDefault();
                       e.dataTransfer.dropEffect = 'copy';
                       if (dropTarget !== p.id) setDropTarget(p.id);
                     }
                   }}
-                  onDragLeave={() => { if (dropTarget === p.id) setDropTarget(null); }}
-                  onDrop={(e) => handleDropTracks(p.id, p.name, e)}
+                  onDragLeave={() => {
+                    if (dropTarget === p.id) setDropTarget(null);
+                    if (reorderTarget === p.id) setReorderTarget(null);
+                  }}
+                  onDrop={(e) => {
+                    const fromId = e.dataTransfer.getData(PLAYLIST_DRAG_MIME);
+                    if (fromId) {
+                      e.preventDefault();
+                      setReorderTarget(null);
+                      useLibrary.getState().movePlaylist(fromId, p.id);
+                      return;
+                    }
+                    handleDropTracks(p.id, p.name, e);
+                  }}
                   className={cn(
                     'group relative rounded-lg transition-shadow',
                     nested && !collapsed && 'pl-3',
                     isDrop && 'ring-2 ring-[var(--accent)] bg-[var(--surface-hover)]',
+                    isReorderDrop && 'border-t-2 border-[var(--accent)]',
                   )}
                 >
                   <NavLink

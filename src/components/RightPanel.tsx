@@ -9,7 +9,7 @@ import { QueueList } from './QueueList';
 import { LyricsView } from './LyricsView';
 import { VideoSlot } from './VideoHost';
 import { Artwork } from './Artwork';
-import { ArtistLinks } from './TrackRow';
+import { ArtistLinks, bandcampAlbumHref } from './TrackRow';
 import { cn } from '@/lib/utils';
 import { useDominantColor, useMediaQuery } from '@/lib/hooks';
 
@@ -98,6 +98,8 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
                   <ArtistLinks track={track} className="text-[var(--fg-muted)]" />
                   {track.album?.id ? (
                     <Link to={`/album/${track.album.id}`} className="mt-1 block truncate text-sm text-[var(--fg-subtle)] hover:underline">{track.album.name}</Link>
+                  ) : track.album?.name && bandcampAlbumHref(track) ? (
+                    <Link to={bandcampAlbumHref(track)!} state={{ pasted: Date.now() }} className="mt-1 block truncate text-sm text-[var(--fg-subtle)] hover:underline">{track.album.name}</Link>
                   ) : track.album?.name ? (
                     <div className="mt-1 truncate text-sm text-[var(--fg-subtle)]">{track.album.name}</div>
                   ) : null}

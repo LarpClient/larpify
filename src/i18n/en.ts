@@ -591,6 +591,8 @@ export const en = {
   'sidebar.folderPlaceholder': 'Folder name (e.g. Rap, Gym)…',
   'sidebar.moveToFolder': 'Move to folder: {name}',
   'sidebar.removeFromFolder': 'Remove from folder',
+  'sidebar.moveUp': 'Move up',
+  'sidebar.moveDown': 'Move down',
   'settings.sourceBadges': 'Source & format badges',
   'settings.sourceBadgesHint': 'Show colored Spotify, YouTube, SoundCloud, Bandcamp and FLAC badges next to track titles.',
   'gui.tab.colors': 'Colors',

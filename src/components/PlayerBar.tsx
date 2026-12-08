@@ -8,7 +8,7 @@ import { useUi } from '@/stores/ui';
 import { useSettings } from '@/stores/settings';
 import { useT } from '@/i18n';
 import { Artwork } from './Artwork';
-import { ArtistLinks } from './TrackRow';
+import { ArtistLinks, bandcampAlbumHref } from './TrackRow';
 import { ProgressBar, TransportControls, VolumeControl } from './PlayerControls';
 import { cn } from '@/lib/utils';
 import { useDominantColor, useMediaQuery } from '@/lib/hooks';
@@ -85,7 +85,11 @@ function PlayerBarInner() {
             <div key={`info-${track.id}`} className="cozy-swap cozy-swap-late min-w-0">
               <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
                 <span className="truncate">
-                  {track.album?.id ? <Link to={`/album/${track.album.id}`} className="hover:underline">{track.title}</Link> : track.title}
+                  {track.album?.id ? (
+                    <Link to={`/album/${track.album.id}`} className="hover:underline">{track.title}</Link>
+                  ) : bandcampAlbumHref(track) ? (
+                    <Link to={bandcampAlbumHref(track)!} state={{ pasted: Date.now() }} className="hover:underline">{track.title}</Link>
+                  ) : track.title}
                 </span>
                 {showSourceBadges && (() => {
                   const badge = track.format ?? (track.source.kind === 'spotify' || track.provider === 'spotify' ? 'Spotify' : undefined);

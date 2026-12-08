@@ -19,7 +19,13 @@ const ROW_HEIGHT = 56;
 const VIRTUALIZE_THRESHOLD = 80;
 const OVERSCAN = 12;
 
+export function bandcampAlbumHref(track: Track): string | null {
+  if (track.source.kind !== 'bandcamp' || !track.source.pageUrl) return null;
+  return `/search?q=${encodeURIComponent(track.source.pageUrl)}`;
+}
+
 export function ArtistLinks({ track, className }: { track: Track; className?: string }) {
+  const bcHref = bandcampAlbumHref(track);
   return (
     <span className={cn('truncate', className)}>
       {track.artists.map((a, i) => (
@@ -27,6 +33,10 @@ export function ArtistLinks({ track, className }: { track: Track; className?: st
           {i > 0 && ', '}
           {a.id && (track.provider === 'ytmusic' || track.provider === 'spotify' || track.provider === 'local') ? (
             <Link to={`/artist/${a.id}`} state={{ name: a.name }} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">
+              {a.name}
+            </Link>
+          ) : bcHref ? (
+            <Link to={bcHref} state={{ pasted: Date.now() }} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">
               {a.name}
             </Link>
           ) : (
@@ -145,6 +155,8 @@ export const TrackRow = memo(function TrackRow({
         <div className="hidden min-w-0 truncate text-sm text-[var(--fg-muted)] md:block">
           {meta ?? (track.album?.id ? (
             <Link to={`/album/${track.album.id}`} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">{track.album.name}</Link>
+          ) : track.album?.name && bandcampAlbumHref(track) ? (
+            <Link to={bandcampAlbumHref(track)!} state={{ pasted: Date.now() }} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">{track.album.name}</Link>
           ) : track.album?.name)}
         </div>
       )}
