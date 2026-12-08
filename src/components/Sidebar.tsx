@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Home, Search, Library, Heart, History, BarChart3, Import, HardDrive, Settings, Plus, LogIn, Pin, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { Home, Search, Library, Heart, History, BarChart3, Import, HardDrive, Settings, Plus, LogIn, Pin, PanelLeftClose, PanelLeftOpen, X, Folder, FolderPlus, ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { Logo, LogoMark } from '@/brand/Logo';
 import { useT } from '@/i18n';
 import { useLibrary } from '@/stores/library';
@@ -13,7 +13,7 @@ import { Equalizer } from './Equalizer';
 import { VideoSlot } from './VideoHost';
 import { TRACK_DRAG_MIME } from './TrackRow';
 import { openPlaylistContextMenu } from './PlaylistMenu';
-import { cn } from '@/lib/utils';
+import { cn, uid } from '@/lib/utils';
 import { useMediaQuery } from '@/lib/hooks';
 import { useUi } from '@/stores/ui';
 import type { Track } from '@/core/types';
@@ -49,11 +49,14 @@ function SidebarInner() {
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
   const loadedEngine = useLoadedEngine((s) => s.kind);
   const pinnedIds = useSettings((s) => s.pinnedPlaylistIds);
+  const playlistFolders = useSettings((s) => s.playlistFolders ?? []);
   const togglePin = useSettings((s) => s.togglePinPlaylist);
   const setSettings = useSettings((s) => s.set);
 
   const [filter, setFilter] = useState('');
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [folderName, setFolderName] = useState('');
 
   const sortedPlaylists = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -138,15 +141,53 @@ function SidebarInner() {
       <div className={cn('card sidebar-scope flex min-h-0 flex-1 flex-col', collapsed ? 'p-2' : 'p-3')}>
         <div className={cn('mb-2 flex items-center', collapsed ? 'justify-center' : 'justify-between px-3')}>
           {!collapsed && <span className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('nav.playlists')}</span>}
-          <button
-            aria-label={t('nav.newPlaylist')}
-            title={t('nav.newPlaylist')}
-            onClick={() => useUi.getState().setNewPlaylistOpen(true)}
-            className="btn-ghost p-1"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-0.5">
+            {!collapsed && (
+              <button
+                type="button"
+                aria-label={t('sidebar.newFolder')}
+                title={t('sidebar.newFolder')}
+                onClick={() => setCreatingFolder((v) => !v)}
+                className="btn-ghost p-1"
+              >
+                <FolderPlus className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              aria-label={t('nav.newPlaylist')}
+              title={t('nav.newPlaylist')}
+              onClick={() => useUi.getState().setNewPlaylistOpen(true)}
+              className="btn-ghost p-1"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
         </div>
+
+        {!collapsed && creatingFolder && (
+          <form
+            className="mb-2 flex gap-1 px-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = folderName.trim();
+              if (!name) return;
+              setSettings({
+                playlistFolders: [...playlistFolders, { id: uid(), name, playlistIds: [], collapsed: false }],
+              });
+              setFolderName('');
+              setCreatingFolder(false);
+            }}
+          >
+            <input
+              autoFocus
+              value={folderName}
+              onChange={(e) => setFolderName(e.target.value)}
+              placeholder={t('sidebar.folderPlaceholder')}
+              className="input !rounded-lg !py-1 !px-2 text-xs"
+            />
+            <button type="submit" className="btn-accent shrink-0 px-2.5 py-1 text-xs">OK</button>
+          </form>
+        )}
 
         {!collapsed && playlists.length > 3 && (
           <div className="relative mb-2 px-1">
@@ -191,57 +232,111 @@ function SidebarInner() {
               )}
             </NavLink>
           </div>
-          {sortedPlaylists.map((p) => {
-            const pinned = pinnedIds.includes(p.id);
-            const isDrop = dropTarget === p.id;
-            return (
-              <div
-                key={p.id}
-                onContextMenu={(e) => openPlaylistContextMenu(e, p, t)}
-                onDragOver={(e) => {
-                  if (e.dataTransfer.types.includes(TRACK_DRAG_MIME)) {
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = 'copy';
-                    if (dropTarget !== p.id) setDropTarget(p.id);
-                  }
-                }}
-                onDragLeave={() => { if (dropTarget === p.id) setDropTarget(null); }}
-                onDrop={(e) => handleDropTracks(p.id, p.name, e)}
-                className={cn('group relative rounded-lg transition-shadow', isDrop && 'ring-2 ring-[var(--accent)] bg-[var(--surface-hover)]')}
-              >
-                <NavLink
-                  to={`/playlist/${p.id}`}
-                  title={collapsed ? `${p.name} (${p.tracks.length})` : undefined}
-                  className={({ isActive }) => cn('flex items-center gap-3 rounded-lg p-1.5 transition-colors', collapsed && 'justify-center', isActive ? 'bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]')}
-                >
-                  <Artwork src={p.coverUrl ?? p.tracks[0]?.artwork} kind="playlist" size={120} className="h-10 w-10 shrink-0" rounded="rounded-md" />
-                  {!collapsed && (
-                    <>
-                      <div className="min-w-0 flex-1">
-                        <div className={cn('flex items-center gap-1 truncate text-sm font-medium', contextLabel === p.name && 'accent-text')}>
-                          {pinned && <Pin className="h-3 w-3 shrink-0 accent-text" />}
-                          <span className="truncate">{p.name}</span>
-                        </div>
-                        <div className="text-xs text-[var(--fg-muted)]">{t('common.songs', { n: p.tracks.length })}</div>
-                      </div>
-                      {contextLabel === p.name && playing && <Equalizer className="mr-1 group-hover:hidden" />}
-                    </>
+          {(() => {
+            const renderPlaylistRow = (p: (typeof sortedPlaylists)[number], nested = false) => {
+              const pinned = pinnedIds.includes(p.id);
+              const isDrop = dropTarget === p.id;
+              return (
+                <div
+                  key={p.id}
+                  onContextMenu={(e) => openPlaylistContextMenu(e, p, t)}
+                  onDragOver={(e) => {
+                    if (e.dataTransfer.types.includes(TRACK_DRAG_MIME)) {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'copy';
+                      if (dropTarget !== p.id) setDropTarget(p.id);
+                    }
+                  }}
+                  onDragLeave={() => { if (dropTarget === p.id) setDropTarget(null); }}
+                  onDrop={(e) => handleDropTracks(p.id, p.name, e)}
+                  className={cn(
+                    'group relative rounded-lg transition-shadow',
+                    nested && !collapsed && 'pl-3',
+                    isDrop && 'ring-2 ring-[var(--accent)] bg-[var(--surface-hover)]',
                   )}
-                </NavLink>
-                {!collapsed && (
-                  <button
-                    type="button"
-                    aria-label={pinned ? t('sidebar.unpin') : t('sidebar.pin')}
-                    title={pinned ? t('sidebar.unpin') : t('sidebar.pin')}
-                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); togglePin(p.id); }}
-                    className={cn('btn-ghost absolute right-1.5 top-1/2 -translate-y-1/2 p-1 opacity-0 transition-opacity group-hover:opacity-100', pinned && 'accent-text')}
+                >
+                  <NavLink
+                    to={`/playlist/${p.id}`}
+                    title={collapsed ? `${p.name} (${p.tracks.length})` : undefined}
+                    className={({ isActive }) => cn('flex items-center gap-3 rounded-lg p-1.5 transition-colors', collapsed && 'justify-center', isActive ? 'bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]')}
                   >
-                    <Pin className="h-3.5 w-3.5" fill={pinned ? 'currentColor' : 'none'} />
-                  </button>
-                )}
-              </div>
+                    <Artwork src={p.coverUrl ?? p.tracks[0]?.artwork} kind="playlist" size={120} className="h-10 w-10 shrink-0" rounded="rounded-md" />
+                    {!collapsed && (
+                      <>
+                        <div className="min-w-0 flex-1">
+                          <div className={cn('flex items-center gap-1 truncate text-sm font-medium', contextLabel === p.name && 'accent-text')}>
+                            {pinned && <Pin className="h-3 w-3 shrink-0 accent-text" />}
+                            <span className="truncate">{p.name}</span>
+                          </div>
+                          <div className="text-xs text-[var(--fg-muted)]">{t('common.songs', { n: p.tracks.length })}</div>
+                        </div>
+                        {contextLabel === p.name && playing && <Equalizer className="mr-1 group-hover:hidden" />}
+                      </>
+                    )}
+                  </NavLink>
+                  {!collapsed && (
+                    <button
+                      type="button"
+                      aria-label={pinned ? t('sidebar.unpin') : t('sidebar.pin')}
+                      title={pinned ? t('sidebar.unpin') : t('sidebar.pin')}
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); togglePin(p.id); }}
+                      className={cn('btn-ghost absolute right-1.5 top-1/2 -translate-y-1/2 p-1 opacity-0 transition-opacity group-hover:opacity-100', pinned && 'accent-text')}
+                    >
+                      <Pin className="h-3.5 w-3.5" fill={pinned ? 'currentColor' : 'none'} />
+                    </button>
+                  )}
+                </div>
+              );
+            };
+
+            const assignedIds = new Set<string>();
+            if (!collapsed && !filter.trim()) {
+              for (const f of playlistFolders) for (const pid of f.playlistIds) assignedIds.add(pid);
+            }
+            const ungrouped = sortedPlaylists.filter((p) => !assignedIds.has(p.id));
+
+            return (
+              <>
+                {!collapsed && !filter.trim() && playlistFolders.map((folder) => {
+                  const items = sortedPlaylists.filter((p) => folder.playlistIds.includes(p.id));
+                  const isCollapsed = !!folder.collapsed;
+                  return (
+                    <div key={folder.id} className="space-y-0.5">
+                      <div className="group flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--fg-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSettings({
+                              playlistFolders: playlistFolders.map((f) => (f.id === folder.id ? { ...f, collapsed: !f.collapsed } : f)),
+                            });
+                          }}
+                          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                        >
+                          {isCollapsed ? <ChevronRight className="h-3.5 w-3.5 shrink-0" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
+                          <Folder className="h-3.5 w-3.5 shrink-0 accent-text" />
+                          <span className="truncate">{folder.name}</span>
+                          <span className="text-[10px] text-[var(--fg-subtle)]">({items.length})</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={t('common.delete')}
+                          title={t('common.delete')}
+                          onClick={() => {
+                            setSettings({ playlistFolders: playlistFolders.filter((f) => f.id !== folder.id) });
+                          }}
+                          className="btn-ghost p-0.5 opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-100"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                      {!isCollapsed && items.map((p) => renderPlaylistRow(p, true))}
+                    </div>
+                  );
+                })}
+                {ungrouped.map((p) => renderPlaylistRow(p, false))}
+              </>
             );
-          })}
+          })()}
         </div>
 
         <div className="mt-2 border-t border-[var(--border)] pt-2">

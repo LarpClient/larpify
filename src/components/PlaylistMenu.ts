@@ -1,4 +1,4 @@
-import { Copy, ListEnd, Pin, Play, Trash2 } from 'lucide-react';
+import { Copy, Folder, FolderMinus, ListEnd, Pin, Play, Trash2 } from 'lucide-react';
 import { openMenuFromEvent, type MenuItem } from './Menu';
 import { useLibrary } from '@/stores/library';
 import { usePlayer } from '@/player/store';
@@ -32,6 +32,9 @@ export function openPlaylistContextMenu(e: React.MouseEvent, playlist: Playlist,
     );
   }
 
+  const folders = useSettings.getState().playlistFolders ?? [];
+  const currentFolder = folders.find((f) => f.playlistIds.includes(playlist.id));
+
   items.push(
     {
       label: pinned ? t('sidebar.unpin') : t('sidebar.pin'),
@@ -47,14 +50,48 @@ export function openPlaylistContextMenu(e: React.MouseEvent, playlist: Playlist,
         if (copy) useUi.getState().toast(t('playlist.duplicated', { name: copy.name }), 'success');
       },
     },
-    {
-      label: t('common.delete'),
-      icon: Trash2,
-      danger: true,
-      divider: true,
-      onClick: () => useUi.getState().confirmDeletePlaylist({ id: playlist.id, name: playlist.name }),
-    },
   );
+
+  if (folders.length > 0) {
+    folders.forEach((folder, idx) => {
+      if (folder.id === currentFolder?.id) return;
+      items.push({
+        label: t('sidebar.moveToFolder', { name: folder.name }),
+        icon: Folder,
+        divider: idx === 0,
+        onClick: () => {
+          const next = folders.map((f) => ({
+            ...f,
+            playlistIds: f.id === folder.id
+              ? [...new Set([...f.playlistIds, playlist.id])]
+              : f.playlistIds.filter((id) => id !== playlist.id),
+          }));
+          useSettings.getState().set({ playlistFolders: next });
+        },
+      });
+    });
+    if (currentFolder) {
+      items.push({
+        label: t('sidebar.removeFromFolder'),
+        icon: FolderMinus,
+        onClick: () => {
+          const next = folders.map((f) => ({
+            ...f,
+            playlistIds: f.playlistIds.filter((id) => id !== playlist.id),
+          }));
+          useSettings.getState().set({ playlistFolders: next });
+        },
+      });
+    }
+  }
+
+  items.push({
+    label: t('common.delete'),
+    icon: Trash2,
+    danger: true,
+    divider: true,
+    onClick: () => useUi.getState().confirmDeletePlaylist({ id: playlist.id, name: playlist.name }),
+  });
 
   openMenuFromEvent(e, items);
 }

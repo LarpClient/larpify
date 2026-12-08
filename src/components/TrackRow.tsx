@@ -70,6 +70,15 @@ export const TrackRow = memo(function TrackRow({
       draggable={!!onDragTracks}
       onDragStart={onDragTracks}
       onClick={onSelect}
+      onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
+      onAuxClick={(e) => {
+        if (e.button === 1) {
+          e.preventDefault();
+          e.stopPropagation();
+          usePlayer.getState().playNext([track]);
+          useUi.getState().toast(t('track.addedNext', { title: track.title }), 'info');
+        }
+      }}
       onDoubleClick={onPlay}
       onKeyDown={(e) => e.key === 'Enter' && onPlay()}
       onContextMenu={(e) => {

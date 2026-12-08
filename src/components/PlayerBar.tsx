@@ -40,8 +40,13 @@ function PlayerBarInner() {
   const setMiniMode = useUi((s) => s.setMiniMode);
   const isTopBar = useSettings((s) => (s.guiLayout?.customized ? s.guiLayout.playerPosition === 'top' : s.layout === 'topbar'));
   const showPlayerArt = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerArt !== false);
-  const showPlayerExtras = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerExtras !== false);
+  const showPlayerLike = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerLike !== false);
+  const showPlayerSpeed = useSettings((s) => !s.guiLayout?.customized || (s.guiLayout.showPlayerSpeed ?? s.guiLayout.showPlayerExtras ?? true) !== false);
+  const showPlayerSleep = useSettings((s) => !s.guiLayout?.customized || (s.guiLayout.showPlayerSleep ?? s.guiLayout.showPlayerExtras ?? true) !== false);
+  const showPlayerPanels = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerPanels !== false);
   const showPlayerVolume = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerVolume !== false);
+  const showPlayerMini = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerMini !== false);
+  const showPlayerFullscreen = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerFullscreen !== false);
   const [popover, setPopover] = useState<'speed' | 'sleep' | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [sleepNow, setSleepNow] = useState(() => Date.now());
@@ -96,9 +101,11 @@ function PlayerBarInner() {
               </div>
               <ArtistLinks track={track} className="block text-xs text-[var(--fg-muted)]" />
             </div>
-            <button aria-label={liked ? t('common.unlike') : t('common.like')} onClick={() => toggleLike(track)} className={cn('btn-ghost p-2', liked && 'accent-text')}>
-              <LikeHeart liked={liked} className="h-4 w-4" />
-            </button>
+            {showPlayerLike && (
+              <button aria-label={liked ? t('common.unlike') : t('common.like')} onClick={() => toggleLike(track)} className={cn('btn-ghost p-2', liked && 'accent-text')}>
+                <LikeHeart liked={liked} className="h-4 w-4" />
+              </button>
+            )}
           </>
         ) : (
           <span className="text-sm text-[var(--fg-subtle)]">{t('player.nothing')}</span>
@@ -109,29 +116,29 @@ function PlayerBarInner() {
         <ProgressBar className="max-w-2xl" />
       </div>
       <div ref={popRef} className="player-sec-tools relative flex items-center justify-end gap-0.5">
-        {showPlayerExtras && (
-          <>
-            <button
-              type="button"
-              aria-label={t('player.speed')}
-              title={t('player.speed')}
-              onClick={() => setPopover((p) => (p === 'speed' ? null : 'speed'))}
-              className={cn('btn-ghost hidden items-center gap-0.5 px-2 py-1.5 text-xs font-semibold tabular-nums xl:flex', playbackRate !== 1 && 'accent-text')}
-            >
-              {playbackRate === 1 ? <Gauge className="h-4 w-4" /> : `${playbackRate}×`}
-            </button>
-            <button
-              type="button"
-              aria-label={t('player.sleepTimer')}
-              title={t('player.sleepTimer')}
-              onClick={() => setPopover((p) => (p === 'sleep' ? null : 'sleep'))}
-              className={cn('btn-ghost relative hidden items-center gap-1 p-2 xl:flex', sleepActive && 'accent-text')}
-            >
-              <Moon className="h-4 w-4" />
-              {sleepRemainingMin !== null && <span className="text-[10px] font-semibold tabular-nums">{sleepRemainingMin}m</span>}
-              {sleepActive && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent)]" />}
-            </button>
-          </>
+        {showPlayerSpeed && (
+          <button
+            type="button"
+            aria-label={t('player.speed')}
+            title={t('player.speed')}
+            onClick={() => setPopover((p) => (p === 'speed' ? null : 'speed'))}
+            className={cn('btn-ghost hidden items-center gap-0.5 px-2 py-1.5 text-xs font-semibold tabular-nums xl:flex', playbackRate !== 1 && 'accent-text')}
+          >
+            {playbackRate === 1 ? <Gauge className="h-4 w-4" /> : `${playbackRate}×`}
+          </button>
+        )}
+        {showPlayerSleep && (
+          <button
+            type="button"
+            aria-label={t('player.sleepTimer')}
+            title={t('player.sleepTimer')}
+            onClick={() => setPopover((p) => (p === 'sleep' ? null : 'sleep'))}
+            className={cn('btn-ghost relative hidden items-center gap-1 p-2 xl:flex', sleepActive && 'accent-text')}
+          >
+            <Moon className="h-4 w-4" />
+            {sleepRemainingMin !== null && <span className="text-[10px] font-semibold tabular-nums">{sleepRemainingMin}m</span>}
+            {sleepActive && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent)]" />}
+          </button>
         )}
 
         {popover === 'speed' && (
@@ -171,16 +178,22 @@ function PlayerBarInner() {
           </div>
         )}
 
-        <PanelButton active={rightPanel === 'nowPlaying'} onClick={() => toggleRightPanel('nowPlaying')} label={t('queue.nowPlaying')} icon={Disc3} wideOnly />
-        <PanelButton active={rightPanel === 'lyrics'} onClick={() => openPanel('lyrics')} label={t('common.lyrics')} icon={MicVocal} />
-        <PanelButton active={rightPanel === 'queue'} onClick={() => openPanel('queue')} label={t('common.queue')} icon={ListMusic} />
+        {showPlayerPanels && (
+          <>
+            <PanelButton active={rightPanel === 'nowPlaying'} onClick={() => toggleRightPanel('nowPlaying')} label={t('queue.nowPlaying')} icon={Disc3} wideOnly />
+            <PanelButton active={rightPanel === 'lyrics'} onClick={() => openPanel('lyrics')} label={t('common.lyrics')} icon={MicVocal} />
+            <PanelButton active={rightPanel === 'queue'} onClick={() => openPanel('queue')} label={t('common.queue')} icon={ListMusic} />
+          </>
+        )}
         {showPlayerVolume && <VolumeControl className="ml-1 hidden md:flex [&_.range]:w-16 lg:[&_.range]:w-24" />}
-        {isTauri() && (
+        {isTauri() && showPlayerMini && (
           <button aria-label={t('player.miniMode')} title={t('player.miniMode')} onClick={() => setMiniMode(true)} className="btn-ghost p-2">
             <PictureInPicture2 className="h-4 w-4" />
           </button>
         )}
-        <button aria-label={t('common.fullscreen')} title={t('common.fullscreen')} onClick={() => setFullscreen(true)} className="btn-ghost p-2"><Maximize2 className="h-4 w-4" /></button>
+        {showPlayerFullscreen && (
+          <button aria-label={t('common.fullscreen')} title={t('common.fullscreen')} onClick={() => setFullscreen(true)} className="btn-ghost p-2"><Maximize2 className="h-4 w-4" /></button>
+        )}
       </div>
     </footer>
   );

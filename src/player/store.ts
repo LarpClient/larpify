@@ -19,11 +19,29 @@ import { idbStorage } from '@/lib/idbStorage';
 
 export const engine = new MultiEngine();
 
-/** Perceptual (quadratic) volume mapping so 0–30% offers fine quiet control. */
-export function toEngineVolume(uiVol: number): number {
+const SOURCE_GAIN: Record<Track['source']['kind'], number> = {
+  spotify: 0.78,
+  local: 0.80,
+  bandcamp: 0.92,
+  youtube: 0.96,
+  soundcloud: 1.0,
+};
+
+/**
+ * Perceptual (quadratic) volume mapping so 0–30% offers fine quiet control.
+ * When `normalize` is true, applies per-source loudness compensation so hot-mastered
+ * Spotify/FLAC tracks and quieter YouTube/SoundCloud uploads play at an even level.
+ */
+export function toEngineVolume(
+  uiVol: number,
+  sourceKind?: Track['source']['kind'],
+  normalize = false,
+): number {
   const clamped = Math.max(0, Math.min(100, uiVol));
   if (clamped === 0) return 0;
-  return Math.max(1, Math.round(Math.pow(clamped / 100, 2) * 100));
+  const perceptual = Math.pow(clamped / 100, 2) * 100;
+  const gain = normalize && sourceKind ? (SOURCE_GAIN[sourceKind] ?? 1) : 1;
+  return Math.max(1, Math.min(100, Math.round(perceptual * gain)));
 }
 
 export type SleepTimer = { mode: 'off' } | { mode: 'track' } | { mode: 'time'; endsAt: number };
@@ -150,13 +168,16 @@ export const usePlayer = create<PlayerState>()(
                   q[get().index] = { ...track, source: spSource };
                   set({ queue: q });
                   engine.load(spSource, { autoplay, startSec });
+                  engine.setVolume(toEngineVolume(get().volume, spSource.kind, useSettings.getState().volumeNormalization));
                 } else {
                   engine.load(track.source, { autoplay, startSec });
+                  engine.setVolume(toEngineVolume(get().volume, track.source.kind, useSettings.getState().volumeNormalization));
                   engine.setPlaybackRate(get().playbackRate);
                 }
               } catch {
                 if (get().current()?.id === track.id) {
                   engine.load(track.source, { autoplay, startSec });
+                  engine.setVolume(toEngineVolume(get().volume, track.source.kind, useSettings.getState().volumeNormalization));
                   engine.setPlaybackRate(get().playbackRate);
                 }
               }
@@ -167,6 +188,7 @@ export const usePlayer = create<PlayerState>()(
         }
 
         engine.load(track.source, { autoplay, startSec });
+        engine.setVolume(toEngineVolume(get().volume, track.source.kind, useSettings.getState().volumeNormalization));
         engine.setPlaybackRate(get().playbackRate);
         void maybeExtendWithRadio();
       };
@@ -250,7 +272,7 @@ export const usePlayer = create<PlayerState>()(
           const cur = get();
           const nextMuted = volume === 0 ? cur.muted : false;
           if (volume === cur.volume && nextMuted === cur.muted) return;
-          engine.setVolume(toEngineVolume(volume));
+          engine.setVolume(toEngineVolume(volume, cur.current()?.source.kind, useSettings.getState().volumeNormalization));
           if (cur.muted && volume > 0) engine.setMuted(false);
           set({ volume, muted: nextMuted });
         },
@@ -322,10 +344,10 @@ export const usePlayer = create<PlayerState>()(
 
         _setReady: () => {
           set({ engineReady: true });
-          engine.setVolume(toEngineVolume(get().volume));
+          const cur = get().current();
+          engine.setVolume(toEngineVolume(get().volume, cur?.source.kind, useSettings.getState().volumeNormalization));
           engine.setMuted(get().muted);
           engine.setPlaybackRate(get().playbackRate);
-          const cur = get().current();
           // In Spotify mode a YouTube-sourced track is resolved to Spotify on play (loadIndex);
           // cueing it in the YouTube iframe here would pop up the video card for nothing.
           const resolvesToSpotify =
@@ -585,3 +607,12 @@ export function registerMediaKeys() {
     } catch { /* unsupported action */ }
   }
 }
+
+
+// Re-apply normalized engine volume immediately when the user toggles Volume Normalization in Settings.
+useSettings.subscribe((s, prev) => {
+  if (s.volumeNormalization !== prev.volumeNormalization) {
+    const p = usePlayer.getState();
+    engine.setVolume(toEngineVolume(p.volume, p.current()?.source.kind, s.volumeNormalization));
+  }
+});

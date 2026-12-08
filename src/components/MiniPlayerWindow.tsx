@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Maximize2, Heart, X } from 'lucide-react';
+import { Maximize2, Heart, X, Pin, PinOff, Play, Pause } from 'lucide-react';
 import { useUi } from '@/stores/ui';
 import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
@@ -17,6 +17,7 @@ import { artistNames, cn } from '@/lib/utils';
  */
 export function MiniPlayerWindow() {
   const mini = useUi((s) => s.miniMode);
+  const alwaysOnTop = useSettings((s) => s.miniPlayerAlwaysOnTop);
   const prevGeom = useRef<{ width: number; height: number; maximized: boolean } | null>(null);
 
   useEffect(() => {
@@ -36,7 +37,7 @@ export function MiniPlayerWindow() {
         if (maximized) await win.unmaximize().catch(() => {});
         await win.setMinSize(new LogicalSize(340, 360)).catch(() => {});
         await win.setSize(new LogicalSize(380, 390)).catch(() => {});
-        await win.setAlwaysOnTop(true).catch(() => {});
+        await win.setAlwaysOnTop(alwaysOnTop).catch(() => {});
       } else if (prevGeom.current) {
         const { width, height, maximized } = prevGeom.current;
         prevGeom.current = null;
@@ -47,7 +48,7 @@ export function MiniPlayerWindow() {
       }
     })();
     return () => { active = false; };
-  }, [mini]);
+  }, [mini, alwaysOnTop]);
 
   if (!mini) return null;
   return <MiniPlayerWindowInner />;
@@ -57,16 +58,59 @@ function MiniPlayerWindowInner() {
   const t = useT();
   const setMini = useUi((s) => s.setMiniMode);
   const track = usePlayer((s) => s.queue[s.index]);
+  const playing = usePlayer((s) => s.status === 'playing');
+  const togglePlay = usePlayer((s) => s.togglePlay);
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
+  const alwaysOnTop = useSettings((s) => s.miniPlayerAlwaysOnTop);
+  const opacity = useSettings((s) => s.miniPlayerOpacity);
+  const setSettings = useSettings((s) => s.set);
   const showVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider;
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
   const toggleLike = useLibrary((s) => s.toggleLike);
+  const clampedOpacity = Math.min(100, Math.max(40, opacity || 100));
 
   return (
-    <div className="fixed inset-0 z-[55] flex flex-col bg-[var(--bg)] text-[var(--fg)]">
-      <div data-tauri-drag-region className="flex h-8 shrink-0 items-center justify-between border-b border-[var(--border)] px-2.5 text-xs text-[var(--fg-muted)]">
-        <span data-tauri-drag-region className="font-display font-semibold text-[var(--fg)]">larpify<span className="text-[var(--logo-accent)]">.</span></span>
-        <div className="flex items-center gap-1">
+    <div
+      className="fixed inset-0 z-[55] flex flex-col bg-[var(--bg)] text-[var(--fg)] transition-opacity"
+      style={{ opacity: clampedOpacity / 100 }}
+    >
+      <div data-tauri-drag-region className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-2.5 text-xs text-[var(--fg-muted)]">
+        <div data-tauri-drag-region className="flex items-center gap-1.5">
+          <span data-tauri-drag-region className="font-display font-semibold text-[var(--fg)]">larpify<span className="text-[var(--logo-accent)]">.</span></span>
+          {track && (
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-label={playing ? t('common.pause') : t('common.play')}
+              title={playing ? t('common.pause') : t('common.play')}
+              className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)]"
+            >
+              {playing ? <Pause className="h-3 w-3" fill="currentColor" /> : <Play className="ml-0.5 h-3 w-3" fill="currentColor" />}
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <input
+            type="range"
+            min={40}
+            max={100}
+            step={5}
+            value={clampedOpacity}
+            onChange={(e) => setSettings({ miniPlayerOpacity: Number(e.target.value) })}
+            aria-label={t('player.miniOpacity')}
+            title={`${t('player.miniOpacity')}: ${clampedOpacity}%`}
+            className="range !w-14"
+            style={{ '--pct': `${((clampedOpacity - 40) / 60) * 100}%` } as React.CSSProperties}
+          />
+          <button
+            type="button"
+            onClick={() => setSettings({ miniPlayerAlwaysOnTop: !alwaysOnTop })}
+            aria-label={t('player.alwaysOnTop')}
+            title={t('player.alwaysOnTop')}
+            className={cn('btn-ghost p-1', alwaysOnTop && 'accent-text')}
+          >
+            {alwaysOnTop ? <Pin className="h-3.5 w-3.5" /> : <PinOff className="h-3.5 w-3.5" />}
+          </button>
           <button
             type="button"
             onClick={() => setMini(false)}

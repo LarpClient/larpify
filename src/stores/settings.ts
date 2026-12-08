@@ -9,6 +9,13 @@ import { DEFAULT_GLOBAL_HOTKEYS, type GlobalHotkeys, type HotkeyBinding } from '
 export type Theme = 'dark' | 'light' | 'system';
 export type ShuffleMode = 'smart' | 'true';
 
+export interface PlaylistFolder {
+  id: string;
+  name: string;
+  playlistIds: string[];
+  collapsed?: boolean;
+}
+
 export interface SettingsState {
   theme: Theme;
   colorTheme: ThemeId;
@@ -33,6 +40,14 @@ export interface SettingsState {
   sidebarCollapsed: boolean;
   showRemainingTime: boolean;
   pinnedPlaylistIds: string[];
+  playlistFolders: PlaylistFolder[];
+  customBackdropUrl: string;
+  customBackdropType: 'image' | 'video';
+  customBackdropBlur: number;
+  customBackdropDim: number;
+  miniPlayerAlwaysOnTop: boolean;
+  miniPlayerOpacity: number;
+  volumeNormalization: boolean;
   lyricsOffsets: Record<string, number>;
   discordRpc: boolean;
   discordClientId: string;
@@ -80,6 +95,14 @@ export const useSettings = create<SettingsState>()(
       sidebarCollapsed: false,
       showRemainingTime: false,
       pinnedPlaylistIds: [],
+      playlistFolders: [],
+      customBackdropUrl: '',
+      customBackdropType: 'image',
+      customBackdropBlur: 12,
+      customBackdropDim: 45,
+      miniPlayerAlwaysOnTop: true,
+      miniPlayerOpacity: 100,
+      volumeNormalization: false,
       lyricsOffsets: {},
       discordRpc: true,
       discordClientId: '',

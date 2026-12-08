@@ -3,10 +3,13 @@ import {
   DEFAULT_GUI_LAYOUT,
   GUI_LIMITS,
   GUI_PRESETS,
+  decodeHudCode,
+  encodeHudCode,
   moveGuiPanel,
   movePlayerSection,
   sanitizeGuiLayout,
 } from '@/theme/guiLayout';
+import { toEngineVolume } from '@/player/store';
 import { useSettings } from '@/stores/settings';
 
 describe('GUI layout config', () => {
@@ -74,5 +77,26 @@ describe('GUI layout config', () => {
       expect(cfg.panelOrder).toHaveLength(3);
       expect(cfg.playerSectionOrder).toHaveLength(3);
     }
+  });
+
+  it('round-trips HUD preset codes cleanly and rejects invalid strings', () => {
+    const code = encodeHudCode({ playerWidthPct: 78, playerHeight: 72, showPlayerSpeed: false });
+    expect(code.startsWith('LARPIFY-HUD:')).toBe(true);
+    const decoded = decodeHudCode(code);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.customized).toBe(true);
+    expect(decoded?.playerWidthPct).toBe(78);
+    expect(decoded?.playerHeight).toBe(72);
+    expect(decoded?.showPlayerSpeed).toBe(false);
+    expect(decodeHudCode('not-a-valid-code')).toBeNull();
+  });
+
+  it('applies per-source volume normalization when enabled', () => {
+    const raw = toEngineVolume(80, 'spotify', false);
+    const normSpotify = toEngineVolume(80, 'spotify', true);
+    const normSoundcloud = toEngineVolume(80, 'soundcloud', true);
+    expect(normSpotify).toBeLessThan(raw);
+    expect(normSoundcloud).toBeGreaterThan(normSpotify);
+    expect(toEngineVolume(0, 'spotify', true)).toBe(0);
   });
 });

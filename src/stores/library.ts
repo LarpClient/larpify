@@ -61,6 +61,8 @@ interface LibraryState {
   toggleLike: (track: Track) => boolean;
   /** Like (or unlike) many tracks at once; returns how many actually changed. */
   setLikedMany: (tracks: Track[], liked: boolean) => number;
+  moveLikedTrack: (from: number, to: number) => void;
+  deduplicateLiked: () => number;
   createPlaylist: (name: string, tracks?: Track[], extra?: Partial<Playlist>) => Playlist;
   duplicatePlaylist: (id: string, copySuffix?: string) => Playlist | null;
   deduplicatePlaylist: (id: string) => number;
@@ -174,6 +176,22 @@ export const useLibrary = create<LibraryState>()(
           }
           set(patch);
           return drop.size;
+        },
+        moveLikedTrack: (from, to) => {
+          const list = get().liked.slice();
+          if (from < 0 || to < 0 || from >= list.length || to >= list.length || from === to) return;
+          const [item] = list.splice(from, 1);
+          list.splice(to, 0, item);
+          set({ liked: list });
+        },
+        deduplicateLiked: () => {
+          const liked = get().liked;
+          const dupIndices = findDuplicateTrackIndices(liked.map((l) => l.track));
+          if (!dupIndices.length) return 0;
+          const drop = new Set(dupIndices);
+          const next = liked.filter((_, i) => !drop.has(i));
+          set({ liked: next, likedIds: buildLikedIds(next) });
+          return dupIndices.length;
         },
         createPlaylist: (name, tracks = [], extra = {}) => {
           const p: Playlist = { id: uid(), name: name.trim() || 'Playlist', tracks, createdAt: now(), updatedAt: now(), ...extra };

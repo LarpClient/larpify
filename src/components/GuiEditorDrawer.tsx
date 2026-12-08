@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +16,10 @@ import {
   Sparkles,
   Minus,
   Plus,
+  Copy,
+  Download,
+  Image as ImageIcon,
+  Trash2,
 } from 'lucide-react';
 import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
@@ -25,6 +29,8 @@ import {
   DEFAULT_GUI_LAYOUT,
   GUI_LIMITS,
   GUI_PRESETS,
+  decodeHudCode,
+  encodeHudCode,
   moveGuiPanel,
   movePlayerSection,
   sanitizeGuiLayout,
@@ -104,10 +110,17 @@ export function GuiEditorDrawer() {
   const setRightPanel = useUi((s) => s.setRightPanel);
   const rawGui = useSettings((s) => s.guiLayout);
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
+  const customBackdropUrl = useSettings((s) => s.customBackdropUrl);
+  const customBackdropBlur = useSettings((s) => s.customBackdropBlur);
+  const customBackdropDim = useSettings((s) => s.customBackdropDim);
   const setSettings = useSettings((s) => s.set);
   const t = useT();
   const [dockSide, setDockSide] = useState<'right' | 'left'>('right');
   const [tab, setTab] = useState<EditorTab>('hud');
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCode, setImportCode] = useState('');
+  const [backdropInput, setBackdropInput] = useState('');
+  const backdropFileRef = useRef<HTMLInputElement>(null);
 
   if (!open) return null;
 
@@ -339,18 +352,23 @@ export function GuiEditorDrawer() {
             <div className="space-y-2">
               <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.hudElements')}</span>
               <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium">{t('gui.showPlayerArt')}</span>
-                  <Toggle checked={cfg.showPlayerArt} onChange={(v) => update({ showPlayerArt: v })} label={t('gui.showPlayerArt')} />
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium">{t('gui.showPlayerExtras')}</span>
-                  <Toggle checked={cfg.showPlayerExtras} onChange={(v) => update({ showPlayerExtras: v })} label={t('gui.showPlayerExtras')} />
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium">{t('gui.showPlayerVolume')}</span>
-                  <Toggle checked={cfg.showPlayerVolume} onChange={(v) => update({ showPlayerVolume: v })} label={t('gui.showPlayerVolume')} />
-                </div>
+                {(
+                  [
+                    ['showPlayerArt', 'gui.showPlayerArt'],
+                    ['showPlayerLike', 'gui.showPlayerLike'],
+                    ['showPlayerSpeed', 'gui.showPlayerSpeed'],
+                    ['showPlayerSleep', 'gui.showPlayerSleep'],
+                    ['showPlayerPanels', 'gui.showPlayerPanels'],
+                    ['showPlayerVolume', 'gui.showPlayerVolume'],
+                    ['showPlayerMini', 'gui.showPlayerMini'],
+                    ['showPlayerFullscreen', 'gui.showPlayerFullscreen'],
+                  ] as const
+                ).map(([key, labelKey]) => (
+                  <div key={key} className="flex items-center justify-between text-xs">
+                    <span className="font-medium">{t(labelKey)}</span>
+                    <Toggle checked={cfg[key]} onChange={(v) => update({ [key]: v })} label={t(labelKey)} />
+                  </div>
+                ))}
               </div>
             </div>
           </>
@@ -431,12 +449,158 @@ export function GuiEditorDrawer() {
         )}
 
         {tab === 'style' && (
-          <div className="space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.styleSection')}</span>
-            {renderSlider('uiScale', t('gui.uiScale'), '%')}
-            {renderSlider('cardRadius', t('gui.cardRadius'), 'px')}
-            {renderSlider('cardWidth', t('gui.cardWidth'), 'px')}
-            {renderSlider('glassBlur', t('gui.glassBlur'), 'px')}
+          <div className="space-y-4">
+            <div className="space-y-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.styleSection')}</span>
+              {renderSlider('uiScale', t('gui.uiScale'), '%')}
+              {renderSlider('cardRadius', t('gui.cardRadius'), 'px')}
+              {renderSlider('cardWidth', t('gui.cardWidth'), 'px')}
+              {renderSlider('glassBlur', t('gui.glassBlur'), 'px')}
+            </div>
+
+            {/* Custom Lucid backdrop (image / GIF / video) */}
+            <div className="space-y-2.5 border-t border-[var(--border)] pt-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.backdropTitle')}</span>
+                {customBackdropUrl && (
+                  <button
+                    type="button"
+                    onClick={() => { setSettings({ customBackdropUrl: '' }); setBackdropInput(''); }}
+                    className="flex items-center gap-1 text-[11px] font-medium text-red-400 hover:underline"
+                  >
+                    <Trash2 className="h-3 w-3" /> {t('gui.backdropClear')}
+                  </button>
+                )}
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={backdropInput}
+                  onChange={(e) => setBackdropInput(e.target.value)}
+                  placeholder={t('gui.backdropPlaceholder')}
+                  className="input !py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const u = backdropInput.trim();
+                    if (!u) return;
+                    const isVideo = /\.(mp4|webm|ogg)(\?|#|$)/i.test(u);
+                    setSettings({ customBackdropUrl: u, customBackdropType: isVideo ? 'video' : 'image' });
+                  }}
+                  className="chip shrink-0 !px-2.5 !py-1.5 text-xs"
+                >
+                  OK
+                </button>
+              </div>
+              <input
+                ref={backdropFileRef}
+                type="file"
+                accept="image/*,video/mp4,video/webm"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  if (file.type.startsWith('video/')) {
+                    const objUrl = URL.createObjectURL(file);
+                    setSettings({ customBackdropUrl: objUrl, customBackdropType: 'video' });
+                  } else {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        setSettings({ customBackdropUrl: reader.result, customBackdropType: 'image' });
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => backdropFileRef.current?.click()}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"
+              >
+                <ImageIcon className="h-3.5 w-3.5" /> {t('gui.backdropPickFile')}
+              </button>
+              {customBackdropUrl && (
+                <div className="space-y-2.5 pt-1">
+                  <SliderRow
+                    label={t('gui.backdropBlur')}
+                    value={customBackdropBlur}
+                    min={0}
+                    max={40}
+                    step={2}
+                    unit="px"
+                    onChange={(v) => setSettings({ customBackdropBlur: v })}
+                  />
+                  <SliderRow
+                    label={t('gui.backdropDim')}
+                    value={customBackdropDim}
+                    min={0}
+                    max={85}
+                    step={5}
+                    unit="%"
+                    onChange={(v) => setSettings({ customBackdropDim: v })}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Export / Import HUD Preset Code */}
+            <div className="space-y-2 border-t border-[var(--border)] pt-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.shareTitle')}</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = encodeHudCode(cfg);
+                    void navigator.clipboard?.writeText(code).then(
+                      () => useUi.getState().toast(t('gui.codeCopied'), 'success'),
+                      () => { setImportCode(code); setImportOpen(true); },
+                    );
+                  }}
+                  className="chip flex items-center justify-center gap-1.5 !py-2 text-xs"
+                >
+                  <Copy className="h-3.5 w-3.5" /> {t('gui.copyCode')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportOpen((v) => !v)}
+                  className="chip flex items-center justify-center gap-1.5 !py-2 text-xs"
+                >
+                  <Download className="h-3.5 w-3.5" /> {t('gui.importCode')}
+                </button>
+              </div>
+              {importOpen && (
+                <div className="space-y-1.5 pt-1">
+                  <textarea
+                    rows={3}
+                    value={importCode}
+                    onChange={(e) => setImportCode(e.target.value)}
+                    placeholder="LARPIFY-HUD:..."
+                    className="input !py-2 font-mono text-[11px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const decoded = decodeHudCode(importCode);
+                      if (!decoded) {
+                        useUi.getState().toast(t('gui.codeInvalid'), 'error');
+                        return;
+                      }
+                      setSettings({ guiLayout: decoded });
+                      setImportCode('');
+                      setImportOpen(false);
+                      useUi.getState().toast(t('gui.codeApplied'), 'success');
+                    }}
+                    className="btn-accent w-full py-1.5 text-xs"
+                  >
+                    {t('gui.applyCode')}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

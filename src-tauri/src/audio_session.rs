@@ -52,6 +52,32 @@ mod win {
     const DISPLAY_NAME: &str = "Larpify";
     /// Stable grouping GUID so all Larpify/WebView2 audio streams merge into one mixer slider.
     const LARPIFY_GROUP_GUID: GUID = GUID::from_u128(0x9a4f7c12_3b8e_4d5a_a1c6_7e2b8f0d4c31);
+    const LARPIFY_ICON_ICO: &[u8] = include_bytes!("../icons/icon.ico");
+
+    /// Writes the embedded Larpify `.ico` to LocalAppData once and returns its direct path.
+    /// Direct `.ico` paths are loaded reliably by EarTrumpet and Windows 10/11 Volume Mixer
+    /// (unlike `exe,0` which EarTrumpet rejects and replaces with a grey letter fallback).
+    fn resolve_icon_path() -> String {
+        let base_dir = std::env::var_os("LOCALAPPDATA")
+            .map(|d| std::path::PathBuf::from(d).join("app.larpify.desktop"))
+            .unwrap_or_else(std::env::temp_dir);
+        let ico_path = base_dir.join("larpify-session.ico");
+        let needs_write = std::fs::metadata(&ico_path)
+            .map(|m| m.len() != LARPIFY_ICON_ICO.len() as u64)
+            .unwrap_or(true);
+        if needs_write {
+            let _ = std::fs::create_dir_all(&base_dir);
+            if std::fs::write(&ico_path, LARPIFY_ICON_ICO).is_ok() {
+                return ico_path.to_string_lossy().into_owned();
+            }
+        } else {
+            return ico_path.to_string_lossy().into_owned();
+        }
+        // Fallback: Win32 `@exe,-32512` resource syntax if disk write fails.
+        std::env::current_exe()
+            .map(|p| format!("@{},-32512", p.to_string_lossy()))
+            .unwrap_or_default()
+    }
 
     static WAKE_TX: OnceLock<SyncSender<()>> = OnceLock::new();
 
@@ -256,9 +282,7 @@ mod win {
                 }
 
                 let self_pid = std::process::id();
-                let icon_path_str = std::env::current_exe()
-                    .map(|p| format!("{},0", p.to_string_lossy()))
-                    .unwrap_or_default();
+                let icon_path_str = resolve_icon_path();
                 let display_name = HSTRING::from(DISPLAY_NAME);
                 let icon_path = HSTRING::from(&icon_path_str);
                 let mut registered_managers: HashMap<String, IAudioSessionManager2> = HashMap::new();

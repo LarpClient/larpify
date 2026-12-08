@@ -27,8 +27,15 @@ export interface GuiLayoutConfig {
   playerSectionOrder: [GuiPlayerSectionId, GuiPlayerSectionId, GuiPlayerSectionId];
   /** Toggle visibility of individual HUD elements. */
   showPlayerArt: boolean;
-  showPlayerExtras: boolean;
+  showPlayerLike: boolean;
+  showPlayerSpeed: boolean;
+  showPlayerSleep: boolean;
+  showPlayerPanels: boolean;
   showPlayerVolume: boolean;
+  showPlayerMini: boolean;
+  showPlayerFullscreen: boolean;
+  /** Legacy combined toggle kept for backwards compatibility. */
+  showPlayerExtras?: boolean;
   /** Global UI scale in % (85–115). */
   uiScale: number;
   /** Expanded sidebar width in px. */
@@ -74,8 +81,13 @@ export const DEFAULT_GUI_LAYOUT: GuiLayoutConfig = {
   progressHeight: 5,
   playerSectionOrder: ['track', 'controls', 'tools'],
   showPlayerArt: true,
-  showPlayerExtras: true,
+  showPlayerLike: true,
+  showPlayerSpeed: true,
+  showPlayerSleep: true,
+  showPlayerPanels: true,
   showPlayerVolume: true,
+  showPlayerMini: true,
+  showPlayerFullscreen: true,
   uiScale: 100,
   sidebarWidth: 260,
   rightPanelWidth: 380,
@@ -196,8 +208,13 @@ export function sanitizeGuiLayout(input?: Partial<GuiLayoutConfig> | null): GuiL
     progressHeight: clamp(input.progressHeight, GUI_LIMITS.progressHeight.min, GUI_LIMITS.progressHeight.max, DEFAULT_GUI_LAYOUT.progressHeight),
     playerSectionOrder: sanitizeTuple3(input.playerSectionOrder, VALID_PLAYER_SECTIONS, DEFAULT_GUI_LAYOUT.playerSectionOrder),
     showPlayerArt: input.showPlayerArt !== false,
-    showPlayerExtras: input.showPlayerExtras !== false,
+    showPlayerLike: input.showPlayerLike !== false,
+    showPlayerSpeed: input.showPlayerSpeed !== undefined ? Boolean(input.showPlayerSpeed) : input.showPlayerExtras !== false,
+    showPlayerSleep: input.showPlayerSleep !== undefined ? Boolean(input.showPlayerSleep) : input.showPlayerExtras !== false,
+    showPlayerPanels: input.showPlayerPanels !== false,
     showPlayerVolume: input.showPlayerVolume !== false,
+    showPlayerMini: input.showPlayerMini !== false,
+    showPlayerFullscreen: input.showPlayerFullscreen !== false,
     uiScale: clamp(input.uiScale, GUI_LIMITS.uiScale.min, GUI_LIMITS.uiScale.max, DEFAULT_GUI_LAYOUT.uiScale),
     sidebarWidth: clamp(input.sidebarWidth, GUI_LIMITS.sidebarWidth.min, GUI_LIMITS.sidebarWidth.max, DEFAULT_GUI_LAYOUT.sidebarWidth),
     rightPanelWidth: clamp(input.rightPanelWidth, GUI_LIMITS.rightPanelWidth.min, GUI_LIMITS.rightPanelWidth.max, DEFAULT_GUI_LAYOUT.rightPanelWidth),
@@ -316,4 +333,37 @@ export function applyGuiLayout(raw?: Partial<GuiLayoutConfig> | null, root?: HTM
   el.style.setProperty('--gui-order-sidebar', String(cfg.panelOrder.indexOf('sidebar')));
   el.style.setProperty('--gui-order-main', String(cfg.panelOrder.indexOf('main')));
   el.style.setProperty('--gui-order-right', String(cfg.panelOrder.indexOf('right')));
+}
+
+const HUD_CODE_PREFIX = 'LARPIFY-HUD:';
+
+/** Encodes a GuiLayoutConfig into a compact shareable string. */
+export function encodeHudCode(raw?: Partial<GuiLayoutConfig> | null): string {
+  const cfg = sanitizeGuiLayout({ ...raw, customized: true });
+  const json = JSON.stringify(cfg);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return HUD_CODE_PREFIX + btoa(bin);
+}
+
+/** Decodes a shareable HUD code (or raw JSON) into a sanitized GuiLayoutConfig, or null if invalid. */
+export function decodeHudCode(input: string): GuiLayoutConfig | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  try {
+    let jsonStr = trimmed;
+    if (trimmed.toUpperCase().startsWith(HUD_CODE_PREFIX)) {
+      const b64 = trimmed.slice(HUD_CODE_PREFIX.length).trim();
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      jsonStr = new TextDecoder().decode(bytes);
+    }
+    const parsed = JSON.parse(jsonStr);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return sanitizeGuiLayout({ ...(parsed as Partial<GuiLayoutConfig>), customized: true });
+  } catch {
+    return null;
+  }
 }

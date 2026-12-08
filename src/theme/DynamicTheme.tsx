@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { usePlayer } from '@/player/store';
+import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { useNotifications } from '@/stores/notifications';
 import { artworkUrl } from '@/lib/utils';
@@ -78,14 +79,52 @@ export function DynamicAccent() {
   return null;
 }
 
-/** Blurred copy of the current artwork behind the (translucent) panels. */
+/** Blurred copy of the current artwork (or custom user image/GIF/video) behind translucent panels. */
 export function ArtBackdrop() {
   const art = usePlayer((s) => s.queue[s.index]?.artwork);
+  const customUrl = useSettings((s) => s.customBackdropUrl);
+  const customType = useSettings((s) => s.customBackdropType);
+  const customBlur = useSettings((s) => s.customBackdropBlur);
+  const customDim = useSettings((s) => s.customBackdropDim);
   const occluded = useUi((s) => s.fullscreen) || useNotifications((s) => !!s.activeWrapped);
   // Heavily blurred backdrop needs only a 64px texture (cuts decoded bitmap VRAM ~4x).
   const url = art ? artworkUrl(art, 64) : undefined;
   const [failed, setFailed] = useState<string | null>(null);
   if (occluded) return null;
+
+  if (customUrl) {
+    const dimAlpha = Math.min(0.92, Math.max(0, customDim / 100));
+    const filter = customBlur > 0 ? `blur(${customBlur}px) saturate(1.15)` : undefined;
+    return (
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden>
+        {customType === 'video' ? (
+          <video
+            key={customUrl}
+            src={customUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="absolute inset-[-4%] h-[108%] w-[108%] object-cover"
+            style={{ filter }}
+          />
+        ) : (
+          <img
+            key={customUrl}
+            src={customUrl}
+            alt=""
+            decoding="async"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            className="absolute inset-[-4%] h-[108%] w-[108%] object-cover"
+            style={{ filter }}
+          />
+        )}
+        <div className="absolute inset-0" style={{ background: `rgb(0 0 0 / ${dimAlpha})` }} />
+      </div>
+    );
+  }
+
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden>
       <AnimatePresence>

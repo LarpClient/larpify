@@ -12,6 +12,7 @@ import { Toggle } from '@/components/QueueList';
 import { Logo } from '@/brand/Logo';
 import { ThemePicker } from '@/theme/ThemePicker';
 import { LayoutPicker } from '@/theme/LayoutPicker';
+import { sanitizeGuiLayout } from '@/theme/guiLayout';
 import { getTheme } from '@/theme/themes';
 import { env, isTauri } from '@/lib/platform';
 import {
@@ -330,6 +331,15 @@ export default function SettingsPage() {
       dockVideoInSidebar: st.dockVideoInSidebar,
       showRemainingTime: st.showRemainingTime,
       pinnedPlaylistIds: st.pinnedPlaylistIds,
+      playlistFolders: st.playlistFolders,
+      guiLayout: st.guiLayout,
+      customBackdropUrl: st.customBackdropUrl,
+      customBackdropType: st.customBackdropType,
+      customBackdropBlur: st.customBackdropBlur,
+      customBackdropDim: st.customBackdropDim,
+      miniPlayerAlwaysOnTop: st.miniPlayerAlwaysOnTop,
+      miniPlayerOpacity: st.miniPlayerOpacity,
+      volumeNormalization: st.volumeNormalization,
       lyricsOffsets: st.lyricsOffsets,
       discordRpc: st.discordRpc,
       globalShortcuts: st.globalShortcuts,
@@ -409,9 +419,14 @@ export default function SettingsPage() {
           'visualizer', 'artworkGradient', 'nowPlayingLyrics', 'reduceMotion', 'closeToTray',
           'skipSplash', 'dockVideoInSidebar', 'showRemainingTime', 'discordRpc',
           'globalShortcuts', 'globalHotkeys', 'mediaButtonKey', 'autoScanLocalFolders',
+          'playlistFolders', 'customBackdropUrl', 'customBackdropType', 'customBackdropBlur',
+          'customBackdropDim', 'miniPlayerAlwaysOnTop', 'miniPlayerOpacity', 'volumeNormalization',
         ] as const;
         for (const k of keys) {
           if (st[k] !== undefined) (patch as Record<string, unknown>)[k] = st[k];
+        }
+        if (st.guiLayout && typeof st.guiLayout === 'object') {
+          patch.guiLayout = sanitizeGuiLayout(st.guiLayout as Partial<typeof cur.guiLayout>);
         }
         useSettings.getState().set(patch);
       }
@@ -528,6 +543,9 @@ export default function SettingsPage() {
           </Row>
         )}
         <Row label={t('settings.autoplay')}><Toggle checked={s.autoplay} onChange={(v) => s.set({ autoplay: v })} label={t('settings.autoplay')} /></Row>
+        <Row label={t('settings.normalization')} hint={t('settings.normalizationHint')}>
+          <Toggle checked={s.volumeNormalization} onChange={(v) => s.set({ volumeNormalization: v })} label={t('settings.normalization')} />
+        </Row>
         <Row label={t('settings.shuffleMode')} hint={t('settings.shuffleModeHint')}>
           <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
             {(['smart', 'true'] as const).map((mode) => (
