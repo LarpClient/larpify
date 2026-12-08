@@ -628,3 +628,9 @@ html[data-gui-editing="true"] .right-panel {
   outline: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
   outline-offset: 2px;
 }
+
+
+/* Custom per-element player bar color override */
+html[data-custom-colors="true"] .player-bar {
+  background: var(--custom-player-bg) !important;
+}

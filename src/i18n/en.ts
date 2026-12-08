@@ -593,6 +593,22 @@ export const en = {
   'sidebar.removeFromFolder': 'Remove from folder',
   'settings.sourceBadges': 'Source & format badges',
   'settings.sourceBadgesHint': 'Show colored Spotify, YouTube, SoundCloud, Bandcamp and FLAC badges next to track titles.',
+  'gui.tab.colors': 'Colors',
+  'gui.colorsEnable': 'Custom colors',
+  'gui.colorsEnableHint': 'Override theme colors live',
+  'gui.colorsModeSingle': '1 color (shades)',
+  'gui.colorsModeCustom': 'Per element',
+  'gui.seedColor': 'Base theme color',
+  'gui.generatedShades': 'Auto-generated shades',
+  'gui.customizeShades': 'Edit each element separately →',
+  'gui.fillFromAccent': 'Generate shades from accent',
+  'gui.color.accent': 'Accent & buttons',
+  'gui.color.bg': 'App background',
+  'gui.color.surface': 'Panels & cards',
+  'gui.color.sidebar': 'Sidebar',
+  'gui.color.playerBar': 'Player bar',
+  'gui.color.text': 'Main text',
+  'gui.color.border': 'Borders',
 } as const;
 
 export type MessageKey = keyof typeof en;

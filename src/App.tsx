@@ -9,6 +9,7 @@ import { VideoHost } from '@/components/VideoHost';
 import { MenuHost } from '@/components/Menu';
 import { GuiEditorDrawer } from '@/components/GuiEditorDrawer';
 import { applyGuiLayout } from '@/theme/guiLayout';
+import { applyCustomColors } from '@/theme/customColors';
 import { Toasts } from '@/components/Toasts';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { NotificationBell } from '@/components/NotificationBell';
@@ -63,13 +64,16 @@ const Auth = lazy(() => import('@/pages/Auth'));
 function useTheme() {
   const mode = useSettings((s) => s.theme);
   const colorTheme = useSettings((s) => s.colorTheme);
+  const customColors = useSettings((s) => s.customColors);
   const layout = useSettings((s) => s.layout);
   const reduceMotion = useSettings((s) => s.reduceMotion);
   const lang = useSettings((s) => s.language);
   useEffect(() => {
     const apply = () => {
       const wantDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      const dark = applyTheme(getTheme(colorTheme), wantDark);
+      const th = getTheme(colorTheme);
+      const dark = applyTheme(th, wantDark);
+      applyCustomColors(customColors, { translucent: Boolean(th.artBackdrop) });
       const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg && bg.startsWith('#') ? bg : (dark ? '#07080a' : '#f4f5f1'));
     };
@@ -77,7 +81,7 @@ function useTheme() {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
-  }, [mode, colorTheme]);
+  }, [mode, colorTheme, customColors]);
   useEffect(() => {
     document.documentElement.dataset.layout = layout || 'classic';
   }, [layout]);
@@ -159,7 +163,7 @@ export default function App() {
   const reduceMotion = useSettings((s) => s.reduceMotion);
   const hasTrack = usePlayer((s) => s.index >= 0);
   const starfield = useSettings((s) => getTheme(s.colorTheme).starfield);
-  const dynamicTheme = useSettings((s) => getTheme(s.colorTheme).dynamic);
+  const dynamicTheme = useSettings((s) => getTheme(s.colorTheme).dynamic && !s.customColors?.enabled);
   const artBackdrop = useSettings((s) => getTheme(s.colorTheme).artBackdrop);
   const hasCustomBackdrop = useSettings((s) => Boolean(s.customBackdropUrl));
   const layout = useSettings((s) => s.layout);

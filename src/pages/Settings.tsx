@@ -13,6 +13,7 @@ import { Logo } from '@/brand/Logo';
 import { ThemePicker } from '@/theme/ThemePicker';
 import { LayoutPicker } from '@/theme/LayoutPicker';
 import { sanitizeGuiLayout } from '@/theme/guiLayout';
+import { sanitizeCustomColors } from '@/theme/customColors';
 import { getTheme } from '@/theme/themes';
 import { env, isTauri } from '@/lib/platform';
 import {
@@ -333,6 +334,7 @@ export default function SettingsPage() {
       pinnedPlaylistIds: st.pinnedPlaylistIds,
       playlistFolders: st.playlistFolders,
       guiLayout: st.guiLayout,
+      customColors: st.customColors,
       customBackdropUrl: st.customBackdropUrl,
       customBackdropType: st.customBackdropType,
       customBackdropBlur: st.customBackdropBlur,
@@ -429,6 +431,9 @@ export default function SettingsPage() {
         }
         if (st.guiLayout && typeof st.guiLayout === 'object') {
           patch.guiLayout = sanitizeGuiLayout(st.guiLayout as Partial<typeof cur.guiLayout>);
+        }
+        if (st.customColors && typeof st.customColors === 'object') {
+          patch.customColors = sanitizeCustomColors(st.customColors as Partial<typeof cur.customColors>);
         }
         useSettings.getState().set(patch);
       }

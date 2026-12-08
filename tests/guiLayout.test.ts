@@ -10,6 +10,7 @@ import {
   sanitizeGuiLayout,
 } from '@/theme/guiLayout';
 import { toEngineVolume } from '@/player/store';
+import { generateShadedColors, sanitizeCustomColors } from '@/theme/customColors';
 import { useSettings } from '@/stores/settings';
 
 describe('GUI layout config', () => {
@@ -98,5 +99,15 @@ describe('GUI layout config', () => {
     expect(normSpotify).toBeLessThan(raw);
     expect(normSoundcloud).toBeGreaterThan(normSpotify);
     expect(toEngineVolume(0, 'spotify', true)).toBe(0);
+  });
+
+  it('generates a full valid shaded hex palette from a single seed color', () => {
+    const shades = generateShadedColors('#ff4d8d');
+    for (const val of Object.values(shades)) {
+      expect(val).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    const sanitized = sanitizeCustomColors({ enabled: true, mode: 'custom', accent: '#abc', bg: 'bad-hex' });
+    expect(sanitized.accent).toBe('#aabbcc');
+    expect(sanitized.bg).toBe('#07080a');
   });
 });

@@ -4,6 +4,7 @@ import type { ProviderId } from '@/core/types';
 import type { ThemeId } from '@/theme/themes';
 import type { LayoutId } from '@/theme/layouts';
 import { DEFAULT_GUI_LAYOUT, type GuiLayoutConfig } from '@/theme/guiLayout';
+import { DEFAULT_CUSTOM_COLORS, type CustomColorsConfig } from '@/theme/customColors';
 import { DEFAULT_GLOBAL_HOTKEYS, type GlobalHotkeys, type HotkeyBinding } from '@/lib/hotkey';
 
 export type Theme = 'dark' | 'light' | 'system';
@@ -21,6 +22,7 @@ export interface SettingsState {
   colorTheme: ThemeId;
   layout: LayoutId;
   guiLayout: GuiLayoutConfig;
+  customColors: CustomColorsConfig;
   language: 'pl' | 'en';
   provider: ProviderId;
   youtubeApiKey: string;
@@ -79,6 +81,7 @@ export const useSettings = create<SettingsState>()(
       colorTheme: 'lucid',
       layout: 'classic',
       guiLayout: DEFAULT_GUI_LAYOUT,
+      customColors: DEFAULT_CUSTOM_COLORS,
       language: defaultLang(),
       provider: 'ytmusic',
       youtubeApiKey: '',

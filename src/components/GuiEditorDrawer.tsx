@@ -20,6 +20,8 @@ import {
   Download,
   Image as ImageIcon,
   Trash2,
+  Palette,
+  Wand2,
 } from 'lucide-react';
 import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
@@ -39,10 +41,17 @@ import {
   type GuiPanelId,
   type GuiPlayerSectionId,
 } from '@/theme/guiLayout';
+import {
+  DEFAULT_CUSTOM_COLORS,
+  QUICK_COLOR_SWATCHES,
+  generateShadedColors,
+  sanitizeCustomColors,
+  type CustomColorsConfig,
+} from '@/theme/customColors';
 import { cn } from '@/lib/utils';
 
 type NumericKey = keyof typeof GUI_LIMITS;
-type EditorTab = 'hud' | 'layout' | 'style';
+type EditorTab = 'hud' | 'layout' | 'style' | 'colors';
 
 function SliderRow({
   label,
@@ -110,6 +119,7 @@ export function GuiEditorDrawer() {
   const rightPanel = useUi((s) => s.rightPanel);
   const setRightPanel = useUi((s) => s.setRightPanel);
   const rawGui = useSettings((s) => s.guiLayout);
+  const rawColors = useSettings((s) => s.customColors);
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
   const customBackdropUrl = useSettings((s) => s.customBackdropUrl);
   const customBackdropBlur = useSettings((s) => s.customBackdropBlur);
@@ -126,6 +136,13 @@ export function GuiEditorDrawer() {
   if (!open) return null;
 
   const cfg = sanitizeGuiLayout(rawGui);
+  const colors = sanitizeCustomColors(rawColors);
+
+  const updateColors = (patch: Partial<CustomColorsConfig>) => {
+    setSettings({
+      customColors: sanitizeCustomColors({ ...colors, ...patch }),
+    });
+  };
 
   const update = (patch: Partial<GuiLayoutConfig>) => {
     setSettings({
@@ -145,6 +162,7 @@ export function GuiEditorDrawer() {
   const reset = () => {
     setSettings({
       guiLayout: sanitizeGuiLayout(DEFAULT_GUI_LAYOUT),
+      customColors: { ...DEFAULT_CUSTOM_COLORS },
     });
   };
 
@@ -180,6 +198,7 @@ export function GuiEditorDrawer() {
     { id: 'hud', label: t('gui.tab.hud'), icon: PlaySquare },
     { id: 'layout', label: t('gui.tab.layout'), icon: LayoutGrid },
     { id: 'style', label: t('gui.tab.style'), icon: Sparkles },
+    { id: 'colors', label: t('gui.tab.colors'), icon: Palette },
   ];
 
   return (
@@ -238,7 +257,7 @@ export function GuiEditorDrawer() {
       </div>
 
       {/* Tabs */}
-      <div className="grid grid-cols-3 gap-1 border-b border-[var(--border)] p-2">
+      <div className="grid grid-cols-4 gap-1 border-b border-[var(--border)] p-2">
         {tabs.map((tb) => (
           <button
             key={tb.id}
@@ -608,6 +627,164 @@ export function GuiEditorDrawer() {
             </div>
           </div>
         )}
+
+        {tab === 'colors' && (() => {
+          const previewShades = generateShadedColors(colors.seedColor);
+          const colorSlots: Array<{ key: 'accent' | 'bg' | 'surface' | 'sidebar' | 'playerBar' | 'text' | 'border'; label: string }> = [
+            { key: 'accent', label: t('gui.color.accent') },
+            { key: 'bg', label: t('gui.color.bg') },
+            { key: 'surface', label: t('gui.color.surface') },
+            { key: 'sidebar', label: t('gui.color.sidebar') },
+            { key: 'playerBar', label: t('gui.color.playerBar') },
+            { key: 'text', label: t('gui.color.text') },
+            { key: 'border', label: t('gui.color.border') },
+          ];
+
+          return (
+            <div className="space-y-4">
+              {/* Enable toggle */}
+              <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 px-3 py-2.5">
+                <div className="min-w-0 pr-2">
+                  <div className="text-xs font-semibold text-[var(--fg)]">{t('gui.colorsEnable')}</div>
+                  <div className="text-[11px] text-[var(--fg-muted)]">{t('gui.colorsEnableHint')}</div>
+                </div>
+                <Toggle
+                  checked={colors.enabled}
+                  onChange={(v) => updateColors({ enabled: v })}
+                  label={t('gui.colorsEnable')}
+                />
+              </div>
+
+              {/* Mode switch: 1 color auto-shades vs per-element */}
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  data-active={colors.mode === 'single'}
+                  onClick={() => updateColors({ mode: 'single', enabled: true })}
+                  className="chip flex items-center justify-center gap-1.5 !py-2 text-xs"
+                >
+                  <Wand2 className="h-3.5 w-3.5" /> {t('gui.colorsModeSingle')}
+                </button>
+                <button
+                  type="button"
+                  data-active={colors.mode === 'custom'}
+                  onClick={() => updateColors({ mode: 'custom', enabled: true })}
+                  className="chip flex items-center justify-center gap-1.5 !py-2 text-xs"
+                >
+                  <Palette className="h-3.5 w-3.5" /> {t('gui.colorsModeCustom')}
+                </button>
+              </div>
+
+              {colors.mode === 'single' ? (
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{t('gui.seedColor')}</span>
+                    <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-2">
+                      <input
+                        type="color"
+                        value={colors.seedColor}
+                        onChange={(e) => updateColors({ seedColor: e.target.value, enabled: true })}
+                        aria-label={t('gui.seedColor')}
+                        className="h-9 w-12 shrink-0 cursor-pointer rounded-lg border border-[var(--border)] bg-transparent p-0.5"
+                      />
+                      <input
+                        type="text"
+                        value={colors.seedColor}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (/^#[0-9a-f]{6}$/i.test(v.trim())) updateColors({ seedColor: v.trim(), enabled: true });
+                        }}
+                        className="input !py-1.5 font-mono text-xs uppercase"
+                        placeholder="#b5ff65"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Quick swatches */}
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {QUICK_COLOR_SWATCHES.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => updateColors({ seedColor: hex, enabled: true })}
+                        aria-label={hex}
+                        title={hex}
+                        className={cn(
+                          'h-7 rounded-lg border transition-transform hover:scale-105',
+                          colors.seedColor.toLowerCase() === hex.toLowerCase()
+                            ? 'border-white ring-2 ring-white/40'
+                            : 'border-white/15',
+                        )}
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+
+                  {/* Auto-generated shade strip */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-medium text-[var(--fg-muted)]">{t('gui.generatedShades')}</span>
+                    <div className="grid h-7 grid-cols-5 overflow-hidden rounded-xl border border-[var(--border)]">
+                      {[previewShades.bg, previewShades.sidebar, previewShades.surface, previewShades.border, previewShades.accent].map((c, idx) => (
+                        <div key={idx} style={{ backgroundColor: c }} title={c} />
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateColors({
+                        ...generateShadedColors(colors.seedColor),
+                        mode: 'custom',
+                        enabled: true,
+                      })
+                    }
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                  >
+                    <Palette className="h-3.5 w-3.5" /> {t('gui.customizeShades')}
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateColors({
+                        ...generateShadedColors(colors.accent),
+                        seedColor: colors.accent,
+                        enabled: true,
+                      })
+                    }
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                  >
+                    <Wand2 className="h-3.5 w-3.5 accent-text" /> {t('gui.fillFromAccent')}
+                  </button>
+
+                  <div className="space-y-1.5">
+                    {colorSlots.map(({ key, label }) => (
+                      <div
+                        key={key}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 px-2.5 py-1.5"
+                      >
+                        <span className="truncate text-xs font-medium text-[var(--fg)]">{label}</span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="font-mono text-[11px] uppercase text-[var(--fg-muted)]">{colors[key]}</span>
+                          <input
+                            type="color"
+                            value={colors[key]}
+                            onChange={(e) => updateColors({ [key]: e.target.value, enabled: true })}
+                            aria-label={label}
+                            className="h-7 w-9 cursor-pointer rounded-md border border-[var(--border)] bg-transparent p-0.5"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Footer */}
@@ -615,7 +792,7 @@ export function GuiEditorDrawer() {
         <button
           type="button"
           onClick={reset}
-          disabled={!cfg.customized}
+          disabled={!cfg.customized && !colors.enabled}
           className="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-40"
         >
           <RotateCcw className="h-3.5 w-3.5" /> {t('gui.reset')}
