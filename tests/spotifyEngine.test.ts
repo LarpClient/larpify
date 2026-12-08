@@ -64,4 +64,30 @@ describe('SpotifyEngine end-of-track detection', () => {
     await vi.advanceTimersByTimeAsync(62_000);
     expect(states.at(-1)).toBe('ended');
   });
+
+  it('reports ended for regionally relinked tracks via linked_from.uri', () => {
+    const { e, states } = setup();
+    const relinkedState = (paused: boolean, position: number) => ({
+      paused,
+      position,
+      duration: 180_000,
+      track_window: {
+        current_track: { uri: 'spotify:track:relinked-xyz', linked_from: { uri: URI } },
+        previous_tracks: [],
+      },
+    });
+    e.handleState(relinkedState(false, 0));
+    vi.advanceTimersByTime(179_500);
+    e.handleState(relinkedState(true, 0));
+    expect(states.at(-1)).toBe('ended');
+  });
+
+  it('watchdog advances when SDK freezes on the last second with paused: false', async () => {
+    const { e, states } = setup(() => ({ paused: false, position: 179_600, duration: 180_000 }));
+    e.handleState(st({ paused: false, position: 0 }));
+    await vi.advanceTimersByTimeAsync(182_000);
+    // First watchdog check sees pos=179_600 still unpaused; second check sees pos stuck at 179_600 → ended.
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(states.at(-1)).toBe('ended');
+  });
 });

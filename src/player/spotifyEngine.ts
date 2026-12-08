@@ -52,9 +52,12 @@ export class SpotifyEngine implements PlaybackEngine {
   private lastUpdateAt = 0;
   private paused = true;
   private lastTrackUri = '';
+  /** Actual URI reported by SDK (differs from `lastTrackUri` when Spotify relinks a track). */
+  private actualTrackUri = '';
   /** URI we already reported 'ended' for, so the end is signalled exactly once per track. */
   private endedUri = '';
   private endTimer: number | null = null;
+  private lastWatchdogPosMs = -1;
   private pending: { uri: string; autoplay: boolean; startSec?: number } | null = null;
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
@@ -136,10 +139,18 @@ export class SpotifyEngine implements PlaybackEngine {
     this.lastDurMs = Number(state.duration ?? 0);
     this.lastUpdateAt = performance.now();
 
+    const curTrack = state.track_window?.current_track;
+    if (!this.paused && curTrack?.uri) {
+      if (curTrack.uri === this.lastTrackUri || curTrack.linked_from?.uri === this.lastTrackUri) {
+        this.actualTrackUri = curTrack.uri;
+      }
+    }
+
     if (this.isEndState(state, estPrevPos, prevDur)) {
       this.signalEnded();
       return;
     }
+    this.lastWatchdogPosMs = -1;
     this.events?.onState(this.paused ? 'paused' : 'playing');
     this.scheduleEndCheck();
   }
@@ -149,17 +160,28 @@ export class SpotifyEngine implements PlaybackEngine {
     return this.lastPosMs + elapsed;
   }
 
+  private matchesCurrentTrack(track: any): boolean {
+    if (!track) return false;
+    const uri: string = track.uri ?? '';
+    const linked: string = track.linked_from?.uri ?? '';
+    return (
+      uri === this.lastTrackUri ||
+      linked === this.lastTrackUri ||
+      (!!this.actualTrackUri && (uri === this.actualTrackUri || linked === this.actualTrackUri))
+    );
+  }
+
   /** A natural end: paused back at 0 (or at the very end) right after playback reached the end of this track. */
   private isEndState(state: any, estPrevPos: number, prevDur: number): boolean {
     if (!state.paused || !this.lastTrackUri || this.endedUri === this.lastTrackUri) return false;
     const pos = Number(state.position ?? 0);
     const dur = Number(state.duration ?? prevDur);
-    const atStartOrEnd = pos === 0 || (dur > 0 && pos >= dur - 1000);
-    const curUri: string = state.track_window?.current_track?.uri ?? '';
-    const prevUris: string[] = (state.track_window?.previous_tracks ?? []).map((t: any) => t?.uri);
-    const sameTrack = curUri === this.lastTrackUri || prevUris.includes(this.lastTrackUri);
+    const atStartOrEnd = pos === 0 || (dur > 0 && pos >= dur - 2500);
+    const curTrack = state.track_window?.current_track;
+    const prevTracks: any[] = state.track_window?.previous_tracks ?? [];
+    const sameTrack = this.matchesCurrentTrack(curTrack) || prevTracks.some((t) => this.matchesCurrentTrack(t));
     const refDur = prevDur || dur;
-    return atStartOrEnd && sameTrack && refDur > 0 && estPrevPos >= refDur - 4000;
+    return atStartOrEnd && sameTrack && refDur > 0 && estPrevPos >= refDur - 5000;
   }
 
   private signalEnded(): void {
@@ -167,6 +189,7 @@ export class SpotifyEngine implements PlaybackEngine {
     this.endedUri = this.lastTrackUri;
     this.paused = true;
     this.lastPosMs = 0;
+    this.lastWatchdogPosMs = -1;
     this.events?.onState('ended');
   }
 
@@ -178,8 +201,9 @@ export class SpotifyEngine implements PlaybackEngine {
   }
 
   /**
-   * Watchdog: the SDK sometimes never sends a final state when a track finishes. Shortly after the
-   * expected end, ask the player directly and advance if it has stopped.
+   * Watchdog: the SDK sometimes never sends a final state when a track finishes,
+   * or freezes on the final second with `paused: false`. Shortly after the expected
+   * end, ask the player directly and advance if it has stopped or stalled at the end.
    */
   private scheduleEndCheck(): void {
     this.clearEndCheck();
@@ -195,10 +219,17 @@ export class SpotifyEngine implements PlaybackEngine {
       const stopped = !state || state.paused;
       const pos = Number(state?.position ?? 0);
       const dur = Number(state?.duration ?? this.lastDurMs);
-      if (stopped && (pos === 0 || pos >= dur - 1500)) {
+      if (stopped && (pos === 0 || (dur > 0 && pos >= dur - 2500))) {
         this.signalEnded();
       } else if (state && !state.paused) {
+        const atEnd = dur > 0 && pos >= dur - 1500;
+        const stalledAtEnd = atEnd && this.lastWatchdogPosMs >= 0 && Math.abs(pos - this.lastWatchdogPosMs) < 100;
+        if (stalledAtEnd) {
+          this.signalEnded();
+          return;
+        }
         // Still playing (e.g. after a seek or buffering) — re-sync and check again later.
+        this.lastWatchdogPosMs = atEnd ? pos : -1;
         this.lastPosMs = pos;
         this.lastDurMs = dur;
         this.lastUpdateAt = performance.now();
@@ -218,6 +249,8 @@ export class SpotifyEngine implements PlaybackEngine {
       return;
     }
     this.lastTrackUri = uri;
+    this.actualTrackUri = '';
+    this.lastWatchdogPosMs = -1;
     this.lastPosMs = (startSec ?? 0) * 1000;
     this.lastUpdateAt = performance.now();
     if (!autoplay) {

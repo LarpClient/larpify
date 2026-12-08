@@ -489,6 +489,9 @@ export function startClock(): () => void {
   lastTick = performance.now();
   let lastSavedTick = 0;
   let lastMediaSync = 0;
+  let endStallTrackId = '';
+  let endStallSince = 0;
+  let endStallLastPos = -1;
   let timer: number | null = null;
   let currentInterval = 0;
 
@@ -511,12 +514,35 @@ export function startClock(): () => void {
     }
 
     if (status !== 'playing') {
+      endStallTrackId = '';
+      endStallSince = 0;
+      endStallLastPos = -1;
       syncTimer();
       return;
     }
     if (dt < 5000) listenMs += dt;
     const position = engine.currentTime();
     const duration = engine.duration() || useClock.getState().duration;
+    // Universal end-of-track stall guard: if any engine (Spotify, YouTube, SoundCloud HLS,
+    // Bandcamp, Local) freezes on the last ~1.2s without emitting `ended`, advance after 2s.
+    const curTrack = usePlayer.getState().current();
+    if (curTrack && duration > 5 && position >= duration - 1.2) {
+      if (endStallTrackId !== curTrack.id || Math.abs(position - endStallLastPos) >= 0.05) {
+        endStallTrackId = curTrack.id;
+        endStallSince = nowT;
+        endStallLastPos = position;
+      } else if (nowT - endStallSince >= 2000) {
+        endStallTrackId = '';
+        endStallSince = 0;
+        endStallLastPos = -1;
+        usePlayer.getState()._onEngineState('ended');
+        return;
+      }
+    } else {
+      endStallTrackId = '';
+      endStallSince = 0;
+      endStallLastPos = -1;
+    }
     // Skip React clock store updates while window is hidden/minimized (re-synced immediately on focus).
     if (!document.hidden) {
       const prevClock = useClock.getState();
