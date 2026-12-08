@@ -4,10 +4,12 @@ import type { Track } from '@/core/types';
 import { Artwork } from './Artwork';
 import { useDominantColor } from '@/lib/hooks';
 import { usePlayer } from '@/player/store';
+import { useSettings } from '@/stores/settings';
+import { getTheme } from '@/theme/themes';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 
-/** Header with a gradient derived from the artwork's dominant colour. */
+/** Header with a gradient derived from the artwork's dominant colour (or the active fluid backdrop). */
 export function Hero({
   artwork, kind, eyebrow, title, subtitle, round, tracks, contextLabel, actions, cover, onTitleClick, titleHint,
 }: {
@@ -15,10 +17,16 @@ export function Hero({
   round?: boolean; tracks?: Track[]; contextLabel?: string; actions?: React.ReactNode; cover?: React.ReactNode;
   onTitleClick?: () => void; titleHint?: string;
 }) {
-  const color = useDominantColor(artwork);
+  const colorTheme = useSettings((s) => s.colorTheme);
+  const isFluid = Boolean(getTheme(colorTheme).artBackdrop || getTheme(colorTheme).dynamic);
+  const currentArt = usePlayer((s) => (isFluid ? s.queue[s.index]?.artwork : undefined));
+  const color = useDominantColor(isFluid ? (currentArt ?? artwork) : artwork);
+  const bg = isFluid
+    ? `linear-gradient(180deg, color-mix(in srgb, ${color} 42%, transparent) 0%, color-mix(in srgb, ${color} 16%, transparent) 45%, transparent 100%)`
+    : `linear-gradient(180deg, ${color} 0%, ${color}88 45%, transparent 100%)`;
   return (
     <div className="relative">
-      <div className="pointer-events-none absolute inset-x-0 -top-20 h-[420px] transition-colors duration-700" style={{ background: `linear-gradient(180deg, ${color} 0%, ${color}88 45%, transparent 100%)` }} />
+      <div className="pointer-events-none absolute inset-x-0 -top-20 h-[420px] transition-colors duration-700" style={{ background: bg }} />
       <div className="relative flex flex-col items-center gap-6 px-4 pb-6 pt-8 sm:flex-row sm:items-end sm:px-6">
         {cover ?? (
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4 }}>

@@ -6,6 +6,7 @@ import { useT } from '@/i18n';
 import { useProvider } from '@/services/provider';
 import { getProvider } from '@/providers/registry';
 import { useSettings } from '@/stores/settings';
+import { getTheme } from '@/theme/themes';
 import { useAsync, useDominantColor } from '@/lib/hooks';
 import { TrackList } from '@/components/TrackRow';
 import { TrackListControls } from '@/components/TrackListControls';
@@ -69,7 +70,10 @@ export default function ArtistPage() {
   const likedContextLabel = resolvedName ? `${resolvedName} · ${t('nav.liked')}` : '';
   const isLikedContext = usePlayer((s) => Boolean(likedContextLabel) && s.contextLabel === likedContextLabel && s.index >= 0);
   const playing = usePlayer((s) => s.status === 'playing');
-  const color = useDominantColor(data?.artist.artwork);
+  const colorTheme = useSettings((s) => s.colorTheme);
+  const isFluid = Boolean(getTheme(colorTheme).artBackdrop || getTheme(colorTheme).dynamic);
+  const currentArt = usePlayer((s) => (isFluid ? s.queue[s.index]?.artwork : undefined));
+  const color = useDominantColor(isFluid ? (currentArt ?? data?.artist.artwork) : data?.artist.artwork);
   const [showAll, setShowAll] = useState(false);
   const [showLiked, setShowLiked] = useState(false);
   const [likedQuery, setLikedQuery] = useState('');
@@ -132,7 +136,14 @@ export default function ArtistPage() {
         {data.artist.artwork && (
           <img src={artworkUrl(data.artist.artwork, 1600)} alt="" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover object-[center_25%]" />
         )}
-        <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, transparent 20%, ${color}aa 70%, var(--bg) 100%)` }} />
+        <div
+          className="absolute inset-0"
+          style={{
+            background: isFluid
+              ? `linear-gradient(180deg, transparent 20%, color-mix(in srgb, ${color} 55%, transparent) 72%, transparent 100%)`
+              : `linear-gradient(180deg, transparent 20%, ${color}aa 70%, var(--bg) 100%)`,
+          }}
+        />
         <div className="relative px-4 pb-6 sm:px-6">
           <h1 className="font-display text-5xl font-bold tracking-tight text-white drop-shadow-lg sm:text-7xl">{data.artist.name}</h1>
           {data.artist.subtitle && <p className="mt-2 text-sm text-white/80">{data.artist.subtitle}</p>}
