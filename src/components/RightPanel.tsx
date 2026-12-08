@@ -31,6 +31,7 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
   const videoDockedLeft = dockVideo && !sidebarCollapsed && !isSpotifyProvider;
   const showRightVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider && !videoDockedLeft;
   const artworkGradient = useSettings((s) => s.artworkGradient);
+  const showSourceBadges = useSettings((s) => s.showSourceBadges !== false);
   const color = useDominantColor(panel === 'nowPlaying' && artworkGradient ? track?.artwork : undefined);
   const nowPlayingLyrics = useSettings((s) => s.nowPlayingLyrics);
   const setSettings = useSettings((s) => s.set);
@@ -69,18 +70,30 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-display text-2xl font-bold leading-tight">{track.title}</h2>
-                    {track.format && (
-                      <span
-                        className={cn(
-                          'rounded-md px-2 py-0.5 text-[11px] font-bold tracking-wide',
-                          track.format.startsWith('FLAC') || track.format.startsWith('WAV') || track.format.startsWith('AIFF')
-                            ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
-                            : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
-                        )}
-                      >
-                        {track.format}
-                      </span>
-                    )}
+                    {showSourceBadges && (() => {
+                      const badge = track.format ?? (track.source.kind === 'spotify' || track.provider === 'spotify' ? 'Spotify' : undefined);
+                      if (!badge) return null;
+                      return (
+                        <span
+                          className={cn(
+                            'rounded-md px-2 py-0.5 text-[11px] font-bold tracking-wide',
+                            badge.startsWith('FLAC') || badge.startsWith('WAV') || badge.startsWith('AIFF')
+                              ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
+                              : badge === 'Spotify'
+                                ? 'bg-[#1db954]/15 text-[#1ed760] ring-1 ring-inset ring-[#1db954]/35'
+                                : badge === 'SoundCloud' || badge.startsWith('SC ·')
+                                  ? 'bg-[#ff7700]/15 text-[#ff8822] ring-1 ring-inset ring-[#ff7700]/35'
+                                  : badge === 'Bandcamp'
+                                    ? 'bg-[#1da0c3]/15 text-[#3cc2e6] ring-1 ring-inset ring-[#1da0c3]/35'
+                                    : badge === 'YouTube'
+                                      ? 'bg-[#ff0033]/15 text-[#ff4d6d] ring-1 ring-inset ring-[#ff0033]/35'
+                                      : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
+                          )}
+                        >
+                          {badge}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <ArtistLinks track={track} className="text-[var(--fg-muted)]" />
                   {track.album?.id ? (

@@ -340,6 +340,7 @@ export default function SettingsPage() {
       miniPlayerAlwaysOnTop: st.miniPlayerAlwaysOnTop,
       miniPlayerOpacity: st.miniPlayerOpacity,
       volumeNormalization: st.volumeNormalization,
+      showSourceBadges: st.showSourceBadges,
       lyricsOffsets: st.lyricsOffsets,
       discordRpc: st.discordRpc,
       globalShortcuts: st.globalShortcuts,
@@ -421,6 +422,7 @@ export default function SettingsPage() {
           'globalShortcuts', 'globalHotkeys', 'mediaButtonKey', 'autoScanLocalFolders',
           'playlistFolders', 'customBackdropUrl', 'customBackdropType', 'customBackdropBlur',
           'customBackdropDim', 'miniPlayerAlwaysOnTop', 'miniPlayerOpacity', 'volumeNormalization',
+          'showSourceBadges',
         ] as const;
         for (const k of keys) {
           if (st[k] !== undefined) (patch as Record<string, unknown>)[k] = st[k];
@@ -525,6 +527,7 @@ export default function SettingsPage() {
           </div>
         </Row>
         <Row label={t('settings.artworkGradient')} hint={t('settings.artworkGradientHint')}><Toggle checked={s.artworkGradient} onChange={(v) => s.set({ artworkGradient: v })} label={t('settings.artworkGradient')} /></Row>
+        <Row label={t('settings.sourceBadges')} hint={t('settings.sourceBadgesHint')}><Toggle checked={s.showSourceBadges !== false} onChange={(v) => s.set({ showSourceBadges: v })} label={t('settings.sourceBadges')} /></Row>
         <Row label={t('settings.nowPlayingLyrics')} hint={t('settings.nowPlayingLyricsHint')}><Toggle checked={s.nowPlayingLyrics} onChange={(v) => s.set({ nowPlayingLyrics: v })} label={t('settings.nowPlayingLyrics')} /></Row>
         <Row label={t('settings.visualizer')}><Toggle checked={s.visualizer} onChange={(v) => s.set({ visualizer: v })} label={t('settings.visualizer')} /></Row>
         <Row label={t('settings.reduceMotion')}><Toggle checked={s.reduceMotion} onChange={(v) => s.set({ reduceMotion: v })} label={t('settings.reduceMotion')} /></Row>

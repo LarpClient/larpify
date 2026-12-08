@@ -593,4 +593,6 @@ export const pl: Record<MessageKey, string> = {
   'sidebar.folderPlaceholder': 'Nazwa folderu (np. Rap, Siłownia)…',
   'sidebar.moveToFolder': 'Przenieś do folderu: {name}',
   'sidebar.removeFromFolder': 'Usuń z folderu',
+  'settings.sourceBadges': 'Odznaki źródła utworów',
+  'settings.sourceBadgesHint': 'Pokazuj kolorowe etykiety Spotify, YouTube, SoundCloud, Bandcamp i FLAC obok tytułów utworów.',
 };

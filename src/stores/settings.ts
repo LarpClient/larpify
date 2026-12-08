@@ -48,6 +48,7 @@ export interface SettingsState {
   miniPlayerAlwaysOnTop: boolean;
   miniPlayerOpacity: number;
   volumeNormalization: boolean;
+  showSourceBadges: boolean;
   lyricsOffsets: Record<string, number>;
   discordRpc: boolean;
   discordClientId: string;
@@ -103,6 +104,7 @@ export const useSettings = create<SettingsState>()(
       miniPlayerAlwaysOnTop: true,
       miniPlayerOpacity: 100,
       volumeNormalization: false,
+      showSourceBadges: true,
       lyricsOffsets: {},
       discordRpc: true,
       discordClientId: '',

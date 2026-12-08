@@ -5,6 +5,7 @@ import type { Track } from '@/core/types';
 import { Artwork } from './Artwork';
 import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
+import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { cn, formatTime } from '@/lib/utils';
 import { openMenuFromEvent } from './Menu';
@@ -61,6 +62,7 @@ export const TrackRow = memo(function TrackRow({
   const togglePlay = usePlayer((s) => s.togglePlay);
   const liked = useLibrary((s) => !!s.likedIds[track.id]);
   const toggleLike = useLibrary((s) => s.toggleLike);
+  const showSourceBadges = useSettings((s) => s.showSourceBadges !== false);
 
   return (
     <div
@@ -111,24 +113,30 @@ export const TrackRow = memo(function TrackRow({
           <div className={cn('flex items-center gap-1.5 truncate font-medium', isCurrent && 'accent-text')}>
             <span className="truncate">{track.title}</span>
             {track.explicit && <span className="shrink-0 rounded bg-[var(--surface-hover)] px-1 text-[10px] font-bold text-[var(--fg-muted)]">E</span>}
-            {track.format && (
-              <span
-                className={cn(
-                  'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
-                  track.format.startsWith('FLAC') || track.format.startsWith('WAV') || track.format.startsWith('AIFF')
-                    ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
-                    : track.format === 'SoundCloud' || track.format.startsWith('SC ·')
-                      ? 'bg-[#ff7700]/15 text-[#ff8822] ring-1 ring-inset ring-[#ff7700]/35'
-                      : track.format === 'Bandcamp'
-                        ? 'bg-[#1da0c3]/15 text-[#3cc2e6] ring-1 ring-inset ring-[#1da0c3]/35'
-                        : track.format === 'YouTube'
-                          ? 'bg-[#ff0033]/15 text-[#ff4d6d] ring-1 ring-inset ring-[#ff0033]/35'
-                          : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
-                )}
-              >
-                {track.format}
-              </span>
-            )}
+            {showSourceBadges && (() => {
+              const badge = track.format ?? (track.source.kind === 'spotify' || track.provider === 'spotify' ? 'Spotify' : undefined);
+              if (!badge) return null;
+              return (
+                <span
+                  className={cn(
+                    'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
+                    badge.startsWith('FLAC') || badge.startsWith('WAV') || badge.startsWith('AIFF')
+                      ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
+                      : badge === 'Spotify'
+                        ? 'bg-[#1db954]/15 text-[#1ed760] ring-1 ring-inset ring-[#1db954]/35'
+                        : badge === 'SoundCloud' || badge.startsWith('SC ·')
+                          ? 'bg-[#ff7700]/15 text-[#ff8822] ring-1 ring-inset ring-[#ff7700]/35'
+                          : badge === 'Bandcamp'
+                            ? 'bg-[#1da0c3]/15 text-[#3cc2e6] ring-1 ring-inset ring-[#1da0c3]/35'
+                            : badge === 'YouTube'
+                              ? 'bg-[#ff0033]/15 text-[#ff4d6d] ring-1 ring-inset ring-[#ff0033]/35'
+                              : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
+                  )}
+                >
+                  {badge}
+                </span>
+              );
+            })()}
           </div>
           <ArtistLinks track={track} className="block text-sm text-[var(--fg-muted)]" />
         </div>

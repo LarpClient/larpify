@@ -47,6 +47,7 @@ function PlayerBarInner() {
   const showPlayerVolume = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerVolume !== false);
   const showPlayerMini = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerMini !== false);
   const showPlayerFullscreen = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerFullscreen !== false);
+  const showSourceBadges = useSettings((s) => s.showSourceBadges !== false);
   const [popover, setPopover] = useState<'speed' | 'sleep' | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [sleepNow, setSleepNow] = useState(() => Date.now());
@@ -86,18 +87,30 @@ function PlayerBarInner() {
                 <span className="truncate">
                   {track.album?.id ? <Link to={`/album/${track.album.id}`} className="hover:underline">{track.title}</Link> : track.title}
                 </span>
-                {track.format && (
-                  <span
-                    className={cn(
-                      'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
-                      track.format.startsWith('FLAC') || track.format.startsWith('WAV') || track.format.startsWith('AIFF')
-                        ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
-                        : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
-                    )}
-                  >
-                    {track.format}
-                  </span>
-                )}
+                {showSourceBadges && (() => {
+                  const badge = track.format ?? (track.source.kind === 'spotify' || track.provider === 'spotify' ? 'Spotify' : undefined);
+                  if (!badge) return null;
+                  return (
+                    <span
+                      className={cn(
+                        'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
+                        badge.startsWith('FLAC') || badge.startsWith('WAV') || badge.startsWith('AIFF')
+                          ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
+                          : badge === 'Spotify'
+                            ? 'bg-[#1db954]/15 text-[#1ed760] ring-1 ring-inset ring-[#1db954]/35'
+                            : badge === 'SoundCloud' || badge.startsWith('SC ·')
+                              ? 'bg-[#ff7700]/15 text-[#ff8822] ring-1 ring-inset ring-[#ff7700]/35'
+                              : badge === 'Bandcamp'
+                                ? 'bg-[#1da0c3]/15 text-[#3cc2e6] ring-1 ring-inset ring-[#1da0c3]/35'
+                                : badge === 'YouTube'
+                                  ? 'bg-[#ff0033]/15 text-[#ff4d6d] ring-1 ring-inset ring-[#ff0033]/35'
+                                  : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
+                      )}
+                    >
+                      {badge}
+                    </span>
+                  );
+                })()}
               </div>
               <ArtistLinks track={track} className="block text-xs text-[var(--fg-muted)]" />
             </div>
