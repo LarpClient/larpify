@@ -50,9 +50,80 @@ mod win {
     };
 
     const DISPLAY_NAME: &str = "Larpify";
+    const APP_USER_MODEL_ID: &str = "app.larpify.desktop";
     /// Stable grouping GUID so all Larpify/WebView2 audio streams merge into one mixer slider.
     const LARPIFY_GROUP_GUID: GUID = GUID::from_u128(0x9a4f7c12_3b8e_4d5a_a1c6_7e2b8f0d4c31);
     const LARPIFY_ICON_ICO: &[u8] = include_bytes!("../icons/icon.ico");
+
+    /// Registers `HKCU\Software\Classes\AppUserModelId\app.larpify.desktop` with DisplayName
+    /// and IconUri so Windows 10/11 SMTC, Media Flyout, ModernFlyouts, and EarTrumpet show
+    /// "Larpify" + Larpify's icon instead of "Msedgewebview2".
+    fn register_aumid_metadata(icon_path: &str) {
+        const HKEY_CURRENT_USER: isize = -2147483647; // 0x80000001
+        const KEY_SET_VALUE: u32 = 0x0002;
+        const REG_SZ: u32 = 1;
+
+        #[link(name = "advapi32")]
+        extern "system" {
+            fn RegCreateKeyExW(
+                hkey: isize,
+                sub_key: *const u16,
+                reserved: u32,
+                class: *const u16,
+                options: u32,
+                sam: u32,
+                sec: *const core::ffi::c_void,
+                result: *mut isize,
+                disposition: *mut u32,
+            ) -> i32;
+            fn RegSetValueExW(
+                hkey: isize,
+                name: *const u16,
+                reserved: u32,
+                ty: u32,
+                data: *const u8,
+                len: u32,
+            ) -> i32;
+            fn RegCloseKey(hkey: isize) -> i32;
+        }
+
+        let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+        let sub = wide(&format!("Software\\Classes\\AppUserModelId\\{APP_USER_MODEL_ID}"));
+        unsafe {
+            let mut hkey: isize = 0;
+            if RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                sub.as_ptr(),
+                0,
+                std::ptr::null(),
+                0,
+                KEY_SET_VALUE,
+                std::ptr::null(),
+                &mut hkey,
+                std::ptr::null_mut(),
+            ) == 0
+            {
+                let set_str = |k: &str, v: &str| {
+                    let kw = wide(k);
+                    let vw = wide(v);
+                    let _ = RegSetValueExW(
+                        hkey,
+                        kw.as_ptr(),
+                        0,
+                        REG_SZ,
+                        vw.as_ptr() as *const u8,
+                        (vw.len() * 2) as u32,
+                    );
+                };
+                set_str("DisplayName", DISPLAY_NAME);
+                if !icon_path.is_empty() {
+                    set_str("IconUri", icon_path);
+                }
+                set_str("IconBackgroundColor", "0");
+                let _ = RegCloseKey(hkey);
+            }
+        }
+    }
 
     /// Writes the embedded Larpify `.ico` to LocalAppData once and returns its direct path.
     /// Direct `.ico` paths are loaded reliably by EarTrumpet and Windows 10/11 Volume Mixer
@@ -283,6 +354,7 @@ mod win {
 
                 let self_pid = std::process::id();
                 let icon_path_str = resolve_icon_path();
+                register_aumid_metadata(&icon_path_str);
                 let display_name = HSTRING::from(DISPLAY_NAME);
                 let icon_path = HSTRING::from(&icon_path_str);
                 let mut registered_managers: HashMap<String, IAudioSessionManager2> = HashMap::new();
@@ -298,31 +370,49 @@ mod win {
                     &icon_path_str,
                 );
 
-                while rx.recv().is_ok() {
-                    // Drain any coalesced signals before branding.
-                    while rx.try_recv().is_ok() {}
-                    brand_all_endpoints(
-                        &enumerator,
-                        &session_cb,
-                        &mut registered_managers,
-                        self_pid,
-                        &display_name,
-                        &icon_path,
-                        &icon_path_str,
-                    );
-                    // One short follow-up pass in case Chromium populates/resets session metadata
-                    // moments after session creation.
-                    std::thread::sleep(Duration::from_millis(350));
-                    while rx.try_recv().is_ok() {}
-                    brand_all_endpoints(
-                        &enumerator,
-                        &session_cb,
-                        &mut registered_managers,
-                        self_pid,
-                        &display_name,
-                        &icon_path,
-                        &icon_path_str,
-                    );
+                // Event-driven branding with a lightweight 5s safety sweep so late-starting
+                // WebView2 AudioService processes (YouTube iframe / HLS / device switch) never
+                // stay branded as "msedgewebview2".
+                loop {
+                    match rx.recv_timeout(Duration::from_secs(5)) {
+                        Ok(()) => {
+                            while rx.try_recv().is_ok() {}
+                            brand_all_endpoints(
+                                &enumerator,
+                                &session_cb,
+                                &mut registered_managers,
+                                self_pid,
+                                &display_name,
+                                &icon_path,
+                                &icon_path_str,
+                            );
+                            for delay_ms in [400u64, 1400u64] {
+                                std::thread::sleep(Duration::from_millis(delay_ms));
+                                while rx.try_recv().is_ok() {}
+                                brand_all_endpoints(
+                                    &enumerator,
+                                    &session_cb,
+                                    &mut registered_managers,
+                                    self_pid,
+                                    &display_name,
+                                    &icon_path,
+                                    &icon_path_str,
+                                );
+                            }
+                        }
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                            brand_all_endpoints(
+                                &enumerator,
+                                &session_cb,
+                                &mut registered_managers,
+                                self_pid,
+                                &display_name,
+                                &icon_path,
+                                &icon_path_str,
+                            );
+                        }
+                        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                    }
                 }
             })
             .ok();

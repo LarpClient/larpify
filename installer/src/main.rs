@@ -264,6 +264,28 @@ fn register_uninstall(install_dir: &Path, icon_path: &Path, uninstaller_exe: &Pa
             );
             let _ = RegCloseKey(hkey);
         }
+
+        // Also register Larpify's AppUserModelID so Windows SMTC / Media Flyout always
+        // identifies Larpify cleanly with its name and icon instead of Msedgewebview2.
+        let mut aumid_key = HKEY::default();
+        if RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Classes\\AppUserModelId\\app.larpify.desktop"),
+            None,
+            None,
+            REG_OPTION_NON_VOLATILE,
+            KEY_WRITE,
+            None,
+            &mut aumid_key,
+            None,
+        )
+        .is_ok()
+        {
+            reg_set_str(aumid_key, "DisplayName", "Larpify");
+            reg_set_str(aumid_key, "IconUri", &icon_path.to_string_lossy());
+            reg_set_str(aumid_key, "IconBackgroundColor", "0");
+            let _ = RegCloseKey(aumid_key);
+        }
     }
 }
 
