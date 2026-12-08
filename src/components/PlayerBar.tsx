@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Heart, ListMusic, MicVocal, Maximize2, Disc3, Play, Pause, Moon, Gauge, PictureInPicture2 } from 'lucide-react';
 import { usePlayer, useClock } from '@/player/store';
 import { LikeHeart } from './LikeHeart';
@@ -9,6 +9,8 @@ import { useSettings } from '@/stores/settings';
 import { useT } from '@/i18n';
 import { Artwork } from './Artwork';
 import { ArtistLinks, bandcampAlbumHref } from './TrackRow';
+import { openMenuFromEvent } from './Menu';
+import { trackMenuItems } from './trackActions';
 import { ProgressBar, TransportControls, VolumeControl } from './PlayerControls';
 import { cn } from '@/lib/utils';
 import { useDominantColor, useMediaQuery } from '@/lib/hooks';
@@ -25,6 +27,7 @@ export function PlayerBar() {
 
 function PlayerBarInner() {
   const t = useT();
+  const navigate = useNavigate();
   const track = usePlayer((s) => s.queue[s.index]);
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
   const playing = usePlayer((s) => s.status === 'playing');
@@ -73,7 +76,10 @@ function PlayerBarInner() {
 
   return (
     <footer className="player-bar hidden h-[84px] shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] items-center gap-4 px-3 md:grid" aria-label="Player">
-      <div className="player-sec-track flex min-w-0 items-center gap-3">
+      <div
+        className="player-sec-track flex min-w-0 items-center gap-3"
+        onContextMenu={(e) => { if (track) openMenuFromEvent(e, trackMenuItems(track, navigate)); }}
+      >
         {track ? (
           <>
             {showPlayerArt && (

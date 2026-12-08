@@ -58,12 +58,45 @@ export function startDesktopIntegration(): () => void {
     let lastSyncedPos = -1;
     let lastSyncedAt = 0;
     let lastAudioBrandKey = '';
+    let lastSmtcKey = '';
+    let lastSmtcPos = -1;
+    let lastSmtcAt = 0;
+
+    const pushSmtc = (force = false) => {
+      const s = usePlayer.getState();
+      const clock = useClock.getState();
+      const tr = s.queue[s.index];
+      const status = !tr ? 'stopped' : s.status === 'playing' ? 'playing' : 'paused';
+      const dur = clock.duration || tr?.durationSec || 0;
+      const pos = Math.max(0, clock.position || 0);
+      const art = tr ? artworkUrl(tr.artwork, 512) || null : null;
+      const coverUrl = art && /^https?:\/\//i.test(art) ? art : null;
+      const smtcKey = tr
+        ? `${status}|${tr.id}|${tr.title}|${artistNames(tr.artists)}|${tr.album?.name ?? ''}|${coverUrl ?? ''}|${Math.round(dur)}`
+        : 'stopped';
+      if (!force && smtcKey === lastSmtcKey) return;
+      lastSmtcKey = smtcKey;
+      lastSmtcPos = pos;
+      lastSmtcAt = Date.now();
+      void invoke('set_smtc_state', {
+        payload: {
+          title: tr?.title ?? null,
+          artist: tr ? artistNames(tr.artists) || 'Larpify' : null,
+          album: tr?.album?.name ?? null,
+          coverUrl,
+          durationSec: dur > 0 ? dur : null,
+          positionSec: tr ? pos : null,
+          status,
+        },
+      }).catch(() => {});
+    };
 
     const pushPresence = (force = false) => {
       const s = usePlayer.getState();
       const clock = useClock.getState();
       const tr = s.queue[s.index];
       const playing = s.status === 'playing';
+      pushSmtc(force);
       if (playing && tr) {
         const brandKey = `${tr.id}|${tr.source.kind}`;
         if (brandKey !== lastAudioBrandKey) {
@@ -159,12 +192,23 @@ export function startDesktopIntegration(): () => void {
     pushPresence(true);
     cleanups.push(usePlayer.subscribe(() => pushPresence(false)));
 
-    // Re-sync Discord progress bar when the user seeks or when duration metadata arrives.
+    // Re-sync Discord progress bar & native Windows SMTC timeline on seek, duration metadata, or periodic drift.
     cleanups.push(
       useClock.subscribe((clock, prev) => {
         const ps = usePlayer.getState();
-        if (ps.status !== 'playing' || !useSettings.getState().discordRpc) return;
         const durChanged = Math.round(clock.duration) !== Math.round(prev.duration) && clock.duration > 0;
+        if (ps.status === 'playing') {
+          const smtcElapsed = (Date.now() - lastSmtcAt) / 1000;
+          const expectedSmtcPos = lastSmtcPos + smtcElapsed * ps.playbackRate;
+          const smtcSeeked = lastSmtcPos >= 0 && Math.abs(clock.position - expectedSmtcPos) > 2.5;
+          if (durChanged || smtcSeeked || smtcElapsed >= 5) {
+            pushSmtc(true);
+          }
+        } else if (durChanged) {
+          pushSmtc(true);
+        }
+
+        if (ps.status !== 'playing' || !useSettings.getState().discordRpc) return;
         const elapsed = (Date.now() - lastSyncedAt) / 1000;
         const expectedPos = lastSyncedPos + elapsed * ps.playbackRate;
         const seeked = lastSyncedPos >= 0 && Math.abs(clock.position - expectedPos) > 3.5;
@@ -197,7 +241,9 @@ export function startDesktopIntegration(): () => void {
 
     const handleAction = (action: string) => {
       const p = usePlayer.getState();
-      if (action === 'toggle') { multiTap.reset(); p.togglePlay(); }
+      if (action === 'play') { multiTap.reset(); if (p.status !== 'playing') p.togglePlay(); }
+      else if (action === 'pause') { multiTap.reset(); if (p.status === 'playing') p.togglePlay(); }
+      else if (action === 'toggle') { multiTap.reset(); p.togglePlay(); }
       else if (action === 'next') { multiTap.reset(); p.next(true); }
       else if (action === 'prev') { multiTap.reset(); p.prev(); }
       else if (action === 'multitap') multiTap.tap();
@@ -213,13 +259,28 @@ export function startDesktopIntegration(): () => void {
 
     const unlistenTray = await listen<string>('tray-action', (e) => handleAction(e.payload));
     const unlistenGlobal = await listen<string>('global-shortcut', (e) => handleAction(e.payload));
+    const unlistenSmtc = await listen<string>('smtc-action', (e) => handleAction(e.payload));
+    const unlistenSmtcSeek = await listen<number>('smtc-seek', (e) => {
+      if (typeof e.payload === 'number' && Number.isFinite(e.payload)) {
+        usePlayer.getState().seek(Math.max(0, e.payload));
+      }
+    });
+    const unlistenSmtcSeekBy = await listen<number>('smtc-seek-by', (e) => {
+      if (typeof e.payload === 'number' && Number.isFinite(e.payload)) {
+        const pos = useClock.getState().position || 0;
+        usePlayer.getState().seek(Math.max(0, pos + e.payload));
+      }
+    });
     const unlistenHidden = await listen<boolean>('tray-hidden', (e) => useUi.getState().setTrayHidden(!!e.payload));
     if (disposed) {
       unlistenTray();
       unlistenGlobal();
+      unlistenSmtc();
+      unlistenSmtcSeek();
+      unlistenSmtcSeekBy();
       unlistenHidden();
     } else {
-      cleanups.push(unlistenTray, unlistenGlobal, unlistenHidden);
+      cleanups.push(unlistenTray, unlistenGlobal, unlistenSmtc, unlistenSmtcSeek, unlistenSmtcSeekBy, unlistenHidden);
     }
   })();
 

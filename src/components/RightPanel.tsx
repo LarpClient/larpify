@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { X, ListMusic, MicVocal, Disc3 } from 'lucide-react';
 import { useUi, type RightPanel as Panel } from '@/stores/ui';
 import { usePlayer } from '@/player/store';
@@ -10,6 +10,8 @@ import { LyricsView } from './LyricsView';
 import { VideoSlot } from './VideoHost';
 import { Artwork } from './Artwork';
 import { ArtistLinks, bandcampAlbumHref } from './TrackRow';
+import { openMenuFromEvent } from './Menu';
+import { trackMenuItems } from './trackActions';
 import { cn } from '@/lib/utils';
 import { useDominantColor, useMediaQuery } from '@/lib/hooks';
 
@@ -22,6 +24,7 @@ export function RightPanel() {
 
 function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
   const t = useT();
+  const navigate = useNavigate();
   const setPanel = useUi((s) => s.setRightPanel);
   const fullscreen = useUi((s) => s.fullscreen);
   const track = usePlayer((s) => s.queue[s.index]);
@@ -66,6 +69,10 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
           <div className="space-y-4 p-4" style={artworkGradient ? { background: `linear-gradient(180deg, ${color}55, transparent 320px)` } : undefined}>
             {track ? (
               <>
+                <div
+                  className="space-y-4"
+                  onContextMenu={(e) => openMenuFromEvent(e, trackMenuItems(track, navigate))}
+                >
                 <Artwork src={track.artwork} size={360} className="aspect-square w-full shadow-2xl" rounded="rounded-xl" eager />
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -103,6 +110,7 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
                   ) : track.album?.name ? (
                     <div className="mt-1 truncate text-sm text-[var(--fg-subtle)]">{track.album.name}</div>
                   ) : null}
+                </div>
                 </div>
                 {nowPlayingLyrics ? (
                   !hideEmptyLyricsCard && (

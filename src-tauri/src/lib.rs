@@ -9,6 +9,7 @@ mod bandcamp;
 mod discord;
 mod hotkeys;
 mod local_files;
+mod smtc;
 mod soundcloud;
 
 use serde::{Deserialize, Serialize};
@@ -201,6 +202,11 @@ fn set_multitap_hotkey(mods: u32, vk: u32) {
 #[tauri::command]
 fn brand_audio_session() {
     audio_session::trigger();
+}
+
+#[tauri::command]
+fn set_smtc_state(payload: smtc::SmtcPayload) {
+    smtc::update(payload);
 }
 
 #[cfg(windows)]
@@ -740,6 +746,7 @@ pub fn run() {
             set_global_hotkey,
             set_multitap_hotkey,
             brand_audio_session,
+            set_smtc_state,
             get_autostart,
             set_autostart,
             set_discord_presence,
@@ -766,6 +773,7 @@ pub fn run() {
                 )?;
             }
             build_tray(app)?;
+            smtc::init(app.handle());
             audio_session::start();
             hotkeys::start(app.handle().clone());
             single_instance::watch(show_event, app.handle().clone());
