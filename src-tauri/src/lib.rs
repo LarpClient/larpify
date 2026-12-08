@@ -34,15 +34,71 @@ static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
         .expect("failed to build HTTP client")
 });
 
-/// Ask Windows to trim unused pages from this process's working set when hidden to tray.
+/// Ask Windows to trim unused pages from this process's working set AND its descendant
+/// `msedgewebview2.exe` renderer/GPU processes when minimized or hidden to tray.
 #[cfg(windows)]
 fn trim_working_set() {
+    use std::collections::HashMap;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+
+    const PROCESS_SET_QUOTA: u32 = 0x0100;
+
     extern "system" {
         fn GetCurrentProcess() -> isize;
+        fn OpenProcess(desired_access: u32, inherit_handle: i32, process_id: u32) -> isize;
         fn SetProcessWorkingSetSize(process: isize, min: usize, max: usize) -> i32;
     }
+
     unsafe {
         let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+
+        let root_pid = std::process::id();
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return;
+        };
+        let mut parents: HashMap<u32, u32> = HashMap::new();
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        if Process32FirstW(snap, &mut entry).is_ok() {
+            loop {
+                parents.insert(entry.th32ProcessID, entry.th32ParentProcessID);
+                if Process32NextW(snap, &mut entry).is_err() {
+                    break;
+                }
+            }
+        }
+        let _ = CloseHandle(snap);
+
+        for &pid in parents.keys() {
+            if pid == root_pid || pid == 0 {
+                continue;
+            }
+            let mut cur = pid;
+            let mut descendant = false;
+            for _ in 0..16 {
+                match parents.get(&cur).copied() {
+                    Some(p) if p == root_pid => {
+                        descendant = true;
+                        break;
+                    }
+                    Some(p) if p != 0 && p != cur => cur = p,
+                    _ => break,
+                }
+            }
+            if descendant {
+                let h = OpenProcess(PROCESS_SET_QUOTA, 0, pid);
+                if h != 0 {
+                    let _ = SetProcessWorkingSetSize(h, usize::MAX, usize::MAX);
+                    let _ = CloseHandle(windows::Win32::Foundation::HANDLE(h as *mut core::ffi::c_void));
+                }
+            }
+        }
     }
 }
 

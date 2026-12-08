@@ -10,6 +10,7 @@ import { resolveBandcampUrl } from '@/services/bandcamp';
 import { useAsync } from '@/lib/hooks';
 import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
+import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { useT } from '@/i18n';
 import { Artwork } from './Artwork';
@@ -59,7 +60,23 @@ export function LinkResult({ link }: { link: MusicLink }) {
   const videoId = link.kind === 'video' ? link.videoId : null;
 
   const ytTrack = useAsync(
-    () => (videoId && provider.getTrack ? provider.getTrack(videoId) : Promise.resolve(null)),
+    async () => {
+      if (!videoId) return null;
+      const s = useSettings.getState();
+      const yt = provider.id === 'ytmusic' || provider.id === 'youtube-data'
+        ? provider
+        : getProvider({ id: 'ytmusic', region: s.region, lang: s.language });
+      const tr = yt.getTrack ? await yt.getTrack(videoId) : null;
+      if (!tr) return null;
+      if (tr.source.kind === 'youtube' && provider.id === 'spotify') {
+        return {
+          ...tr,
+          format: tr.format ?? 'YouTube',
+          source: { ...tr.source, pinSource: true },
+        };
+      }
+      return tr;
+    },
     [videoId, provider],
     !!videoId,
   );
@@ -405,18 +422,20 @@ export function LinkResult({ link }: { link: MusicLink }) {
         <div className="flex flex-wrap gap-2">
           <button onClick={() => playTracks([track], 0)} className="btn-accent flex items-center gap-2 px-5 py-2.5"><Play className="h-4 w-4" fill="currentColor" /> {t('link.play')}</button>
           <button onClick={() => { usePlayer.getState().addToQueue([track]); useUi.getState().toast(t('queue.added'), 'success'); }} className="chip flex items-center gap-2"><ListEnd className="h-4 w-4" /> {t('common.addToQueue')}</button>
-          {link.playlistId && provider.getPlaylist && !link.playlistId.startsWith('RD') && (
-            <button onClick={() => navigate(`/remote-playlist/${provider.id}/${link.playlistId}`)} className="chip flex items-center gap-2"><ListMusic className="h-4 w-4" /> {t('link.openPlaylist')}</button>
+          <button onClick={() => useUi.getState().openPlaylistPicker([track])} className="chip flex items-center gap-2"><ListPlus className="h-4 w-4" /> {t('common.addToPlaylist')}</button>
+          {link.playlistId && !link.playlistId.startsWith('RD') && (
+            <button onClick={() => navigate(`/remote-playlist/${provider.id === 'spotify' ? 'ytmusic' : provider.id}/${link.playlistId}`)} className="chip flex items-center gap-2"><ListMusic className="h-4 w-4" /> {t('link.openPlaylist')}</button>
           )}
         </div>
       </>,
     );
   }
 
+  const ytProviderId = provider.id === 'spotify' ? 'ytmusic' : provider.id;
   const target =
-    link.kind === 'playlist' ? { to: `/remote-playlist/${provider.id}/${link.playlistId}`, icon: ListMusic, label: t('link.openPlaylist'), ok: !!provider.getPlaylist }
-      : link.kind === 'album' ? { to: `/album/${link.browseId}`, icon: Disc3, label: t('link.openAlbum'), ok: !!provider.getAlbum }
-        : { to: `/artist/${link.channelId}`, icon: UserRound, label: t('link.openArtist'), ok: !!provider.getArtist };
+    link.kind === 'playlist' ? { to: `/remote-playlist/${ytProviderId}/${link.playlistId}`, icon: ListMusic, label: t('link.openPlaylist'), ok: true }
+      : link.kind === 'album' ? { to: `/album/${link.browseId}`, icon: Disc3, label: t('link.openAlbum'), ok: true }
+        : { to: `/artist/${link.channelId}`, icon: UserRound, label: t('link.openArtist'), ok: true };
   return shell(
     <>
       <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[var(--surface-hover)]"><target.icon className="h-6 w-6 accent-text" /></div>

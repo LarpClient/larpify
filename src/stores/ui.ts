@@ -23,11 +23,13 @@ interface UiState {
   newPlaylistOpen: boolean;
   deletePlaylistTarget: { id: string; name: string } | null;
   shortcutsOpen: boolean;
+  guiEditorOpen: boolean;
   setNewPlaylistOpen: (v: boolean) => void;
   confirmDeletePlaylist: (target: { id: string; name: string } | null) => void;
   newPlaylistDraft: { tracks: import('@/core/types').Track[]; name?: string } | null;
   openNewPlaylist: (draft?: { tracks: import('@/core/types').Track[]; name?: string }) => void;
   setShortcutsOpen: (v: boolean) => void;
+  setGuiEditorOpen: (v: boolean) => void;
   setCommandPaletteOpen: (v: boolean) => void;
   setMiniMode: (v: boolean) => void;
   setTrayHidden: (v: boolean) => void;
@@ -57,11 +59,13 @@ export const useUi = create<UiState>()((set, get) => ({
   newPlaylistOpen: false,
   deletePlaylistTarget: null,
   shortcutsOpen: false,
+  guiEditorOpen: false,
   setNewPlaylistOpen: (v) => set(v ? { newPlaylistOpen: true } : { newPlaylistOpen: false, newPlaylistDraft: null }),
   confirmDeletePlaylist: (deletePlaylistTarget) => set({ deletePlaylistTarget }),
   newPlaylistDraft: null,
   openNewPlaylist: (draft) => set({ newPlaylistOpen: true, newPlaylistDraft: draft ?? null }),
   setShortcutsOpen: (v) => set({ shortcutsOpen: v }),
+  setGuiEditorOpen: (v) => set({ guiEditorOpen: v }),
   setCommandPaletteOpen: (v) => set({ commandPaletteOpen: v }),
   setMiniMode: (v) => set({ miniMode: v }),
   setTrayHidden: (v) => set({ trayHidden: v }),

@@ -3,6 +3,8 @@ import { useSearchParams, Link, useLocation } from 'react-router-dom';
 import { Search as SearchIcon, X, Clock, Play, Library as LibraryIcon } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useProvider } from '@/services/provider';
+import { getProvider } from '@/providers/registry';
+import { useSettings } from '@/stores/settings';
 import { useAsync, useDebounced } from '@/lib/hooks';
 import { useLibrary } from '@/stores/library';
 import type { MediaItem, SearchFilter, Track } from '@/core/types';
@@ -18,7 +20,7 @@ import { isSoundCloudAvailable, searchSoundCloudTracks } from '@/services/soundc
 import { isBandcampAvailable, resolveBandcampUrl, searchBandcamp } from '@/services/bandcamp';
 import { useUi } from '@/stores/ui';
 
-type FilterTab = SearchFilter | 'soundcloud' | 'bandcamp';
+type FilterTab = SearchFilter | 'youtube' | 'soundcloud' | 'bandcamp';
 const FILTERS: SearchFilter[] = ['all', 'tracks', 'albums', 'artists', 'playlists'];
 
 export default function Search() {
@@ -32,15 +34,19 @@ export default function Search() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
   const rawFilter = (params.get('f') as FilterTab) || 'all';
+  const ytTabEnabled = provider.id !== 'ytmusic';
   const scEnabled = isSoundCloudAvailable();
   const bcEnabled = isBandcampAvailable();
   const filter: FilterTab =
-    (rawFilter === 'soundcloud' && !scEnabled) || (rawFilter === 'bandcamp' && !bcEnabled)
+    (rawFilter === 'youtube' && !ytTabEnabled) ||
+    (rawFilter === 'soundcloud' && !scEnabled) ||
+    (rawFilter === 'bandcamp' && !bcEnabled)
       ? 'all'
       : rawFilter;
+  const isYtFilter = filter === 'youtube';
   const isScFilter = filter === 'soundcloud';
   const isBcFilter = filter === 'bandcamp';
-  const isExternalFilter = isScFilter || isBcFilter;
+  const isExternalFilter = isYtFilter || isScFilter || isBcFilter;
   const q = useDebounced(input.trim(), 350);
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -70,6 +76,20 @@ export default function Search() {
     () => provider.search(q, (isExternalFilter ? 'all' : filter) as SearchFilter),
     [q, filter, isExternalFilter, provider],
     q.length > 0 && !link && !isExternalFilter,
+  );
+  const ytResults = useAsync(
+    async () => {
+      const s = useSettings.getState();
+      const yt = getProvider({ id: 'ytmusic', region: s.region, lang: s.language });
+      const res = await yt.search(q, 'tracks');
+      return res.tracks.map((tr) =>
+        tr.source.kind === 'youtube'
+          ? { ...tr, format: tr.format ?? 'YouTube', source: { ...tr.source, pinSource: true } }
+          : tr,
+      );
+    },
+    [q],
+    q.length > 0 && !link && isYtFilter,
   );
   const scResults = useAsync(
     () => searchSoundCloudTracks(q, 25),
@@ -115,9 +135,9 @@ export default function Search() {
   const hasLibraryHits = showLibTracks || showLibPlaylists || showLibAlbums || showLibArtists;
 
   useEffect(() => {
-    if ((results.data || scResults.data || bcResults.data) && q) addRecent(q);
+    if ((results.data || ytResults.data || scResults.data || bcResults.data) && q) addRecent(q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results.data, scResults.data, bcResults.data]);
+  }, [results.data, ytResults.data, scResults.data, bcResults.data]);
 
   const setFilter = (f: FilterTab) => {
     const next = new URLSearchParams(params);
@@ -129,6 +149,7 @@ export default function Search() {
   const empty = data && !data.tracks.length && !data.albums.length && !data.artists.length && !data.playlists.length;
   const filters: FilterTab[] = [
     ...FILTERS.filter((f) => f === 'all' || f === 'tracks' || (f === 'albums' ? provider.capabilities.albums : f === 'artists' ? true : provider.capabilities.remotePlaylists)),
+    ...(ytTabEnabled ? (['youtube'] as const) : []),
     ...(scEnabled ? (['soundcloud'] as const) : []),
     ...(bcEnabled ? (['bandcamp'] as const) : []),
   ];
@@ -228,6 +249,15 @@ export default function Search() {
               </div>
             )}
           </section>
+        )}
+        {q && isYtFilter && ytResults.loading && !ytResults.data && <ListSkeleton />}
+        {q && isYtFilter && !!ytResults.error && <ErrorState error={ytResults.error} onRetry={ytResults.reload} />}
+        {q && isYtFilter && ytResults.data && (
+          ytResults.data.length > 0 ? (
+            <TrackList tracks={ytResults.data} showAlbum={false} contextLabel={`YouTube · ${q}`} />
+          ) : (
+            <p className="py-10 text-center text-[var(--fg-muted)]">{t('search.noResults', { q })}</p>
+          )
         )}
         {q && isScFilter && scResults.loading && !scResults.data && <ListSkeleton />}
         {q && isScFilter && !!scResults.error && <ErrorState error={scResults.error} onRetry={scResults.reload} />}

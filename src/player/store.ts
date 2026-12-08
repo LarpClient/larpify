@@ -121,8 +121,9 @@ export const usePlayer = create<PlayerState>()(
         updateMediaSession(track);
         if (autoplay) scrobbleNowPlaying(track);
 
-        // If Spotify provider is active and signed in, auto-resolve legacy YouTube playlist tracks to Spotify!
-        if (track.source.kind === 'youtube' && useSettings.getState().provider === 'spotify' && isSpotifySignedIn()) {
+        // If Spotify provider is active and signed in, auto-resolve legacy YouTube playlist tracks to Spotify
+        // unless the user explicitly pinned this track to its YouTube version (`pinSource: true`).
+        if (track.source.kind === 'youtube' && !track.source.pinSource && useSettings.getState().provider === 'spotify' && isSpotifySignedIn()) {
           const cached = spotifyUriCache.get(track.id);
           if (cached) {
             const spSource = { kind: 'spotify' as const, uri: cached };
@@ -327,7 +328,11 @@ export const usePlayer = create<PlayerState>()(
           const cur = get().current();
           // In Spotify mode a YouTube-sourced track is resolved to Spotify on play (loadIndex);
           // cueing it in the YouTube iframe here would pop up the video card for nothing.
-          const resolvesToSpotify = cur?.source.kind === 'youtube' && useSettings.getState().provider === 'spotify' && isSpotifySignedIn();
+          const resolvesToSpotify =
+            cur?.source.kind === 'youtube' &&
+            !cur.source.pinSource &&
+            useSettings.getState().provider === 'spotify' &&
+            isSpotifySignedIn();
           if (cur && !resolvesToSpotify && get().status === 'idle') {
             const startSec = readSavedPos();
             listenTrack = cur;

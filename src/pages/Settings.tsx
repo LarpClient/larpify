@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard, X, RotateCcw } from 'lucide-react';
+import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard, X, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useSettings, type Theme } from '@/stores/settings';
 import { useAuth } from '@/stores/auth';
@@ -476,6 +476,21 @@ export default function SettingsPage() {
           <div className="pt-3 font-medium">{t('settings.layout')}</div>
           <LayoutPicker />
         </div>
+        <Row label={t('gui.title')} hint={t('gui.settingsHint')}>
+          <button
+            type="button"
+            onClick={() => useUi.getState().setGuiEditorOpen(true)}
+            className="btn-accent flex items-center gap-2 px-4 py-2 text-sm"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            {t('gui.openEditor')}
+            {s.guiLayout?.customized && (
+              <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px] font-bold uppercase">
+                {t('gui.customBadge')}
+              </span>
+            )}
+          </button>
+        </Row>
         <Row label={t('settings.theme')} hint={getTheme(s.colorTheme).light ? undefined : t('settings.lightNote')}>
           <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
             {themes.map((th) => (

@@ -227,6 +227,15 @@ export class LocalAudioEngine implements PlaybackEngine {
     this.audio?.pause();
   }
 
+  /** Releases the decoded audio buffer when switching away to another engine. */
+  release(): void {
+    this.loadSeq += 1;
+    if (!this.audio) return;
+    this.audio.pause();
+    this.audio.removeAttribute('src');
+    this.audio.load();
+  }
+
   seek(sec: number): void {
     if (!this.audio) return;
     try {

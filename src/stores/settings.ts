@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { ProviderId } from '@/core/types';
 import type { ThemeId } from '@/theme/themes';
 import type { LayoutId } from '@/theme/layouts';
+import { DEFAULT_GUI_LAYOUT, type GuiLayoutConfig } from '@/theme/guiLayout';
 import { DEFAULT_GLOBAL_HOTKEYS, type GlobalHotkeys, type HotkeyBinding } from '@/lib/hotkey';
 
 export type Theme = 'dark' | 'light' | 'system';
@@ -12,6 +13,7 @@ export interface SettingsState {
   theme: Theme;
   colorTheme: ThemeId;
   layout: LayoutId;
+  guiLayout: GuiLayoutConfig;
   language: 'pl' | 'en';
   provider: ProviderId;
   youtubeApiKey: string;
@@ -58,8 +60,9 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set, get) => ({
       theme: 'dark',
-      colorTheme: 'larpify',
+      colorTheme: 'lucid',
       layout: 'classic',
+      guiLayout: DEFAULT_GUI_LAYOUT,
       language: defaultLang(),
       provider: 'ytmusic',
       youtubeApiKey: '',

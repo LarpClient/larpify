@@ -1,23 +1,25 @@
 import { Check } from 'lucide-react';
 import { LAYOUTS, type LayoutDef } from './layouts';
+import { DEFAULT_GUI_LAYOUT } from './guiLayout';
 import { useSettings } from '@/stores/settings';
 import { cn } from '@/lib/utils';
 
 /** Visual grid of app layout presets with miniature live previews. */
 export function LayoutPicker() {
   const current = useSettings((s) => s.layout);
+  const guiCustomized = useSettings((s) => !!s.guiLayout?.customized);
   const lang = useSettings((s) => s.language);
   const set = useSettings((s) => s.set);
 
   return (
     <div className="grid grid-cols-1 gap-3 py-4 sm:grid-cols-2 lg:grid-cols-3">
       {LAYOUTS.map((l) => {
-        const active = l.id === current;
+        const active = !guiCustomized && l.id === current;
         return (
           <button
             key={l.id}
             type="button"
-            onClick={() => set({ layout: l.id })}
+            onClick={() => set({ layout: l.id, guiLayout: { ...DEFAULT_GUI_LAYOUT, panelOrder: [...DEFAULT_GUI_LAYOUT.panelOrder] } })}
             aria-pressed={active}
             className={cn(
               'group overflow-hidden rounded-xl border text-left transition-all hover:-translate-y-0.5',

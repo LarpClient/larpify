@@ -46,15 +46,17 @@ export function VideoHost() {
     const tr = s.queue[s.index];
     return !!tr && tr.source.kind === 'youtube';
   });
+  const isPinnedYt = usePlayer((s) => {
+    const tr = s.queue[s.index];
+    return tr?.source.kind === 'youtube' && !!tr.source.pinSource;
+  });
   const isIdle = usePlayer((s) => s.status === 'idle');
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
   const loadedKind = useLoadedEngine((s) => s.kind);
   // Don't spawn YouTube iframe on idle startup if the user switched their provider to Spotify.
-  const shouldMountYt = hasTrack && !(isSpotifyProvider && isIdle);
-  // Only show the card while the YouTube engine is the one actually playing. In Spotify mode a
-  // YouTube-sourced queue entry is resolved to Spotify on play, so until something has been loaded
-  // (or while the next track is being resolved) the previous engine's kind is what counts.
-  const ytVisible = hasTrack && (loadedKind ? loadedKind === 'youtube' : !(isSpotifyProvider && isSpotifySignedIn()));
+  const shouldMountYt = hasTrack && !(isSpotifyProvider && isIdle && !isPinnedYt);
+  // Only show the card while the YouTube engine is the one actually playing.
+  const ytVisible = hasTrack && (loadedKind ? loadedKind === 'youtube' : (isPinnedYt || !(isSpotifyProvider && isSpotifySignedIn())));
   const [floating, setFloating] = useState(true);
   // Floating card position (free drag). null = default spot above the player bar.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {

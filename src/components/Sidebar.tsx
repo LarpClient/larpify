@@ -6,6 +6,7 @@ import { useT } from '@/i18n';
 import { useLibrary } from '@/stores/library';
 import { useAuth } from '@/stores/auth';
 import { usePlayer } from '@/player/store';
+import { useLoadedEngine } from '@/player/multiEngine';
 import { useSettings } from '@/stores/settings';
 import { Artwork } from './Artwork';
 import { Equalizer } from './Equalizer';
@@ -46,6 +47,7 @@ function SidebarInner() {
   const collapsed = useSettings((s) => s.sidebarCollapsed);
   const dockVideo = useSettings((s) => s.dockVideoInSidebar);
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
+  const loadedEngine = useLoadedEngine((s) => s.kind);
   const pinnedIds = useSettings((s) => s.pinnedPlaylistIds);
   const togglePin = useSettings((s) => s.togglePinPlaylist);
   const setSettings = useSettings((s) => s.set);
@@ -110,7 +112,7 @@ function SidebarInner() {
   ];
 
   return (
-    <nav className={cn('sidebar hidden shrink-0 flex-col gap-2 transition-[width] duration-200 md:flex', collapsed ? 'w-[74px]' : 'w-[260px]')} aria-label="Main">
+    <nav data-collapsed={collapsed ? 'true' : undefined} className={cn('sidebar hidden shrink-0 flex-col gap-2 transition-[width] duration-200 md:flex', collapsed ? 'w-[74px]' : 'w-[260px]')} aria-label="Main">
       <div className={cn('card sidebar-scope pb-3 pt-4', collapsed ? 'px-2' : 'px-3')}>
         <div className={cn('mb-3 flex items-center', collapsed ? 'flex-col gap-2' : 'justify-between px-2')}>
           <NavLink to="/" aria-label="Larpify">
@@ -256,7 +258,7 @@ function SidebarInner() {
         </div>
       </div>
 
-      {!collapsed && dockVideo && hasTrack && !isSpotifyProvider && (
+      {!collapsed && dockVideo && hasTrack && (!isSpotifyProvider || loadedEngine === 'youtube') && (
         <div className="card shrink-0 overflow-hidden p-2">
           <VideoSlot priority={3} className="h-[200px] w-full rounded-lg" />
         </div>

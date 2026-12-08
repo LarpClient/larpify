@@ -1,32 +1,101 @@
-import { Check } from 'lucide-react';
+import { useState } from 'react';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { THEMES, type ThemeDef } from './themes';
 import { useSettings } from '@/stores/settings';
 import { cn } from '@/lib/utils';
 
-/** Grid of theme cards, each with a miniature mock-up drawn from its palette. */
+const FEATURED_THEME_IDS = ['lucid', 'larpify', 'spotify-dark'] as const;
+
+/** Grid of theme cards, collapsed by default to a compact preview row with an expand toggle. */
 export function ThemePicker() {
   const current = useSettings((s) => s.colorTheme);
   const lang = useSettings((s) => s.language);
   const set = useSettings((s) => s.set);
-  const groups: Array<{ id: 'larpify' | 'community'; label: string; hint?: string }> = [
-    { id: 'larpify', label: 'Larpify' },
+  const [expanded, setExpanded] = useState(false);
+
+  // Build compact preview list: always starts with Lucid (primary), includes active theme if different, up to 3 cards.
+  const previewThemes: ThemeDef[] = [];
+  const pushUnique = (id: string) => {
+    const found = THEMES.find((th) => th.id === id);
+    if (found && !previewThemes.some((p) => p.id === found.id)) previewThemes.push(found);
+  };
+  pushUnique('lucid');
+  if (current !== 'lucid') pushUnique(current);
+  for (const id of FEATURED_THEME_IDS) {
+    if (previewThemes.length >= 3) break;
+    pushUnique(id);
+  }
+
+  const remainingCount = Math.max(0, THEMES.length - previewThemes.length);
+
+  const groups: Array<{ id: 'larpify' | 'community'; label: string; hint?: string; themes: ThemeDef[] }> = [
+    {
+      id: 'larpify',
+      label: 'Larpify',
+      themes: [
+        ...THEMES.filter((th) => th.id === 'lucid'),
+        ...THEMES.filter((th) => (th.group ?? 'larpify') === 'larpify' && th.id !== 'lucid'),
+      ],
+    },
     {
       id: 'community',
       label: lang === 'pl' ? 'Społeczność · Spicetify' : 'Community · Spicetify',
       hint: lang === 'pl' ? 'Kolory i wygląd popularnych motywów Spicetify.' : 'Colours and look of popular Spicetify themes.',
+      themes: THEMES.filter((th) => th.group === 'community' && th.id !== 'lucid'),
     },
   ];
+
   return (
     <div className="py-2">
-      {groups.map((g) => (
-        <div key={g.id} className="pt-2">
-          <div className="flex items-baseline gap-2 px-0.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{g.label}</span>
-            {g.hint && <span className="text-xs text-[var(--fg-subtle)]">{g.hint}</span>}
+      {!expanded ? (
+        <>
+          <ThemeGrid themes={previewThemes} current={current} lang={lang} onPick={(id) => set({ colorTheme: id })} />
+          {remainingCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              aria-expanded={false}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 px-4 py-2.5 text-sm font-medium text-[var(--fg)] transition-colors hover:border-[var(--fg-subtle)] hover:bg-[var(--surface-hover)]"
+            >
+              <ChevronDown className="h-4 w-4 text-[var(--fg-muted)]" />
+              {lang === 'pl'
+                ? `Pokaż wszystkie motywy (${THEMES.length})`
+                : `Show all themes (${THEMES.length})`}
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="flex justify-end pb-1">
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              aria-expanded={true}
+              className="chip flex items-center gap-1.5 !px-3 !py-1.5 text-xs"
+            >
+              <ChevronUp className="h-3.5 w-3.5" />
+              {lang === 'pl' ? 'Zwiń motywy' : 'Show fewer themes'}
+            </button>
           </div>
-          <ThemeGrid themes={THEMES.filter((th) => (th.group ?? 'larpify') === g.id)} current={current} lang={lang} onPick={(id) => set({ colorTheme: id })} />
-        </div>
-      ))}
+          {groups.map((g) => (
+            <div key={g.id} className="pt-2">
+              <div className="flex items-baseline gap-2 px-0.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--fg-subtle)]">{g.label}</span>
+                {g.hint && <span className="text-xs text-[var(--fg-subtle)]">{g.hint}</span>}
+              </div>
+              <ThemeGrid themes={g.themes} current={current} lang={lang} onPick={(id) => set({ colorTheme: id })} />
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 px-4 py-2 text-sm font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]"
+          >
+            <ChevronUp className="h-4 w-4" />
+            {lang === 'pl' ? 'Zwiń motywy' : 'Show fewer themes'}
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -36,9 +105,11 @@ function ThemeGrid({ themes, current, lang, onPick }: { themes: ThemeDef[]; curr
     <div className="grid grid-cols-1 gap-3 py-3 sm:grid-cols-2 lg:grid-cols-3">
       {themes.map((th) => {
         const active = th.id === current;
+        const isPrimary = th.id === 'lucid';
         return (
           <button
             key={th.id}
+            type="button"
             onClick={() => onPick(th.id)}
             aria-pressed={active}
             className={cn(
@@ -51,6 +122,11 @@ function ThemeGrid({ themes, current, lang, onPick }: { themes: ThemeDef[]; curr
               <div>
                 <div className="flex flex-wrap items-center gap-1.5 font-semibold">
                   {th.name}
+                  {isPrimary && (
+                    <span className="rounded-full bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] px-1.5 py-0.5 text-[10px] font-semibold accent-text">
+                      {lang === 'pl' ? 'główny' : 'default'}
+                    </span>
+                  )}
                   {th.light && <span className="rounded-full bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--fg-muted)]">{lang === 'pl' ? 'jasny + ciemny' : 'light + dark'}</span>}
                   {th.dynamic && <span className="rounded-full bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--fg-muted)]">{lang === 'pl' ? 'z okładki' : 'from artwork'}</span>}
                 </div>

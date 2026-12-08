@@ -38,7 +38,7 @@ function PlayerBarInner() {
   const openPanel = useUi((s) => s.openPanel);
   const setFullscreen = useUi((s) => s.setFullscreen);
   const setMiniMode = useUi((s) => s.setMiniMode);
-  const isTopBar = useSettings((s) => s.layout === 'topbar');
+  const isTopBar = useSettings((s) => (s.guiLayout?.customized ? s.guiLayout.playerPosition === 'top' : s.layout === 'topbar'));
   const [popover, setPopover] = useState<'speed' | 'sleep' | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [sleepNow, setSleepNow] = useState(() => Date.now());

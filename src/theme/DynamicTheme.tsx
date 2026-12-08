@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { usePlayer } from '@/player/store';
+import { useUi } from '@/stores/ui';
+import { useNotifications } from '@/stores/notifications';
 import { artworkUrl } from '@/lib/utils';
 import { dominantColor, FALLBACK } from '@/services/color';
 
@@ -79,9 +81,11 @@ export function DynamicAccent() {
 /** Blurred copy of the current artwork behind the (translucent) panels. */
 export function ArtBackdrop() {
   const art = usePlayer((s) => s.queue[s.index]?.artwork);
+  const occluded = useUi((s) => s.fullscreen) || useNotifications((s) => !!s.activeWrapped);
   // Heavily blurred backdrop needs only a 64px texture (cuts decoded bitmap VRAM ~4x).
   const url = art ? artworkUrl(art, 64) : undefined;
   const [failed, setFailed] = useState<string | null>(null);
+  if (occluded) return null;
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden>
       <AnimatePresence>

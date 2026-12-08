@@ -85,6 +85,8 @@ export class MultiEngine implements PlaybackEngine {
         this.sc.release();
       } else if (this.active === 'bandcamp' && nextKind !== 'bandcamp') {
         this.bc.release();
+      } else if (this.active === 'local' && nextKind !== 'local') {
+        this.local.release();
       }
       this.active = nextKind;
     }

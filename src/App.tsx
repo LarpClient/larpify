@@ -7,6 +7,8 @@ import { PlayerBar, MiniPlayer } from '@/components/PlayerBar';
 import { RightPanel } from '@/components/RightPanel';
 import { VideoHost } from '@/components/VideoHost';
 import { MenuHost } from '@/components/Menu';
+import { GuiEditorDrawer } from '@/components/GuiEditorDrawer';
+import { applyGuiLayout } from '@/theme/guiLayout';
 import { Toasts } from '@/components/Toasts';
 import { PlaylistPicker } from '@/components/PlaylistPicker';
 import { NotificationBell } from '@/components/NotificationBell';
@@ -160,7 +162,13 @@ export default function App() {
   const dynamicTheme = useSettings((s) => getTheme(s.colorTheme).dynamic);
   const artBackdrop = useSettings((s) => getTheme(s.colorTheme).artBackdrop);
   const layout = useSettings((s) => s.layout);
+  const guiLayout = useSettings((s) => s.guiLayout);
+  const playerOnTop = guiLayout?.customized ? guiLayout.playerPosition === 'top' : layout === 'topbar';
   const trayHidden = useUi((s) => s.trayHidden);
+
+  useEffect(() => {
+    applyGuiLayout(guiLayout);
+  }, [guiLayout]);
 
   useEffect(() => {
     void useAuth.getState().init();
@@ -220,7 +228,7 @@ export default function App() {
             <div className="relative z-[1] flex h-full flex-col">
               <TitleBar />
               <OfflineBanner />
-              {layout === 'topbar' && <PlayerBar />}
+              {playerOnTop && <PlayerBar />}
               <div
                 className={'app-shell ' + (
                   layout === 'compact'
@@ -239,7 +247,7 @@ export default function App() {
               <div className={hasTrack ? 'pb-1 md:pb-0' : ''}>
                 <MiniPlayer />
               </div>
-              {layout !== 'topbar' && <PlayerBar />}
+              {!playerOnTop && <PlayerBar />}
               <MobileNav />
             </div>
             <LazyModals />
@@ -255,6 +263,7 @@ export default function App() {
             <DeletePlaylistDialog />
             <ShortcutsDialog />
             <ShortcutRouterBridge />
+            <GuiEditorDrawer />
             <MenuHost />
             <Toasts />
           </>

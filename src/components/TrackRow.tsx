@@ -112,7 +112,9 @@ export const TrackRow = memo(function TrackRow({
                       ? 'bg-[#ff7700]/15 text-[#ff8822] ring-1 ring-inset ring-[#ff7700]/35'
                       : track.format === 'Bandcamp'
                         ? 'bg-[#1da0c3]/15 text-[#3cc2e6] ring-1 ring-inset ring-[#1da0c3]/35'
-                        : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
+                        : track.format === 'YouTube'
+                          ? 'bg-[#ff0033]/15 text-[#ff4d6d] ring-1 ring-inset ring-[#ff0033]/35'
+                          : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
                 )}
               >
                 {track.format}

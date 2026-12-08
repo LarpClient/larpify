@@ -105,7 +105,9 @@ export function ProgressBar({ className }: { className?: string }) {
           if (!duration) return;
           const r = e.currentTarget.getBoundingClientRect();
           const p = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-          setHover({ pct: p * 100, sec: p * duration });
+          const sec = Math.floor(p * duration);
+          const pct = Math.round(p * 200) / 2;
+          setHover((prev) => (prev && prev.sec === sec && prev.pct === pct ? prev : { pct, sec }));
         }}
         onMouseLeave={() => setHover(null)}
       >
