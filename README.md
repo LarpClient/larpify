@@ -6,14 +6,15 @@
 
 ### Twoja muzyka. Twoje zasady.
 
-Błyskawiczny odtwarzacz muzyki zbudowany w **Rust + Tauri**.<br/>
-Katalog YouTube Music, teksty na żywo, 11 motywów, paleta <kbd>Ctrl</kbd>+<kbd>K</kbd>, Discord RPC, pliki FLAC i prywatne statystyki — bez Electrona i bez zakładania konta.
+Błyskawiczny odtwarzacz muzyki na Windows zbudowany w **Rust + Tauri**.<br/>
+**Spotify, YouTube, SoundCloud, Bandcamp i Twoje pliki FLAC w jednej playliście** — teksty na żywo, 21 motywów, edytor GUI na żywo, paleta <kbd>Ctrl</kbd>+<kbd>K</kbd>, Discord RPC i prywatne statystyki. Bez Electrona i bez zakładania konta.
 
 <p>
   <a href="https://github.com/LarpClient/larpify/releases/latest"><img src="https://img.shields.io/github/v/release/LarpClient/larpify?style=for-the-badge&color=b5ff65&labelColor=0b0c0f&label=wersja" alt="Wersja" /></a>
   <a href="https://github.com/LarpClient/larpify/releases"><img src="https://img.shields.io/github/downloads/LarpClient/larpify/total?style=for-the-badge&color=7b3fe4&labelColor=0b0c0f&label=pobrania" alt="Pobrania" /></a>
   <img src="https://img.shields.io/badge/platforma-Windows%2010%2F11-00a4ef?style=for-the-badge&labelColor=0b0c0f" alt="Windows" />
-  <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri-~2.5%20MB-ff6b2c?style=for-the-badge&labelColor=0b0c0f" alt="Rust + Tauri" />
+  <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri-~3.5%20MB-ff6b2c?style=for-the-badge&labelColor=0b0c0f" alt="Rust + Tauri" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencja-MIT-a1a8a0?style=for-the-badge&labelColor=0b0c0f" alt="Licencja MIT" /></a>
 </p>
 
 <h3>
@@ -31,25 +32,19 @@ Katalog YouTube Music, teksty na żywo, 11 motywów, paleta <kbd>Ctrl</kbd>+<kbd
 
 <br/>
 
-## ✨ Nowość w v0.2.5 — Larpify Wrapped
+## ✨ Nowości w v1.6
 
-<table>
-<tr>
-<td width="55%">
+| | |
+|---|---|
+| 🔀 **Pięć źródeł, jedna playlista** | Spotify, YouTube, SoundCloud (remixy, leaki, sety), Bandcamp i pliki lokalne — mieszasz je dowolnie, a kolorowe odznaki pokazują źródło utworu |
+| 🎛️ **Edytor GUI i HUD na żywo** | Pozycja i rozmiar paneli, pasek odtwarzacza na dole/górze, pełny lub pływający, kolejność sekcji, skala i rozmycie szkła. Presety *Domyślny · Pływający · Kompakt · Kinowy* i kody HUD do udostępniania |
+| 🖼️ **Własne tło w motywie Lucid** | Tapeta, GIF albo wideo MP4/WebM pod szkłem interfejsu, z regulacją rozmycia i przyciemnienia |
+| 📌 **Mini-player jak PiP** | Regulowana przezroczystość i przypinanie „zawsze na wierzchu” |
+| 📁 **Foldery i narzędzia playlist** | Foldery, duplikowanie, usuwanie duplikatów, eksport, własne okładki; Polubione bez duplikatów i z ręczną kolejnością |
+| 🔊 **Wyrównywanie głośności** | Jeden poziom dla wszystkich źródeł + własna ikona Larpify w mikserze Windows i EarTrumpet |
+| ⚡ **Nowy instalator** | Natywny, minimalistyczny `Larpify-Setup.exe` napisany w Rust — gotowe w kilka sekund |
 
-Co miesiąc i co rok dostajesz **pełnoekranowe story o swojej muzyce**:
-
-- 🔢 licznik minut, top artysta z obracającym się pierścieniem i top utwór na winylu
-- 🕒 zegar słuchania 24h i Twój styl słuchania na holograficznej karcie
-- 🎉 karta podsumowania z konfetti, odtwarzaniem top 5 i zapisem playlisty
-- 👆 klik = dalej, przytrzymanie = pauza — jak na Instagramie
-
-Podgląd w dowolnym momencie: *Ustawienia → Narzędzia deweloperskie*.
-
-</td>
-<td width="45%"><img src="site/media/wrapped.jpg" alt="Larpify Wrapped" /></td>
-</tr>
-</table>
+Pełna lista zmian: [Wydania](https://github.com/LarpClient/larpify/releases) · [strona → Co nowego](https://larpclient.github.io/larpify/#new)
 
 ## 📸 Podgląd
 
@@ -62,29 +57,45 @@ Podgląd w dowolnym momencie: *Ustawienia → Narzędzia deweloperskie*.
 <td width="50%"><img src="site/media/command-palette.jpg" alt="Paleta Ctrl+K" /><p align="center"><b>Ctrl + K</b> — biblioteka, katalog i komendy</p></td>
 <td width="50%"><img src="site/media/stats.jpg" alt="Statystyki" /><p align="center"><b>Statystyki</b> — w 100% lokalnie</p></td>
 </tr>
+<tr>
+<td width="50%"><img src="site/media/wrapped.jpg" alt="Larpify Wrapped" /><p align="center"><b>Larpify Wrapped</b> — Twój miesiąc i rok w muzyce</p></td>
+<td width="50%"><img src="site/media/artist.jpg" alt="Strony wykonawców" /><p align="center"><b>Wykonawcy</b> — dyskografia i Twoje polubione</p></td>
+</tr>
 </table>
 
 <div align="center">
-  <img src="site/media/themes.gif" alt="11 motywów" width="80%" />
-  <p><b>11 motywów i 5 układów</b> — Larpify, Cosmos, Velvet, Nord, Comfy, Emerald, Bloom, Crimson, Sunset, Cyber, Sakura</p>
+  <img src="site/media/themes.gif" alt="Motywy Larpify" width="80%" />
+  <p><b>21 motywów i 5 układów</b> — 11 motywów Larpify oraz 10 społecznościowych w stylu Spicetify (Lucid, Fluent, Bloom Neon, Midnight Dark, Neko, Dracula, Blossom, Catppuccin, Rosé Pine, Everforest)</p>
 </div>
 
-## 🚀 Funkcje
+## 🚀 Wszystkie funkcje
 
 | | |
 |---|---|
-| 🎤 **Teksty 60 FPS** | Synchronizowane z LRCLIB, linia po linii i słowo po słowie, klik = przewijanie, offset ±0.5 s per utwór |
+| 🎧 **Źródła muzyki** | Spotify (oficjalny odtwarzacz, wymaga Premium), YouTube / YouTube Music, SoundCloud, Bandcamp i pliki lokalne — w jednej bibliotece i jednej kolejce |
+| 🔎 **Wyszukiwanie** | Jedno pole, wyniki ze wszystkich źródeł, filtry Spotify / YouTube / SoundCloud / Bandcamp, pełne wyszukiwanie wideo YouTube, wklejanie linków |
+| 🎤 **Teksty 60 FPS** | Synchronizowane z LRCLIB, linia po linii i słowo po słowie, klik = przewijanie, offset ±0.5 s per utwór, karta tekstu w panelu „Teraz odtwarzane” |
 | ⌨️ **Paleta Ctrl+K** | Jedno okno do biblioteki, katalogu na żywo i komend (<kbd>Shift</kbd>+<kbd>Enter</kbd> następny, <kbd>Alt</kbd>+<kbd>Enter</kbd> do kolejki) |
-| 🎛️ **Priority Queue** | Ręcznie dodane utwory grają przed playlistą (FIFO), historia kolejki, autoodtwarzanie „radio” |
+| 🎛️ **Priority Queue** | Ręcznie dodane utwory grają przed playlistą (FIFO), środkowy klik = zagraj jako następny, historia kolejki, autoodtwarzanie „radio” |
+| 📁 **Biblioteka** | Foldery playlist, duplikowanie, usuwanie duplikatów, eksport, własne okładki, polub wiele utworów naraz, polubione utwory wykonawcy |
 | 🎮 **Discord Rich Presence** | Okładka, pasek postępu, przyciski + scrobbling Last.fm i ListenBrainz |
-| 💿 **Pliki lokalne** | FLAC 24-bit, WAV, MP3 — pełne odtwarzanie lossless obok katalogu online |
-| 📊 **Statystyki i Wrapped** | Czas słuchania, top artyści, zapisane tygodnie, miesięczne i roczne Wrapped |
-| 🎨 **Personalizacja** | 11 motywów, 5 układów, tryb jasny/ciemny, PL/EN |
-| 🖥️ **Desktop** | Mini-player zawsze na wierzchu, globalne skróty, automatyczne aktualizacje |
-| 📥 **Import** | Spotify (OAuth PKCE), CSV (Exportify) i lista tekstowa |
+| 💿 **Pliki lokalne** | FLAC 24-bit, WAV, MP3, OGG — lossless, edycja tagów, automatyczne skanowanie folderów przy starcie |
+| 📊 **Statystyki i Wrapped** | Czas słuchania, top artyści, zapisane tygodnie, miesięczne i roczne Wrapped — wszystko liczone lokalnie |
+| 🎨 **Personalizacja** | 21 motywów, 5 układów, edytor GUI/HUD, własne tło (obraz/GIF/wideo), gradient z okładki, tryb jasny/ciemny, PL/EN |
+| 🖥️ **Desktop** | Mini-player PiP, konfigurowalne globalne skróty, przycisk multi-tap (1× pauza, 2× następny, 3× poprzedni), autostart, tray, automatyczne aktualizacje |
+| 🔊 **Dźwięk** | Wyrównywanie głośności między źródłami, timer snu, prędkość odtwarzania, ikona w mikserze Windows |
+| 📥 **Import** | Spotify jednym kliknięciem (playlisty z okładkami + Polubione), linki SoundCloud i Bandcamp, CSV (Exportify), lista tekstowa |
 | ☁️ **Synchronizacja** | Opcjonalne konta Supabase — biblioteka na wielu urządzeniach |
 
-> Larpify nie przechowuje plików audio i nie obchodzi reklam ani zabezpieczeń. Katalog pochodzi z YouTube Music, a odtwarzanie odbywa się **przez oficjalny osadzony odtwarzacz YouTube**. Szczegóły i ograniczenia: [docs/INTEGRATION.md](docs/INTEGRATION.md).
+## ℹ️ Informacja o integracjach
+
+Larpify to niezależny projekt. Nie jest powiązany ze Spotify, YouTube, SoundCloud ani Bandcampem. Nazwy serwisów wskazują źródła muzyki i obsługiwane integracje.
+
+Larpify nie hostuje plików audio. Aplikacja odtwarza muzykę ze źródeł zewnętrznych oraz pliki lokalne użytkownika. Korzystając z danej integracji, użytkownik odpowiada za przestrzeganie regulaminu tego serwisu.
+
+Larpify jest darmowy i nie ma subskrypcji, płatnych funkcji ani własnych reklam. Zewnętrzni dostawcy mogą wyświetlać swoje reklamy. Opcjonalne odtwarzanie przez Spotify wymaga konta Spotify Premium.
+
+[Szczegóły integracji i ich ograniczenia](docs/INTEGRATION.md).
 
 ## ⌨️ Skróty klawiszowe
 
@@ -198,6 +209,10 @@ i ustaw `VITE_YT_PROXY_URL=https://<projekt>.supabase.co/functions/v1/yt-proxy` 
 YouTube.js (MIT), React (MIT), Zustand (MIT), Framer Motion (MIT), Lucide (ISC), Tailwind CSS (MIT), Supabase JS (MIT), Tauri (MIT/Apache-2.0), fonty Inter i Space Grotesk (OFL). Kod Metrolist/SimpMusic (GPL-3.0) **nie** został skopiowany.
 
 </details>
+
+## Licencja
+
+Kod Larpify jest dostępny na [licencji MIT](LICENSE). Zewnętrzne zależności i materiały innych autorów podlegają własnym warunkom licencyjnym.
 
 <br/>
 

@@ -458,7 +458,7 @@ html[data-theme="lucid"] .media-card { border-radius: 1.1rem; }
 html[data-theme="lucid"] .media-card:hover { background: var(--t-hover); }
 html[data-theme="lucid"] .range { height: 5px; background: linear-gradient(to right, var(--dyn, #8ab4f8) var(--pct), rgb(255 255 255 / .14) var(--pct)); }
 
-/* ── Spotify Dark: the familiar desktop client shape ── */
+/* ── Midnight Dark ── */
 html[data-theme="spotify-dark"] .app-shell { gap: 8px; padding: 8px; }
 html[data-theme="spotify-dark"] .card { border: 0; border-radius: 8px; }
 html[data-theme="spotify-dark"] .player-bar { background: #000; height: 72px; }

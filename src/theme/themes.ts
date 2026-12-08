@@ -267,10 +267,10 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: 'spotify-dark',
-    name: 'Spotify Dark',
+    name: 'Midnight Dark',
     group: 'community',
     credit: 'SyndiShanX/Spotify-Dark',
-    description: { pl: 'Kształt znanego klienta: czarne tło, karty z hoverem i biały przycisk play; niebieski akcent.', en: 'The familiar client shape: black chrome, hover cards and a white play button; blue accent.' },
+    description: { pl: 'Czarne tło, grafitowe karty, biały przycisk odtwarzania i niebieski akcent.', en: 'Black background, charcoal cards, a white play button and a blue accent.' },
     dark: {
       accent: '#35afea', accentStrong: '#6cc6f1', accentFg: '#00131c', logoAccent: '#35afea', logoCut: '#000000',
       bg: '#000000', bgElev: '#181818', surface: '#121212', surface2: '#242424', surfaceHover: '#2a2a2a',
