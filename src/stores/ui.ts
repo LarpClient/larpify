@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { uid } from '@/lib/utils';
 
-export type RightPanel = 'queue' | 'lyrics' | 'nowPlaying' | null;
+export type RightPanel = 'queue' | 'lyrics' | 'nowPlaying' | 'jam' | null;
 
 export interface Toast {
   id: string;

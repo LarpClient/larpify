@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Heart, ListMusic, MicVocal, Maximize2, Disc3, Play, Pause, Moon, Gauge, PictureInPicture2 } from 'lucide-react';
+import { Heart, ListMusic, MicVocal, Maximize2, Disc3, Play, Pause, Moon, Gauge, PictureInPicture2, Radio } from 'lucide-react';
 import { usePlayer, useClock } from '@/player/store';
 import { LikeHeart } from './LikeHeart';
 import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
 import { useSettings } from '@/stores/settings';
+import { useJam } from '@/stores/jam';
 import { useT } from '@/i18n';
 import { Artwork } from './Artwork';
 import { ArtistLinks, bandcampAlbumHref } from './TrackRow';
@@ -39,6 +40,8 @@ function PlayerBarInner() {
   const rightPanel = useUi((s) => s.rightPanel);
   const toggleRightPanel = useUi((s) => s.toggleRightPanel);
   const openPanel = useUi((s) => s.openPanel);
+  const jamLive = useJam((s) => s.status === 'connected' || s.status === 'reconnecting');
+  const jamCount = useJam((s) => s.members.length);
   const setFullscreen = useUi((s) => s.setFullscreen);
   const setMiniMode = useUi((s) => s.setMiniMode);
   const isTopBar = useSettings((s) => (s.guiLayout?.customized ? s.guiLayout.playerPosition === 'top' : s.layout === 'topbar'));
@@ -206,6 +209,28 @@ function PlayerBarInner() {
             <PanelButton active={rightPanel === 'nowPlaying'} onClick={() => toggleRightPanel('nowPlaying')} label={t('queue.nowPlaying')} icon={Disc3} wideOnly />
             <PanelButton active={rightPanel === 'lyrics'} onClick={() => openPanel('lyrics')} label={t('common.lyrics')} icon={MicVocal} />
             <PanelButton active={rightPanel === 'queue'} onClick={() => openPanel('queue')} label={t('common.queue')} icon={ListMusic} />
+            <button
+              type="button"
+              aria-label={t('jam.title')}
+              title={t('jam.title')}
+              aria-pressed={rightPanel === 'jam'}
+              onClick={() => toggleRightPanel('jam')}
+              className={cn(
+                'btn-ghost relative hidden items-center gap-1 p-2 lg:flex',
+                (rightPanel === 'jam' || jamLive) && 'accent-text',
+              )}
+            >
+              <Radio className="h-4 w-4" />
+              {jamLive && (
+                <>
+                  <span className="text-[10px] font-bold tabular-nums">{jamCount}</span>
+                  <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+                </>
+              )}
+              {rightPanel === 'jam' && !jamLive && (
+                <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent)]" />
+              )}
+            </button>
           </>
         )}
         {showPlayerVolume && <VolumeControl className="ml-1 hidden md:flex [&_.range]:w-16 lg:[&_.range]:w-24" />}

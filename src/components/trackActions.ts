@@ -4,6 +4,7 @@ import type { MenuItem } from './Menu';
 import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
+import { useJam } from '@/stores/jam';
 import { translate, type MessageKey } from '@/i18n';
 import { useSettings } from '@/stores/settings';
 
@@ -15,8 +16,26 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
   const liked = lib.isLiked(track.id);
   const ui = useUi.getState();
   const items: MenuItem[] = [
-    { label: t('common.playNext'), icon: ListStart, onClick: () => { usePlayer.getState().playNext([track]); ui.toast(t('queue.added'), 'success'); } },
-    { label: t('common.addToQueue'), icon: ListEnd, onClick: () => { usePlayer.getState().addToQueue([track]); ui.toast(t('queue.added'), 'success'); } },
+    {
+      label: t('common.playNext'),
+      icon: ListStart,
+      onClick: () => {
+        if (!useJam.getState().sendAddToQueue(track, true)) {
+          usePlayer.getState().playNext([track]);
+          ui.toast(t('queue.added'), 'success');
+        }
+      },
+    },
+    {
+      label: t('common.addToQueue'),
+      icon: ListEnd,
+      onClick: () => {
+        if (!useJam.getState().sendAddToQueue(track, false)) {
+          usePlayer.getState().addToQueue([track]);
+          ui.toast(t('queue.added'), 'success');
+        }
+      },
+    },
     { label: t('common.addToPlaylist'), icon: ListPlus, onClick: () => ui.openPlaylistPicker([track]) },
     { label: liked ? t('common.unlike') : t('common.like'), icon: liked ? HeartOff : Heart, onClick: () => useLibrary.getState().toggleLike(track) },
   ];

@@ -2171,7 +2171,7 @@ dependencies = [
 
 [[package]]
 name = "larpify"
-version = "1.6.11"
+version = "1.7.0"
 dependencies = [
  "log",
  "reqwest 0.12.28",

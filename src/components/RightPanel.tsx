@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { X, ListMusic, MicVocal, Disc3 } from 'lucide-react';
+import { X, ListMusic, MicVocal, Disc3, Radio } from 'lucide-react';
 import { useUi, type RightPanel as Panel } from '@/stores/ui';
 import { usePlayer } from '@/player/store';
 import { useSettings } from '@/stores/settings';
+import { useJam } from '@/stores/jam';
 import { useT } from '@/i18n';
 import { QueueList } from './QueueList';
 import { LyricsView } from './LyricsView';
+import { JamPanel } from './JamPanel';
 import { VideoSlot } from './VideoHost';
 import { Artwork } from './Artwork';
 import { ArtistLinks, bandcampAlbumHref } from './TrackRow';
@@ -47,17 +49,20 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
     [track?.id],
   );
   const hideEmptyLyricsCard = !!track && emptyLyricsTrackId === track.id;
-  const tabs: Array<{ id: Exclude<Panel, null>; label: string; icon: typeof ListMusic }> = [
+  const jamLive = useJam((s) => s.status === 'connected' || s.status === 'reconnecting');
+  const tabs: Array<{ id: Exclude<Panel, null>; label: string; icon: typeof ListMusic; liveDot?: boolean }> = [
     { id: 'nowPlaying', label: t('queue.nowPlaying'), icon: Disc3 },
     { id: 'queue', label: t('common.queue'), icon: ListMusic },
     { id: 'lyrics', label: t('common.lyrics'), icon: MicVocal },
+    { id: 'jam', label: t('jam.title'), icon: Radio, liveDot: jamLive },
   ];
   return (
     <aside className="right-panel card hidden w-[380px] shrink-0 flex-col overflow-hidden lg:flex" aria-label={t('queue.nowPlaying')}>
       <div className="flex items-center gap-1 border-b border-[var(--border)] p-2">
         {tabs.map((tb) => (
-          <button key={tb.id} onClick={() => setPanel(tb.id)} data-active={panel === tb.id} className="chip flex items-center gap-1.5 !px-3 !py-1.5 !text-xs">
+          <button key={tb.id} onClick={() => setPanel(tb.id)} data-active={panel === tb.id} className="chip flex items-center gap-1.5 !px-2.5 !py-1.5 !text-xs">
             <tb.icon className="h-3.5 w-3.5" /> {tb.label}
+            {tb.liveDot && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />}
           </button>
         ))}
         <button onClick={() => setPanel(null)} className="btn-ghost ml-auto p-1.5" aria-label={t('common.close')}><X className="h-4 w-4" /></button>
@@ -65,6 +70,7 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
       <div className={cn('min-h-0 flex-1', panel !== 'lyrics' && 'scroll-area')}>
         {panel === 'queue' && !fullscreen && <QueueList />}
         {panel === 'lyrics' && !fullscreen && <LyricsView track={track} />}
+        {panel === 'jam' && !fullscreen && <JamPanel />}
         {panel === 'nowPlaying' && (
           <div className="space-y-4 p-4" style={artworkGradient ? { background: `linear-gradient(180deg, ${color}55, transparent 320px)` } : undefined}>
             {track ? (
