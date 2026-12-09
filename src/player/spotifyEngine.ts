@@ -260,13 +260,41 @@ export class SpotifyEngine implements PlaybackEngine {
     }
     try {
       await this.player?.activateElement?.();
-      const res = await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(this.deviceId)}`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uris: [uri], position_ms: Math.round((startSec ?? 0) * 1000) }),
-      });
+      const playReq = () =>
+        fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(this.deviceId!)}`, {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uris: [uri], position_ms: Math.round((startSec ?? 0) * 1000) }),
+        });
+
+      let res = await playReq();
+      if (res.status === 429) {
+        const retrySec = Math.min(3, Math.max(0.5, Number(res.headers.get('Retry-After') ?? 1) || 1));
+        await new Promise((r) => window.setTimeout(r, retrySec * 1000));
+        if (this.lastTrackUri !== uri) return;
+        res = await playReq();
+      } else if (res.status === 404) {
+        // Spotify occasionally drops idle Web Playback SDK device registrations — reconnect once and retry.
+        await this.player?.connect?.();
+        await new Promise((r) => window.setTimeout(r, 400));
+        if (this.lastTrackUri !== uri) return;
+        res = await playReq();
+      }
+
       if (!res.ok) {
-        this.events?.onError({ code: res.status === 403 ? 'embed_blocked' : 'unknown', raw: res.status });
+        let reason = '';
+        try {
+          const body = await res.json();
+          reason = String(body?.error?.reason ?? '');
+        } catch { /* ignore non-JSON error body */ }
+        // Only treat 403 as "Premium required" when Spotify explicitly reports PREMIUM_REQUIRED.
+        // Other 403s (e.g. RESTRICTION_VIOLATED / region-locked / removed track) should auto-skip!
+        const code = res.status === 403 && reason === 'PREMIUM_REQUIRED'
+          ? 'embed_blocked'
+          : res.status === 403 || res.status === 404
+            ? 'not_found'
+            : 'unknown';
+        this.events?.onError({ code, raw: res.status });
       }
     } catch {
       this.events?.onError({ code: 'unknown' });

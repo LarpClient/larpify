@@ -91,3 +91,45 @@ describe('SpotifyEngine end-of-track detection', () => {
     expect(states.at(-1)).toBe('ended');
   });
 });
+
+describe('SpotifyEngine HTTP 403 error classification', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function runPlayWithStatus(status: number, reason?: string) {
+    const mod = await import('../src/services/spotifyAuth');
+    vi.spyOn(mod, 'getSpotifyAccessToken').mockResolvedValue('tok');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ error: { status, message: 'Forbidden', reason } }), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    const e = new SpotifyEngine();
+    const errors: string[] = [];
+    void e.mount(document.body, {
+      onState: () => {},
+      onError: (err) => errors.push(err.code),
+      onReady: () => {},
+    });
+    Object.assign(e as unknown as Record<string, unknown>, {
+      ready: true,
+      deviceId: 'dev-1',
+      player: { activateElement: vi.fn(async () => {}) },
+    });
+    e.load({ kind: 'spotify', uri: URI }, { autoplay: true });
+    await new Promise((r) => setTimeout(r, 10));
+    return errors;
+  }
+
+  it('emits not_found (auto-skip) on 403 RESTRICTION_VIOLATED / unavailable track', async () => {
+    const errors = await runPlayWithStatus(403, 'RESTRICTION_VIOLATED');
+    expect(errors).toEqual(['not_found']);
+  });
+
+  it('emits embed_blocked only when Spotify explicitly returns PREMIUM_REQUIRED', async () => {
+    const errors = await runPlayWithStatus(403, 'PREMIUM_REQUIRED');
+    expect(errors).toEqual(['embed_blocked']);
+  });
+});
