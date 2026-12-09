@@ -115,6 +115,8 @@ let listenStartedAt = 0;
 let lastTick = 0;
 const triedSources = new Map<string, Set<string>>();
 const spotifyUriCache = new Map<string, string | null>();
+const ytFallbackCache = new Map<string, string | null>();
+const ytFallbackProvider = new YtMusicProvider();
 function setBounded<K, V>(map: Map<K, V>, key: K, val: V, max: number) {
   if (map.size >= max && !map.has(key)) {
     const oldest = map.keys().next().value;
@@ -136,6 +138,15 @@ function commitListen() {
   listenStartedAt = 0;
 }
 
+let consecutiveErrors = 0;
+let autoSkipTimer: number | null = null;
+const clearAutoSkip = () => {
+  if (autoSkipTimer !== null) {
+    window.clearTimeout(autoSkipTimer);
+    autoSkipTimer = null;
+  }
+};
+
 export const usePlayer = create<PlayerState>()(
   persist(
     (set, get) => {
@@ -151,6 +162,44 @@ export const usePlayer = create<PlayerState>()(
         listenStartedAt = Date.now();
         updateMediaSession(track);
         if (autoplay) scrobbleNowPlaying(track);
+
+        // Auto-fallback: if a Spotify track cannot be played directly (not signed in, missing URI, or
+        // user is in YouTube mode), resolve and play the matching YouTube track seamlessly.
+        if (track.source.kind === 'spotify' && (!isSpotifySignedIn() || !track.source.uri || useSettings.getState().provider !== 'spotify')) {
+          const cachedYt = ytFallbackCache.get(track.id);
+          if (cachedYt) {
+            const ytSource = { kind: 'youtube' as const, videoId: cachedYt, pinSource: true };
+            engine.load(ytSource, { autoplay, startSec });
+            engine.setVolume(toEngineVolume(get().volume, ytSource.kind, useSettings.getState().volumeNormalization));
+            engine.setPlaybackRate(get().playbackRate);
+            void maybeExtendWithRadio();
+            return;
+          }
+          if (cachedYt === undefined) {
+            void (async () => {
+              try {
+                const qText = `${artistNames(track.artists)} ${track.title}`.trim();
+                const res = await ytFallbackProvider.search(qText);
+                const hit = res.tracks[0] ?? (await ytFallbackProvider.searchVideos(qText))[0];
+                const videoId = hit && hit.source.kind === 'youtube' ? hit.source.videoId : null;
+                setBounded(ytFallbackCache, track.id, videoId, 250);
+                if (get().current()?.id !== track.id) return;
+                if (videoId) {
+                  const ytSource = { kind: 'youtube' as const, videoId, pinSource: true };
+                  engine.load(ytSource, { autoplay, startSec });
+                  engine.setVolume(toEngineVolume(get().volume, ytSource.kind, useSettings.getState().volumeNormalization));
+                  engine.setPlaybackRate(get().playbackRate);
+                  return;
+                }
+              } catch { /* fall through to error */ }
+              if (get().current()?.id === track.id) {
+                get()._onEngineError('not_found');
+              }
+            })();
+            void maybeExtendWithRadio();
+            return;
+          }
+        }
 
         // If Spotify provider is active and signed in, auto-resolve legacy YouTube playlist tracks to Spotify
         // unless the user explicitly pinned this track to its YouTube version (`pinSource: true`).
@@ -234,12 +283,16 @@ export const usePlayer = create<PlayerState>()(
 
         playTracks: (tracks, startIndex = 0, contextLabel) => {
           if (!tracks.length) return;
+          consecutiveErrors = 0;
+          clearAutoSkip();
           if (jamInterceptor?.onPlayTracks?.(tracks, startIndex)) return;
           set({ ...Q.setQueue(get(), tracks, startIndex, undefined, activeShuffleFn()), contextLabel });
           loadIndex(get().index);
         },
-        jumpTo: (index) => loadIndex(index),
+        jumpTo: (index) => { consecutiveErrors = 0; clearAutoSkip(); loadIndex(index); },
         togglePlay: () => {
+          consecutiveErrors = 0;
+          clearAutoSkip();
           if (jamInterceptor?.onTogglePlay?.()) return;
           const s = get();
           if (!s.current()) return;
@@ -248,6 +301,10 @@ export const usePlayer = create<PlayerState>()(
           else engine.play();
         },
         next: (userInitiated = true) => {
+          if (userInitiated) {
+            consecutiveErrors = 0;
+            clearAutoSkip();
+          }
           if (userInitiated && jamInterceptor?.onNext?.(userInitiated)) return;
           const i = Q.nextIndex(get(), { userInitiated });
           if (i === null) {
@@ -385,6 +442,8 @@ export const usePlayer = create<PlayerState>()(
           set({ status });
           if ('mediaSession' in navigator) navigator.mediaSession.playbackState = status === 'playing' ? 'playing' : 'paused';
           if (status === 'playing') {
+            consecutiveErrors = 0;
+            clearAutoSkip();
             const d = engine.duration();
             if (d > 0) useClock.setState({ duration: d });
           }
@@ -409,12 +468,54 @@ export const usePlayer = create<PlayerState>()(
           if (!track) return;
           const lang = useSettings.getState().language;
           const toast = useUi.getState().toast;
+          const scheduleSkip = (failedId: string) => {
+            consecutiveErrors++;
+            if (consecutiveErrors >= 3) {
+              // Circuit breaker: stop skipping instead of storming through the entire playlist.
+              clearAutoSkip();
+              engine.pause();
+              set({ status: 'paused' });
+              return;
+            }
+            clearAutoSkip();
+            autoSkipTimer = window.setTimeout(() => {
+              autoSkipTimer = null;
+              if (get().current()?.id === failedId) get().next(false);
+            }, 450);
+          };
+
           if (code === 'embed_blocked' && track.source.kind === 'youtube') void tryAlternative(track);
           else if (code === 'embed_blocked' && track.source.kind === 'spotify') {
+            clearAutoSkip();
+            engine.pause();
+            set({ status: 'paused' });
             toast(translate(lang, 'settings.spotifyPremiumRequired'), 'error');
+          } else if (track.source.kind === 'spotify' && !ytFallbackCache.has(track.id)) {
+            void trySpotifyToYoutube(track);
           } else {
             toast(translate(lang, 'player.skipped', { title: track.title }), 'error');
-            get().next(false);
+            scheduleSkip(track.id);
+          }
+
+          async function trySpotifyToYoutube(t: Track) {
+            try {
+              const qText = `${artistNames(t.artists)} ${t.title}`.trim();
+              const res = await ytFallbackProvider.search(qText);
+              const hit = res.tracks[0] ?? (await ytFallbackProvider.searchVideos(qText))[0];
+              const videoId = hit && hit.source.kind === 'youtube' ? hit.source.videoId : null;
+              setBounded(ytFallbackCache, t.id, videoId, 250);
+              if (videoId && get().current()?.id === t.id) {
+                const ytSource = { kind: 'youtube' as const, videoId, pinSource: true };
+                engine.load(ytSource, { autoplay: true });
+                engine.setVolume(toEngineVolume(get().volume, ytSource.kind, useSettings.getState().volumeNormalization));
+                engine.setPlaybackRate(get().playbackRate);
+                return;
+              }
+            } catch { /* fall through to skip */ }
+            if (get().current()?.id === t.id) {
+              toast(translate(lang, 'player.skipped', { title: t.title }), 'error');
+              scheduleSkip(t.id);
+            }
           }
 
           async function tryAlternative(t: Track) {
@@ -439,7 +540,7 @@ export const usePlayer = create<PlayerState>()(
               } catch { /* fall through to skip */ }
             }
             toast(translate(lang, 'player.skipped', { title: t.title }), 'error');
-            get().next(false);
+            scheduleSkip(t.id);
           }
         },
       };

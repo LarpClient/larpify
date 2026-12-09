@@ -241,18 +241,23 @@ export class SpotifyEngine implements PlaybackEngine {
 
   private async startUri(uri: string, autoplay: boolean, startSec?: number): Promise<void> {
     if (!this.deviceId) return;
-    this.clearEndCheck();
-    this.endedUri = '';
-    const token = await getSpotifyAccessToken();
-    if (!token) {
-      this.events?.onError({ code: 'unknown' });
+    if (!uri) {
+      this.events?.onError({ code: 'not_found' });
       return;
     }
+    this.clearEndCheck();
+    this.endedUri = '';
     this.lastTrackUri = uri;
     this.actualTrackUri = '';
     this.lastWatchdogPosMs = -1;
     this.lastPosMs = (startSec ?? 0) * 1000;
     this.lastUpdateAt = performance.now();
+    const token = await getSpotifyAccessToken();
+    if (this.lastTrackUri !== uri) return;
+    if (!token) {
+      this.events?.onError({ code: 'unknown' });
+      return;
+    }
     if (!autoplay) {
       this.paused = true;
       this.events?.onState('paused');
@@ -260,36 +265,58 @@ export class SpotifyEngine implements PlaybackEngine {
     }
     try {
       await this.player?.activateElement?.();
-      const playReq = () =>
+      const playReq = (tok: string) =>
         fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(this.deviceId!)}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ uris: [uri], position_ms: Math.round((startSec ?? 0) * 1000) }),
         });
 
-      let res = await playReq();
-      if (res.status === 429) {
+      let activeToken = token;
+      let res = await playReq(activeToken);
+      if (this.lastTrackUri !== uri) return;
+
+      if (res.status === 401) {
+        // Token expired mid-session — refresh once and retry.
+        const refreshed = await getSpotifyAccessToken();
+        if (this.lastTrackUri !== uri) return;
+        if (refreshed) {
+          activeToken = refreshed;
+          res = await playReq(activeToken);
+          if (this.lastTrackUri !== uri) return;
+        }
+      } else if (res.status === 429) {
         const retrySec = Math.min(3, Math.max(0.5, Number(res.headers.get('Retry-After') ?? 1) || 1));
         await new Promise((r) => window.setTimeout(r, retrySec * 1000));
         if (this.lastTrackUri !== uri) return;
-        res = await playReq();
-      } else if (res.status === 404) {
-        // Spotify occasionally drops idle Web Playback SDK device registrations — reconnect once and retry.
-        await this.player?.connect?.();
-        await new Promise((r) => window.setTimeout(r, 400));
+        res = await playReq(activeToken);
         if (this.lastTrackUri !== uri) return;
-        res = await playReq();
+      } else if (res.status === 404) {
+        // Spotify drops idle Web Playback SDK devices — explicitly transfer playback to this device and retry once.
+        try {
+          await fetch('https://api.spotify.com/v1/me/player', {
+            method: 'PUT',
+            headers: { Authorization: `Bearer ${activeToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ device_ids: [this.deviceId], play: false }),
+          });
+        } catch { /* ignore */ }
+        await new Promise((r) => window.setTimeout(r, 450));
+        if (this.lastTrackUri !== uri) return;
+        res = await playReq(activeToken);
+        if (this.lastTrackUri !== uri) return;
       }
 
       if (!res.ok) {
         let reason = '';
+        let message = '';
         try {
           const body = await res.json();
           reason = String(body?.error?.reason ?? '');
+          message = String(body?.error?.message ?? '');
         } catch { /* ignore non-JSON error body */ }
-        // Only treat 403 as "Premium required" when Spotify explicitly reports PREMIUM_REQUIRED.
-        // Other 403s (e.g. RESTRICTION_VIOLATED / region-locked / removed track) should auto-skip!
-        const code = res.status === 403 && reason === 'PREMIUM_REQUIRED'
+        const isPremiumError =
+          res.status === 403 && (reason === 'PREMIUM_REQUIRED' || /premium/i.test(message));
+        const code = isPremiumError
           ? 'embed_blocked'
           : res.status === 403 || res.status === 404
             ? 'not_found'
@@ -297,6 +324,7 @@ export class SpotifyEngine implements PlaybackEngine {
         this.events?.onError({ code, raw: res.status });
       }
     } catch {
+      if (this.lastTrackUri !== uri) return;
       this.events?.onError({ code: 'unknown' });
     }
   }
