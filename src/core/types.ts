@@ -33,6 +33,8 @@ export interface Track {
   explicit?: boolean;
   /** Audio format badge for local/lossless files, e.g. 'FLAC 24-bit/96kHz', 'FLAC', 'WAV', 'MP3'. */
   format?: string;
+  /** Optional Larpify Blend attribution badge showing who listened to this track. */
+  blendTag?: { label: string; kind: 'shared' | 'discovery' | 'member' };
   source: PlaybackSource;
 }
 

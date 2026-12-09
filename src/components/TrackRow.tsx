@@ -147,6 +147,20 @@ export const TrackRow = memo(function TrackRow({
                 </span>
               );
             })()}
+            {track.blendTag && (
+              <span
+                className={cn(
+                  'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide',
+                  track.blendTag.kind === 'shared'
+                    ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-400/35'
+                    : track.blendTag.kind === 'discovery'
+                      ? 'bg-fuchsia-500/15 text-fuchsia-300 ring-1 ring-inset ring-fuchsia-400/35'
+                      : 'bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]',
+                )}
+              >
+                {track.blendTag.label}
+              </span>
+            )}
           </div>
           <ArtistLinks track={track} className="block text-sm text-[var(--fg-muted)]" />
         </div>

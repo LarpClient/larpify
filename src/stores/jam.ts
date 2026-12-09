@@ -5,7 +5,7 @@ import { setJamPlayerInterceptor, useClock, usePlayer } from '@/player/store';
 import { useUi } from './ui';
 import { useSettings } from './settings';
 import { useLibrary } from './library';
-import { extractTasteProfile, trackSignature, type TasteProfile } from '@/lib/blend';
+import { extractEnrichedTasteProfile, trackSignature, type TasteProfile } from '@/lib/blend';
 import { translate } from '@/i18n';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
@@ -421,9 +421,10 @@ export const useJam = create<JamState>()((set, get) => {
       return;
     }
     if (msg.type === 'blend_request') {
-      const profile = extractTasteProfile(jam.nickname, useLibrary.getState());
-      set((s) => ({ blendProfiles: { ...s.blendProfiles, [PEER_ID]: profile } }));
-      sendMsg({ type: 'blend_profile', profile });
+      void extractEnrichedTasteProfile(jam.nickname, useLibrary.getState()).then((profile) => {
+        set((s) => ({ blendProfiles: { ...s.blendProfiles, [PEER_ID]: profile } }));
+        sendMsg({ type: 'blend_profile', profile });
+      });
       return;
     }
     if (msg.type === 'blend_profile' && msg.profile) {
@@ -708,10 +709,11 @@ export const useJam = create<JamState>()((set, get) => {
     requestJamBlend: () => {
       const cur = get();
       if (cur.status !== 'connected') return;
-      const myProfile = extractTasteProfile(cur.nickname, useLibrary.getState());
-      set((s) => ({ blendProfiles: { ...s.blendProfiles, [PEER_ID]: myProfile } }));
-      sendMsg({ type: 'blend_profile', profile: myProfile });
       sendMsg({ type: 'blend_request', by: cur.nickname });
+      void extractEnrichedTasteProfile(cur.nickname, useLibrary.getState()).then((myProfile) => {
+        set((s) => ({ blendProfiles: { ...s.blendProfiles, [PEER_ID]: myProfile } }));
+        sendMsg({ type: 'blend_profile', profile: myProfile });
+      });
     },
   };
 });

@@ -679,4 +679,13 @@ export const pl: Record<MessageKey, string> = {
   'blend.fromJamHint': 'Automatycznie zbiera ostatnie odsłuchy i artystów wszystkich w tym Jam.',
   'blend.syncingJam': 'Zbieranie profili gustu z Jamu…',
   'blend.jamReady': 'Zebrano profile ({n}) — kliknij, aby utworzyć 50-utworową playlistę!',
+  'blend.inviteBtn': 'Zaproś do Blend (kod BLEND-XXXX)',
+  'blend.inviteWaiting': 'Wyślij ten kod znajomemu — gdy wpisze, obojgu utworzy się ta sama playlista 50 utworów.',
+  'blend.inviteCodePlaceholder': 'np. 4829 lub BLEND-4829',
+  'blend.building': 'Mieszam Wasze gusty i szukam nowych odkryć…',
+  'blend.cancel': 'Anuluj',
+  'blend.anthem': 'Wasz wspólny hymn',
+  'blend.whoListened': 'Kto słuchał czego',
+  'blend.offlineToggle': 'Tryb offline (wklejany kod gustu)',
+  'blend.spotifyBonus': 'Uwzględnia ostatnio słuchane ze Spotify + historię Larpify + świeże odkrycia.',
 };

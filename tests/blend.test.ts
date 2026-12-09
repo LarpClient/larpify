@@ -7,6 +7,7 @@ import {
   extractTasteProfile,
   trackSignature,
 } from '../src/lib/blend';
+import { generateBlendCode, normalizeBlendCode } from '../src/stores/blendRoom';
 
 function mkTrack(id: string, title: string, artist: string, kind: 'spotify' | 'youtube' = 'spotify'): Track {
   return {
@@ -62,14 +63,29 @@ describe('Larpify Blend', () => {
       now,
     );
 
-    const blend = buildBlendPlaylist([prof1, prof2], 50, 'pl');
+    const discoveries = Array.from({ length: 6 }, (_, i) => mkTrack(`disc-${i}`, `Fresh ${i}`, `Artist ${i}`, 'spotify'));
+    const blend = buildBlendPlaylist([prof1, prof2], 50, 'pl', discoveries);
     expect(blend.tracks).toHaveLength(50);
     // No duplicate signatures across Spotify & YouTube
     const sigs = new Set(blend.tracks.map(trackSignature));
     expect(sigs.size).toBe(50);
     expect(blend.sharedArtists.length).toBeGreaterThan(0);
+    expect(blend.sharedAnthem).not.toBeNull();
     expect(blend.matchPercent).toBeGreaterThan(0);
     expect(blend.title).toContain('Ja + Ziomek');
+    // Every track carries who listened to it (shared / member / discovery)
+    expect(blend.tracks.every((t) => !!t.blendTag?.label)).toBe(true);
+    expect(blend.tracks.some((t) => t.blendTag?.kind === 'shared')).toBe(true);
+    expect(blend.tracks.some((t) => t.blendTag?.kind === 'discovery')).toBe(true);
+    expect(blend.tracks.some((t) => t.blendTag?.label === 'Ja')).toBe(true);
+    expect(blend.tracks.some((t) => t.blendTag?.label === 'Ziomek')).toBe(true);
+  });
+
+  it('normalizes short 4-digit Blend invite codes', () => {
+    expect(generateBlendCode()).toMatch(/^BLEND-\d{4}$/);
+    expect(normalizeBlendCode('4829')).toBe('BLEND-4829');
+    expect(normalizeBlendCode('blend-4829')).toBe('BLEND-4829');
+    expect(normalizeBlendCode('blend4829')).toBe('BLEND-4829');
   });
 
   it('encodes and decodes LARPIFY-BLEND codes cleanly including Polish characters', () => {

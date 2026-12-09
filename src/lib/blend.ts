@@ -1,5 +1,7 @@
 import type { HistoryEntry, Playlist, Track } from '@/core/types';
 import type { FollowedArtist, LikedTrack } from '@/stores/library';
+import { getSpotifyAccessToken, isSpotifySignedIn } from '@/services/spotifyAuth';
+import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
 import { artistNames, normalizeText } from './utils';
 
 export interface BlendArtistScore {
@@ -26,6 +28,7 @@ export interface BlendResult {
   tracks: Track[];
   matchPercent: number;
   sharedArtists: string[];
+  sharedAnthem: Track | null;
   contributors: string[];
   title: string;
   description: string;
@@ -34,6 +37,7 @@ export interface BlendResult {
 
 const BLEND_PREFIX = 'LARPIFY-BLEND:';
 const DAY_MS = 86_400_000;
+const ytSearch = new YtMusicProvider();
 
 function compactBlendTrack(t: Track): Track {
   return {
@@ -47,6 +51,7 @@ function compactBlendTrack(t: Track): Track {
     artwork: t.artwork,
     explicit: t.explicit,
     format: t.format,
+    blendTag: t.blendTag,
     source: t.source,
   };
 }
@@ -107,7 +112,6 @@ export function extractTasteProfile(
     if (!h?.track || h.track.source.kind === 'local') continue;
     const playedMs = Date.parse(h.playedAt) || nowMs;
     const ageDays = Math.max(0, (nowMs - playedMs) / DAY_MS);
-    // Exponential recency boost: last 7 days get ~3.5x–5x, last 30 days ~1.8x–3.5x, older ~1x
     const recencyFactor = 1 + 4 * Math.exp(-ageDays / 14);
     const durationFactor = Math.min(1.5, Math.max(0.4, (h.msPlayed || 60_000) / 120_000));
     const score = recencyFactor * durationFactor;
@@ -154,7 +158,6 @@ export function extractTasteProfile(
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 24);
 
-  // Boost tracks whose primary artist is in the user's top artists
   const topArtistSet = new Map(topArtists.map((a) => [a.norm, a.weight]));
   const tracks: BlendTrackEntry[] = [...trackScores.values()]
     .map((entry) => {
@@ -178,15 +181,195 @@ export function extractTasteProfile(
   };
 }
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapRawSpotifyTrack(raw: any): Track | null {
+  if (!raw?.id || !raw?.name) return null;
+  const artists = Array.isArray(raw.artists)
+    ? raw.artists.slice(0, 3).map((a: any) => ({ id: a.id ? `spotify:${a.id}` : undefined, name: String(a.name ?? '') }))
+    : [];
+  const art = raw.album?.images?.[0]?.url as string | undefined;
+  return {
+    id: `spotify:${raw.id}`,
+    provider: 'spotify',
+    externalId: String(raw.id),
+    title: String(raw.name),
+    artists,
+    album: raw.album?.name ? { id: raw.album.id ? `spotify:${raw.album.id}` : undefined, name: String(raw.album.name) } : undefined,
+    durationSec: typeof raw.duration_ms === 'number' ? Math.round(raw.duration_ms / 1000) : undefined,
+    artwork: art,
+    explicit: !!raw.explicit,
+    source: { kind: 'spotify', uri: `spotify:track:${raw.id}` },
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
 /**
- * Combines 2+ taste profiles into a balanced 50-track Blend playlist,
- * prioritizing shared tracks, shared artists, and recent listens,
- * interleaved fairly across contributors with a per-artist cap.
+ * Enriches the local taste profile with live Spotify recently-played tracks,
+ * 4-week top tracks, and 4-week top artists when signed into Spotify.
+ */
+export async function extractEnrichedTasteProfile(
+  name: string,
+  lib: {
+    history: HistoryEntry[];
+    liked: LikedTrack[];
+    artists: FollowedArtist[];
+    playlists: Playlist[];
+  },
+): Promise<TasteProfile> {
+  const base = extractTasteProfile(name, lib);
+  if (!isSpotifySignedIn()) return base;
+
+  const token = await getSpotifyAccessToken().catch(() => null);
+  if (!token) return base;
+
+  const spGet = async (path: string) => {
+    try {
+      const r = await fetch(`https://api.spotify.com/v1${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch {
+      return null;
+    }
+  };
+
+  const [recentRes, topTracksRes, topArtistsRes] = await Promise.all([
+    spGet('/me/player/recently-played?limit=30'),
+    spGet('/me/top/tracks?time_range=short_term&limit=30'),
+    spGet('/me/top/artists?time_range=short_term&limit=20'),
+  ]);
+
+  const artistMap = new Map(base.topArtists.map((a) => [a.norm, { ...a }]));
+  const trackMap = new Map(base.tracks.map((e) => [trackSignature(e.track), { ...e }]));
+
+  const bumpArtist = (rawName: string, weight: number) => {
+    const clean = rawName.trim();
+    const norm = normalizeText(clean);
+    if (!norm) return;
+    const prev = artistMap.get(norm);
+    if (prev) prev.weight = Math.round((prev.weight + weight) * 100) / 100;
+    else artistMap.set(norm, { name: clean, norm, weight });
+  };
+
+  const bumpTrack = (t: Track, weight: number, recent: boolean) => {
+    const sig = trackSignature(t);
+    const prev = trackMap.get(sig);
+    if (prev) {
+      prev.weight = Math.round((prev.weight + weight) * 100) / 100;
+      if (recent) prev.recent = true;
+    } else {
+      trackMap.set(sig, { track: compactBlendTrack(t), weight, recent });
+    }
+  };
+
+  if (Array.isArray(topArtistsRes?.items)) {
+    topArtistsRes.items.forEach((a: { name?: string }, idx: number) => {
+      if (a?.name) bumpArtist(a.name, Math.max(3, 12 - idx * 0.4));
+    });
+  }
+
+  if (Array.isArray(recentRes?.items)) {
+    recentRes.items.forEach((item: { track?: unknown }, idx: number) => {
+      const t = mapRawSpotifyTrack(item?.track);
+      if (!t) return;
+      bumpTrack(t, Math.max(2.5, 6.5 - idx * 0.12), true);
+      for (const a of t.artists.slice(0, 2)) bumpArtist(a.name, 2.2);
+    });
+  }
+
+  if (Array.isArray(topTracksRes?.items)) {
+    topTracksRes.items.forEach((raw: unknown, idx: number) => {
+      const t = mapRawSpotifyTrack(raw);
+      if (!t) return;
+      bumpTrack(t, Math.max(3, 9 - idx * 0.2), idx < 12);
+      for (const a of t.artists.slice(0, 2)) bumpArtist(a.name, 2.5);
+    });
+  }
+
+  return {
+    v: 1,
+    name: base.name,
+    generatedAt: Date.now(),
+    topArtists: [...artistMap.values()].sort((a, b) => b.weight - a.weight).slice(0, 24),
+    tracks: [...trackMap.values()].sort((a, b) => b.weight - a.weight).slice(0, 50),
+  };
+}
+
+/**
+ * Fetches ~10 fresh discovery tracks from shared artists (or each person's top artists)
+ * that aren't already in anyone's recent/top pool.
+ */
+export async function fetchBlendDiscoveries(
+  profiles: TasteProfile[],
+  sharedArtists: string[],
+  existingSigs: Set<string>,
+  limit = 10,
+): Promise<Track[]> {
+  const seedArtists: string[] = [];
+  for (const a of sharedArtists) {
+    if (seedArtists.length < 4) seedArtists.push(a);
+  }
+  for (const p of profiles) {
+    for (const a of p.topArtists.slice(0, 3)) {
+      if (seedArtists.length >= 5) break;
+      if (!seedArtists.some((x) => normalizeText(x) === a.norm)) seedArtists.push(a.name);
+    }
+  }
+  if (seedArtists.length === 0) return [];
+
+  const token = isSpotifySignedIn() ? await getSpotifyAccessToken().catch(() => null) : null;
+  const found: Track[] = [];
+  const seen = new Set(existingSigs);
+
+  const searchOne = async (artistName: string): Promise<Track[]> => {
+    if (token) {
+      try {
+        const r = await fetch(
+          `https://api.spotify.com/v1/search?type=track&limit=8&q=${encodeURIComponent(`artist:"${artistName}"`)}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (r.ok) {
+          const data = await r.json();
+          const items = Array.isArray(data?.tracks?.items) ? data.tracks.items : [];
+          return items.map(mapRawSpotifyTrack).filter((x: Track | null): x is Track => !!x);
+        }
+      } catch { /* fall through to YouTube */ }
+    }
+    try {
+      const res = await ytSearch.search(artistName);
+      return res.tracks.slice(0, 8);
+    } catch {
+      return [];
+    }
+  };
+
+  const batches = await Promise.all(seedArtists.slice(0, 4).map(searchOne));
+  for (let round = 0; round < 4 && found.length < limit; round++) {
+    for (const batch of batches) {
+      if (found.length >= limit) break;
+      for (const t of batch) {
+        const sig = trackSignature(t);
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+        found.push(compactBlendTrack(t));
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * Combines 2+ taste profiles (and optional fresh discoveries) into a balanced 50-track
+ * Blend playlist with per-track contributor attribution (`blendTag`), shared anthem,
+ * shared artists, and taste-match percentage.
  */
 export function buildBlendPlaylist(
   profiles: TasteProfile[],
   targetCount = 50,
   lang: 'pl' | 'en' = 'pl',
+  discoveries: Track[] = [],
 ): BlendResult {
   const valid = profiles.filter((p) => p && (p.tracks.length > 0 || p.topArtists.length > 0));
   const contributors = valid.map((p) => p.name);
@@ -195,11 +378,15 @@ export function buildBlendPlaylist(
       tracks: [],
       matchPercent: 0,
       sharedArtists: [],
+      sharedAnthem: null,
       contributors: [],
       title: 'Blend',
       description: '',
     };
   }
+
+  const sharedLabel = lang === 'pl' ? 'Wspólny hit' : 'Shared hit';
+  const discoveryLabel = lang === 'pl' ? 'Odkrycie' : 'Discovery';
 
   // Compute shared artists & taste match %
   const artistOwners = new Map<string, { name: string; count: number; totalWeight: number }>();
@@ -249,7 +436,6 @@ export function buildBlendPlaylist(
     .filter(([, v]) => v.owners.size >= 2)
     .sort((a, b) => b[1].owners.size - a[1].owners.size || b[1].recentCount - a[1].recentCount || b[1].totalWeight - a[1].totalWeight);
 
-  // Taste match % (weighted Jaccard over artists + tracks, scaled to a friendly 15..99 range when there's overlap)
   let matchPercent = 100;
   if (valid.length >= 2) {
     const minArtistPool = Math.max(1, Math.min(...valid.map((p) => Math.max(1, p.topArtists.length))));
@@ -260,13 +446,12 @@ export function buildBlendPlaylist(
     matchPercent = Math.max(8, Math.min(99, Math.round(raw * 100)));
   }
 
-  // Assemble balanced 50-track playlist
   const picked: Track[] = [];
   const usedSigs = new Set<string>();
   const artistCounts = new Map<string, number>();
   const MAX_PER_ARTIST = 3;
 
-  const tryAdd = (t: Track, ignoreArtistCap = false): boolean => {
+  const tryAdd = (t: Track, tag: Track['blendTag'], ignoreArtistCap = false): boolean => {
     if (picked.length >= targetCount) return false;
     const sig = trackSignature(t);
     if (usedSigs.has(sig)) return false;
@@ -275,20 +460,21 @@ export function buildBlendPlaylist(
     if (!ignoreArtistCap && aNorm && aCount >= MAX_PER_ARTIST) return false;
     usedSigs.add(sig);
     if (aNorm) artistCounts.set(aNorm, aCount + 1);
-    picked.push(t);
+    picked.push({ ...compactBlendTrack(t), blendTag: tag });
     return true;
   };
 
-  // Tier 1: Up to 12 shared hits both users listen to
+  // Tier 1: Up to 10 shared hits both users listen to
   let sharedAdded = 0;
   for (const [, v] of sharedTracks) {
-    if (sharedAdded >= 12) break;
-    if (tryAdd(v.track)) sharedAdded++;
+    if (sharedAdded >= 10) break;
+    if (tryAdd(v.track, { label: sharedLabel, kind: 'shared' })) sharedAdded++;
   }
 
   // Prepare per-contributor ranked queues: shared-artist tracks & recent listens first!
-  const queues = valid.map((p) =>
-    p.tracks
+  const queues = valid.map((p) => ({
+    ownerName: p.name,
+    items: p.tracks
       .slice()
       .sort((a, b) => {
         const aShared = sharedArtistNorms.has(primaryArtistNorm(a.track)) ? 1 : 0;
@@ -299,26 +485,44 @@ export function buildBlendPlaylist(
         return bScore - aScore;
       })
       .map((e) => e.track),
-  );
+  }));
 
-  // Tier 2: Round-robin interleave across contributors (respecting per-artist cap)
+  // Reserve up to 10 slots for fresh discoveries woven every ~4 tracks
+  const maxDiscoveries = Math.min(10, Math.floor(targetCount * 0.2), discoveries.length);
+  let discIdx = 0;
+  let tracksSinceDisc = 0;
+
+  // Tier 2: Round-robin interleave across contributors + weave fresh discoveries
   const cursors = queues.map(() => 0);
   let progressed = true;
   while (picked.length < targetCount && progressed) {
     progressed = false;
     for (let i = 0; i < queues.length && picked.length < targetCount; i++) {
       const q = queues[i];
-      while (cursors[i] < q.length) {
-        const candidate = q[cursors[i]++];
-        if (tryAdd(candidate, false)) {
+      while (cursors[i] < q.items.length) {
+        const candidate = q.items[cursors[i]++];
+        if (tryAdd(candidate, { label: q.ownerName, kind: 'member' }, false)) {
           progressed = true;
+          tracksSinceDisc++;
+          if (tracksSinceDisc >= 4 && discIdx < maxDiscoveries && picked.length < targetCount) {
+            while (discIdx < discoveries.length) {
+              const d = discoveries[discIdx++];
+              if (tryAdd(d, { label: discoveryLabel, kind: 'discovery' }, false)) {
+                tracksSinceDisc = 0;
+                break;
+              }
+            }
+          }
           break;
         }
       }
     }
   }
 
-  // Tier 3: If still under 50 tracks (small libraries), relax artist cap to fill up to 50
+  // Tier 3: Top up with remaining discoveries, then relax artist cap if still under 50
+  while (picked.length < targetCount && discIdx < discoveries.length) {
+    tryAdd(discoveries[discIdx++], { label: discoveryLabel, kind: 'discovery' }, true);
+  }
   if (picked.length < targetCount) {
     const cursors2 = queues.map(() => 0);
     let p2 = true;
@@ -326,9 +530,9 @@ export function buildBlendPlaylist(
       p2 = false;
       for (let i = 0; i < queues.length && picked.length < targetCount; i++) {
         const q = queues[i];
-        while (cursors2[i] < q.length) {
-          const candidate = q[cursors2[i]++];
-          if (tryAdd(candidate, true)) {
+        while (cursors2[i] < q.items.length) {
+          const candidate = q.items[cursors2[i]++];
+          if (tryAdd(candidate, { label: q.ownerName, kind: 'member' }, true)) {
             p2 = true;
             break;
           }
@@ -337,6 +541,7 @@ export function buildBlendPlaylist(
     }
   }
 
+  const sharedAnthem = picked.find((t) => t.blendTag?.kind === 'shared') ?? picked[0] ?? null;
   const namesLabel = contributors.slice(0, 3).join(' + ') + (contributors.length > 3 ? ` +${contributors.length - 3}` : '');
   const title = `Blend · ${namesLabel}`;
   const artistsStr = sharedArtists.slice(0, 4).join(', ');
@@ -349,11 +554,27 @@ export function buildBlendPlaylist(
     tracks: picked,
     matchPercent,
     sharedArtists,
+    sharedAnthem,
     contributors,
     title,
     description,
-    coverUrl: picked.find((t) => t.artwork)?.artwork,
+    coverUrl: sharedAnthem?.artwork ?? picked.find((t) => t.artwork)?.artwork,
   };
+}
+
+/** High-level helper: builds a 50-track Blend with automatic discovery tracks woven in. */
+export async function buildEnrichedBlendPlaylist(
+  profiles: TasteProfile[],
+  targetCount = 50,
+  lang: 'pl' | 'en' = 'pl',
+): Promise<BlendResult> {
+  const preliminary = buildBlendPlaylist(profiles, targetCount, lang);
+  const existingSigs = new Set<string>();
+  for (const p of profiles) {
+    for (const e of p.tracks) existingSigs.add(trackSignature(e.track));
+  }
+  const discoveries = await fetchBlendDiscoveries(profiles, preliminary.sharedArtists, existingSigs, 10);
+  return buildBlendPlaylist(profiles, targetCount, lang, discoveries);
 }
 
 /** Encodes a TasteProfile into a shareable `LARPIFY-BLEND:...` string (Unicode-safe Base64). */
@@ -378,7 +599,6 @@ export function decodeBlendCode(raw: string): TasteProfile | null {
     if (!parsed || parsed.v !== 1 || !Array.isArray(parsed.tracks) || !Array.isArray(parsed.topArtists)) {
       return null;
     }
-    // Sanity cap to protect against malformed/oversized payloads
     return {
       v: 1,
       name: String(parsed.name || 'Larper').slice(0, 32),

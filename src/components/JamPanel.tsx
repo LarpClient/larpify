@@ -2,17 +2,18 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Copy, Crown, ExternalLink, LogOut, Pause, Play, Radio, RotateCcw, RotateCw, ShieldCheck, SkipBack, SkipForward, Sparkles, Users } from 'lucide-react';
 import { useJam, normalizeJamCode } from '@/stores/jam';
+import { normalizeBlendCode, useBlendRoom } from '@/stores/blendRoom';
 import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
 import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { useT } from '@/i18n';
 import {
-  buildBlendPlaylist,
+  buildEnrichedBlendPlaylist,
   decodeBlendCode,
   encodeBlendCode,
+  extractEnrichedTasteProfile,
   extractTasteProfile,
-  type BlendResult,
   type TasteProfile,
 } from '@/lib/blend';
 import { Artwork } from './Artwork';
@@ -375,27 +376,39 @@ function BlendTab() {
   const blendProfiles = useJam((s) => s.blendProfiles);
   const requestJamBlend = useJam((s) => s.requestJamBlend);
 
+  const roomPhase = useBlendRoom((s) => s.phase);
+  const roomCode = useBlendRoom((s) => s.code);
+  const created = useBlendRoom((s) => s.created);
+  const createInvite = useBlendRoom((s) => s.createInvite);
+  const joinInvite = useBlendRoom((s) => s.joinInvite);
+  const cancelInvite = useBlendRoom((s) => s.cancelInvite);
+  const setCreated = useBlendRoom((s) => s.setCreated);
+
   const history = useLibrary((s) => s.history);
   const liked = useLibrary((s) => s.liked);
   const artists = useLibrary((s) => s.artists);
   const playlists = useLibrary((s) => s.playlists);
   const createPlaylist = useLibrary((s) => s.createPlaylist);
 
+  const [joinCodeInput, setJoinCodeInput] = useState('');
   const [friendCode, setFriendCode] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
   const [syncingJam, setSyncingJam] = useState(false);
-  const [created, setCreated] = useState<{ playlistId: string; result: BlendResult } | null>(null);
+  const [buildingOffline, setBuildingOffline] = useState(false);
+  const [showOffline, setShowOffline] = useState(false);
 
-  const myProfile = useMemo(
+  const myLocalProfile = useMemo(
     () => extractTasteProfile(nickname, { history, liked, artists, playlists }),
     [nickname, history, liked, artists, playlists],
   );
 
   const jamProfileList = Object.values(blendProfiles);
   const inLiveJam = jamStatus === 'connected' && jamMembers.length >= 2;
+  const inviteActive = roomPhase === 'connecting' || roomPhase === 'waiting' || roomPhase === 'building';
 
-  const saveBlend = (profiles: TasteProfile[]) => {
-    const result = buildBlendPlaylist(profiles, 50, lang);
+  const saveBlendAsync = async (profiles: TasteProfile[]) => {
+    const result = await buildEnrichedBlendPlaylist(profiles, 50, lang);
     if (result.tracks.length === 0) {
       useUi.getState().toast(t('blend.emptyResult'), 'error');
       return;
@@ -408,8 +421,18 @@ function BlendTab() {
     useUi.getState().toast(t('blend.created', { title: result.title, n: result.tracks.length }), 'success');
   };
 
-  const handleCopyMyCode = () => {
-    const code = encodeBlendCode(myProfile);
+  const handleCopyInviteCode = () => {
+    if (!roomCode) return;
+    void navigator.clipboard?.writeText(roomCode).then(() => {
+      setCopiedInvite(true);
+      useUi.getState().toast(t('jam.codeCopied', { code: roomCode }), 'success');
+      window.setTimeout(() => setCopiedInvite(false), 1800);
+    });
+  };
+
+  const handleCopyMyCode = async () => {
+    const enriched = await extractEnrichedTasteProfile(nickname, { history, liked, artists, playlists });
+    const code = encodeBlendCode(enriched);
     void navigator.clipboard?.writeText(code).then(() => {
       setCopiedCode(true);
       useUi.getState().toast(t('blend.codeCopied'), 'success');
@@ -417,28 +440,38 @@ function BlendTab() {
     });
   };
 
-  const handleGenerateFromCode = () => {
+  const handleGenerateFromCode = async () => {
     const friend = decodeBlendCode(friendCode);
     if (!friend) {
       useUi.getState().toast(t('blend.invalidCode'), 'error');
       return;
     }
-    saveBlend([myProfile, friend]);
-    setFriendCode('');
+    setBuildingOffline(true);
+    try {
+      const me = await extractEnrichedTasteProfile(nickname, { history, liked, artists, playlists });
+      await saveBlendAsync([me, friend]);
+      setFriendCode('');
+    } finally {
+      setBuildingOffline(false);
+    }
   };
 
   const handleJamBlend = () => {
     if (jamProfileList.length >= 2) {
-      saveBlend(jamProfileList);
+      setSyncingJam(true);
+      void saveBlendAsync(jamProfileList).finally(() => setSyncingJam(false));
       return;
     }
     setSyncingJam(true);
     requestJamBlend();
     window.setTimeout(() => {
-      setSyncingJam(false);
       const latest = Object.values(useJam.getState().blendProfiles);
-      if (latest.length >= 2) saveBlend(latest);
-    }, 1200);
+      if (latest.length >= 2) {
+        void saveBlendAsync(latest).finally(() => setSyncingJam(false));
+      } else {
+        setSyncingJam(false);
+      }
+    }, 1800);
   };
 
   return (
@@ -453,6 +486,9 @@ function BlendTab() {
             <p className="text-xs text-[var(--fg-muted)]">{t('blend.subtitle')}</p>
           </div>
         </div>
+        <p className="mt-2.5 rounded-lg bg-[var(--surface)]/70 px-3 py-1.5 text-[11px] text-[var(--fg-subtle)]">
+          {t('blend.spotifyBonus')}
+        </p>
       </div>
 
       {/* Live Jam 1-click Blend */}
@@ -461,7 +497,7 @@ function BlendTab() {
           <div className="text-xs font-semibold accent-text">{t('blend.fromJam', { n: jamMembers.length })}</div>
           <p className="text-[11px] text-[var(--fg-muted)]">
             {syncingJam
-              ? t('blend.syncingJam')
+              ? t('blend.building')
               : jamProfileList.length >= 2
                 ? t('blend.jamReady', { n: jamProfileList.length })
                 : t('blend.fromJamHint')}
@@ -473,13 +509,13 @@ function BlendTab() {
             className="btn-primary flex w-full items-center justify-center gap-2 py-2 text-xs font-semibold disabled:opacity-50"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            {syncingJam ? t('blend.syncingJam') : t('blend.generate')}
+            {syncingJam ? t('blend.building') : t('blend.generate')}
           </button>
         </div>
       )}
 
-      {/* Your taste preview & shareable code */}
-      <div className="space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-3.5">
+      {/* Short 4-digit BLEND-XXXX live invite */}
+      <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-3.5">
         <div className="space-y-1">
           <label className="text-[11px] font-medium text-[var(--fg-muted)]">{t('jam.nickname')}</label>
           <input
@@ -491,77 +527,149 @@ function BlendTab() {
           />
         </div>
 
-        <div className="space-y-1.5">
-          <div className="text-[11px] font-semibold text-[var(--fg-muted)]">{t('blend.yourTopArtists')}</div>
-          {myProfile.topArtists.length > 0 ? (
-            <div className="flex flex-wrap gap-1">
-              {myProfile.topArtists.slice(0, 8).map((a) => (
-                <span key={a.norm} className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[11px] text-[var(--fg-muted)]">
-                  {a.name}
-                </span>
-              ))}
+        {inviteActive ? (
+          <div className="space-y-2.5 rounded-xl border border-[color-mix(in_srgb,var(--accent)_40%,var(--border))] bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface))] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                <span>{roomPhase === 'building' ? t('blend.building') : t('jam.connecting')}</span>
+              </div>
+              <button type="button" onClick={cancelInvite} className="btn-ghost px-2 py-0.5 text-[11px] text-rose-400">
+                {t('blend.cancel')}
+              </button>
             </div>
-          ) : (
-            <p className="text-[11px] text-[var(--fg-subtle)]">{t('blend.noHistory')}</p>
-          )}
-        </div>
+            {roomCode && (
+              <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--surface)]/80 px-3 py-2">
+                <div className="font-mono text-base font-bold tracking-widest">{roomCode}</div>
+                <button
+                  type="button"
+                  onClick={handleCopyInviteCode}
+                  className="btn-ghost flex items-center gap-1 border border-[var(--border)] px-2 py-1 text-xs"
+                >
+                  {copiedInvite ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                  {t('jam.copyCode')}
+                </button>
+              </div>
+            )}
+            <p className="text-[11px] text-[var(--fg-muted)]">{t('blend.inviteWaiting')}</p>
+          </div>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => void createInvite(nickname)}
+              className="btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-xs font-semibold"
+            >
+              <Sparkles className="h-4 w-4" />
+              {t('blend.inviteBtn')}
+            </button>
 
-        <button
-          type="button"
-          disabled={myProfile.tracks.length === 0}
-          onClick={handleCopyMyCode}
-          className="btn-ghost flex w-full items-center justify-center gap-1.5 border border-[var(--border)] py-2 text-xs font-semibold disabled:opacity-40"
-        >
-          {copiedCode ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-          {t('blend.copyMyCode')}
-        </button>
+            <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-[var(--fg-subtle)]">
+              <span className="h-px flex-1 bg-[var(--border)]" />
+              <span>{t('jam.orJoin')}</span>
+              <span className="h-px flex-1 bg-[var(--border)]" />
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const norm = normalizeBlendCode(joinCodeInput);
+                if (norm) void joinInvite(norm, nickname);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                placeholder={t('blend.inviteCodePlaceholder')}
+                className="input flex-1 font-mono text-xs uppercase tracking-wider"
+                maxLength={14}
+              />
+              <button
+                type="submit"
+                disabled={!normalizeBlendCode(joinCodeInput)}
+                className="btn-ghost border border-[var(--border)] px-3.5 text-xs font-semibold disabled:opacity-40"
+              >
+                {t('jam.join')}
+              </button>
+            </form>
+          </>
+        )}
       </div>
 
-      {/* Paste friend's code */}
-      <div className="space-y-2">
-        <label className="text-xs font-medium text-[var(--fg-muted)]">{t('blend.friendCodeLabel')}</label>
-        <textarea
-          value={friendCode}
-          onChange={(e) => setFriendCode(e.target.value)}
-          placeholder={t('blend.friendCodePlaceholder')}
-          rows={3}
-          className="input w-full resize-none font-mono text-[11px]"
-        />
-        <button
-          type="button"
-          disabled={!friendCode.trim() || myProfile.tracks.length === 0}
-          onClick={handleGenerateFromCode}
-          className="btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-sm font-semibold disabled:opacity-40"
-        >
-          <Sparkles className="h-4 w-4" />
-          {t('blend.generate')}
-        </button>
-      </div>
-
-      {/* Generated Blend result summary */}
+      {/* Generated Blend Story Card */}
       {created && (
-        <div className="space-y-2.5 rounded-xl border border-[color-mix(in_srgb,var(--accent)_40%,var(--border))] bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface-2))] p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="truncate font-display text-sm font-bold">{created.result.title}</div>
-            <span className="shrink-0 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-fg)]">
+        <div className="space-y-3 overflow-hidden rounded-2xl border border-[color-mix(in_srgb,var(--accent)_45%,var(--border))] bg-gradient-to-br from-[color-mix(in_srgb,var(--accent)_22%,var(--surface-2))] via-[var(--surface-2)] to-[color-mix(in_srgb,#d946ef_14%,var(--surface-2))] p-4 shadow-lg">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-widest accent-text">Larpify Blend</div>
+              <div className="truncate font-display text-base font-bold">{created.result.title}</div>
+              <div className="text-xs text-[var(--fg-muted)]">
+                {t('blend.match', { pct: created.result.matchPercent })} · {created.result.tracks.length}
+              </div>
+            </div>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-display text-sm font-extrabold text-[var(--accent-fg)] shadow-md">
               {created.result.matchPercent}%
-            </span>
+            </div>
           </div>
-          <div className="text-xs text-[var(--fg-muted)]">
-            {t('blend.match', { pct: created.result.matchPercent })} · {created.result.tracks.length}
-          </div>
+
+          {/* Shared Anthem */}
+          {created.result.sharedAnthem && (
+            <div className="space-y-1">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('blend.anthem')}</div>
+              <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/75 p-2">
+                <Artwork src={created.result.sharedAnthem.artwork} size={80} className="h-10 w-10 shrink-0" rounded="rounded-lg" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-bold">{created.result.sharedAnthem.title}</div>
+                  <div className="truncate text-[11px] text-[var(--fg-muted)]">{artistNames(created.result.sharedAnthem.artists)}</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Shared Artists */}
           {created.result.sharedArtists.length > 0 && (
             <div className="space-y-1">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('blend.sharedArtists')}</div>
               <div className="flex flex-wrap gap-1">
                 {created.result.sharedArtists.map((a) => (
-                  <span key={a} className="rounded-full bg-[var(--surface)] px-2 py-0.5 text-[11px] font-medium">
+                  <span key={a} className="rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-2 py-0.5 text-[11px] font-medium">
                     {a}
                   </span>
                 ))}
               </div>
             </div>
           )}
+
+          {/* Who listened to what preview */}
+          <div className="space-y-1">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('blend.whoListened')}</div>
+            <div className="max-h-44 space-y-1 overflow-y-auto pr-1">
+              {created.result.tracks.slice(0, 15).map((tr, i) => (
+                <div key={`${tr.id}-${i}`} className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface)]/55 px-2 py-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[11px] font-medium">{tr.title}</div>
+                    <div className="truncate text-[10px] text-[var(--fg-subtle)]">{artistNames(tr.artists)}</div>
+                  </div>
+                  {tr.blendTag && (
+                    <span
+                      className={cn(
+                        'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                        tr.blendTag.kind === 'shared'
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : tr.blendTag.kind === 'discovery'
+                            ? 'bg-fuchsia-500/20 text-fuchsia-300'
+                            : 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text',
+                      )}
+                    >
+                      {tr.blendTag.label}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="flex gap-2 pt-1">
             <button
               type="button"
@@ -582,6 +690,55 @@ function BlendTab() {
           </div>
         </div>
       )}
+
+      {/* Collapsible offline taste-code fallback */}
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/30 p-3">
+        <button
+          type="button"
+          onClick={() => setShowOffline((v) => !v)}
+          className="flex w-full items-center justify-between text-xs font-medium text-[var(--fg-muted)] hover:text-[var(--fg)]"
+        >
+          <span>{t('blend.offlineToggle')}</span>
+          <span>{showOffline ? '−' : '+'}</span>
+        </button>
+        {showOffline && (
+          <div className="mt-3 space-y-2.5">
+            {myLocalProfile.topArtists.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {myLocalProfile.topArtists.slice(0, 6).map((a) => (
+                  <span key={a.norm} className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] text-[var(--fg-muted)]">
+                    {a.name}
+                  </span>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleCopyMyCode()}
+              className="btn-ghost flex w-full items-center justify-center gap-1.5 border border-[var(--border)] py-1.5 text-xs font-semibold"
+            >
+              {copiedCode ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+              {t('blend.copyMyCode')}
+            </button>
+            <textarea
+              value={friendCode}
+              onChange={(e) => setFriendCode(e.target.value)}
+              placeholder={t('blend.friendCodePlaceholder')}
+              rows={2}
+              className="input w-full resize-none font-mono text-[11px]"
+            />
+            <button
+              type="button"
+              disabled={!friendCode.trim() || buildingOffline}
+              onClick={() => void handleGenerateFromCode()}
+              className="btn-primary flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold disabled:opacity-40"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {buildingOffline ? t('blend.building') : t('blend.generate')}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

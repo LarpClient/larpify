@@ -677,6 +677,15 @@ export const en = {
   'blend.fromJamHint': 'Automatically gathers recent listens & favorite artists from everyone in this Jam.',
   'blend.syncingJam': 'Gathering taste profiles from Jam…',
   'blend.jamReady': 'Collected {n} profiles — click to create a 50-track Blend!',
+  'blend.inviteBtn': 'Invite to Blend (BLEND-XXXX code)',
+  'blend.inviteWaiting': 'Send this code to your friend — once they join, both of you get the exact same 50-track playlist.',
+  'blend.inviteCodePlaceholder': 'e.g. 4829 or BLEND-4829',
+  'blend.building': 'Mixing your tastes & finding fresh discoveries…',
+  'blend.cancel': 'Cancel',
+  'blend.anthem': 'Your shared anthem',
+  'blend.whoListened': 'Who listened to what',
+  'blend.offlineToggle': 'Offline mode (pasteable taste code)',
+  'blend.spotifyBonus': 'Uses your Spotify recently-played & top artists + Larpify history + fresh discoveries.',
 } as const;
 
 export type MessageKey = keyof typeof en;
