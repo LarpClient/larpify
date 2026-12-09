@@ -87,7 +87,9 @@ export function ArtBackdrop() {
   const customType = useSettings((s) => s.customBackdropType);
   const customBlur = useSettings((s) => s.customBackdropBlur);
   const customDim = useSettings((s) => s.customBackdropDim);
-  const occluded = useUi((s) => s.fullscreen) || useNotifications((s) => !!s.activeWrapped);
+  const fullscreen = useUi((s) => s.fullscreen);
+  const hasWrapped = useNotifications((s) => !!s.activeWrapped);
+  const occluded = fullscreen || hasWrapped;
   // Heavily blurred backdrop needs only a 64px texture (cuts decoded bitmap VRAM ~4x).
   const url = art ? artworkUrl(art, 64) : undefined;
   const [failed, setFailed] = useState<string | null>(null);

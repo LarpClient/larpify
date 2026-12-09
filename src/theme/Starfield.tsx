@@ -25,7 +25,9 @@ interface Star {
 export function Starfield() {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduceMotion = useSettings((s) => s.reduceMotion);
-  const occluded = useUi((s) => s.fullscreen) || useNotifications((s) => !!s.activeWrapped);
+  const fullscreen = useUi((s) => s.fullscreen);
+  const hasWrapped = useNotifications((s) => !!s.activeWrapped);
+  const occluded = fullscreen || hasWrapped;
 
   useEffect(() => {
     const canvas = ref.current;
