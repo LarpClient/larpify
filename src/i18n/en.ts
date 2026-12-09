@@ -686,6 +686,20 @@ export const en = {
   'blend.whoListened': 'Who listened to what',
   'blend.offlineToggle': 'Offline mode (pasteable taste code)',
   'blend.spotifyBonus': 'Uses your Spotify recently-played & top artists + Larpify history + fresh discoveries.',
+  'import.spotifyHistoryJson': 'Spotify Streaming History (JSON)',
+  'import.spotifyHistoryJsonHint': 'Import StreamingHistory_music_*.json or Streaming_History_Audio_*.json files from your Spotify data export (multi-file supported). Feeds Stats, History, and Blend.',
+  'import.chooseJsonFiles': 'Choose JSON files…',
+  'import.spotifyHistoryImported': 'Imported {n} plays from Spotify history!',
+  'spotifySync.title': 'Sync imported Spotify playlists',
+  'spotifySync.hint': 'New songs you add on Spotify are automatically added to your Larpify playlists (every 3 min and when focusing the app) or on demand via Sync.',
+  'spotifySync.syncBtn': 'Sync',
+  'spotifySync.syncAll': 'Sync all',
+  'spotifySync.syncing': 'Syncing…',
+  'spotifySync.auto': 'Auto-sync',
+  'spotifySync.lastSynced': 'last {time}',
+  'spotifySync.autoAdded': 'Spotify synced: +{n} new songs ({playlists})',
+  'spotifySync.upToDate': 'All Spotify playlists are already up to date.',
+  'spotifySync.notFoundOnSpotify': 'Could not find playlist "{name}" on your Spotify account.',
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -156,7 +156,7 @@ export function extractTasteProfile(
   const topArtists: BlendArtistScore[] = [...artistScores.entries()]
     .map(([norm, v]) => ({ name: v.name, norm, weight: Math.round(v.weight * 100) / 100 }))
     .sort((a, b) => b.weight - a.weight)
-    .slice(0, 24);
+    .slice(0, 40);
 
   const topArtistSet = new Map(topArtists.map((a) => [a.norm, a.weight]));
   const tracks: BlendTrackEntry[] = [...trackScores.values()]
@@ -170,7 +170,7 @@ export function extractTasteProfile(
       };
     })
     .sort((a, b) => b.weight - a.weight)
-    .slice(0, 45);
+    .slice(0, 120);
 
   return {
     v: 1,
@@ -234,10 +234,12 @@ export async function extractEnrichedTasteProfile(
     }
   };
 
-  const [recentRes, topTracksRes, topArtistsRes] = await Promise.all([
-    spGet('/me/player/recently-played?limit=30'),
-    spGet('/me/top/tracks?time_range=short_term&limit=30'),
-    spGet('/me/top/artists?time_range=short_term&limit=20'),
+  const [recentRes, topShortRes, topMediumRes, topArtistsRes, savedRes] = await Promise.all([
+    spGet('/me/player/recently-played?limit=50'),
+    spGet('/me/top/tracks?time_range=short_term&limit=50'),
+    spGet('/me/top/tracks?time_range=medium_term&limit=50'),
+    spGet('/me/top/artists?time_range=short_term&limit=30'),
+    spGet('/me/tracks?limit=50'),
   ]);
 
   const artistMap = new Map(base.topArtists.map((a) => [a.norm, { ...a }]));
@@ -256,6 +258,9 @@ export async function extractEnrichedTasteProfile(
     const sig = trackSignature(t);
     const prev = trackMap.get(sig);
     if (prev) {
+      // Prefer a playable Spotify track with real URI over a history-only placeholder
+      const prevUnplayable = prev.track.source.kind === 'spotify' && !prev.track.source.uri;
+      if (prevUnplayable) prev.track = compactBlendTrack(t);
       prev.weight = Math.round((prev.weight + weight) * 100) / 100;
       if (recent) prev.recent = true;
     } else {
@@ -265,7 +270,7 @@ export async function extractEnrichedTasteProfile(
 
   if (Array.isArray(topArtistsRes?.items)) {
     topArtistsRes.items.forEach((a: { name?: string }, idx: number) => {
-      if (a?.name) bumpArtist(a.name, Math.max(3, 12 - idx * 0.4));
+      if (a?.name) bumpArtist(a.name, Math.max(3, 12 - idx * 0.35));
     });
   }
 
@@ -273,17 +278,35 @@ export async function extractEnrichedTasteProfile(
     recentRes.items.forEach((item: { track?: unknown }, idx: number) => {
       const t = mapRawSpotifyTrack(item?.track);
       if (!t) return;
-      bumpTrack(t, Math.max(2.5, 6.5 - idx * 0.12), true);
+      bumpTrack(t, Math.max(2.5, 7 - idx * 0.1), true);
       for (const a of t.artists.slice(0, 2)) bumpArtist(a.name, 2.2);
     });
   }
 
-  if (Array.isArray(topTracksRes?.items)) {
-    topTracksRes.items.forEach((raw: unknown, idx: number) => {
+  if (Array.isArray(topShortRes?.items)) {
+    topShortRes.items.forEach((raw: unknown, idx: number) => {
       const t = mapRawSpotifyTrack(raw);
       if (!t) return;
-      bumpTrack(t, Math.max(3, 9 - idx * 0.2), idx < 12);
+      bumpTrack(t, Math.max(3, 9.5 - idx * 0.15), idx < 18);
       for (const a of t.artists.slice(0, 2)) bumpArtist(a.name, 2.5);
+    });
+  }
+
+  if (Array.isArray(topMediumRes?.items)) {
+    topMediumRes.items.forEach((raw: unknown, idx: number) => {
+      const t = mapRawSpotifyTrack(raw);
+      if (!t) return;
+      bumpTrack(t, Math.max(2, 6.5 - idx * 0.1), false);
+      for (const a of t.artists.slice(0, 2)) bumpArtist(a.name, 1.5);
+    });
+  }
+
+  if (Array.isArray(savedRes?.items)) {
+    savedRes.items.forEach((item: { track?: unknown }, idx: number) => {
+      const t = mapRawSpotifyTrack(item?.track);
+      if (!t) return;
+      bumpTrack(t, Math.max(1.8, 4.2 - idx * 0.05), idx < 10);
+      for (const a of t.artists.slice(0, 2)) bumpArtist(a.name, 1.1);
     });
   }
 
@@ -291,8 +314,8 @@ export async function extractEnrichedTasteProfile(
     v: 1,
     name: base.name,
     generatedAt: Date.now(),
-    topArtists: [...artistMap.values()].sort((a, b) => b.weight - a.weight).slice(0, 24),
-    tracks: [...trackMap.values()].sort((a, b) => b.weight - a.weight).slice(0, 50),
+    topArtists: [...artistMap.values()].sort((a, b) => b.weight - a.weight).slice(0, 40),
+    tracks: [...trackMap.values()].sort((a, b) => b.weight - a.weight).slice(0, 120),
   };
 }
 
@@ -411,6 +434,8 @@ export function buildBlendPlaylist(
   const sharedArtistNorms = new Set(sharedArtistEntries.map(([norm]) => norm));
   const sharedArtists = sharedArtistEntries.map(([, v]) => v.name).slice(0, 6);
 
+  const isPlayableTrack = (t: Track) => !(t.source.kind === 'spotify' && !t.source.uri);
+
   // Track overlap across profiles
   const sigOwners = new Map<string, { track: Track; owners: Set<number>; totalWeight: number; recentCount: number }>();
   valid.forEach((p, idx) => {
@@ -418,6 +443,9 @@ export function buildBlendPlaylist(
       const sig = trackSignature(entry.track);
       const cur = sigOwners.get(sig);
       if (cur) {
+        if (!isPlayableTrack(cur.track) && isPlayableTrack(entry.track)) {
+          cur.track = entry.track;
+        }
         cur.owners.add(idx);
         cur.totalWeight += entry.weight;
         if (entry.recent) cur.recentCount++;
@@ -464,17 +492,20 @@ export function buildBlendPlaylist(
     return true;
   };
 
-  // Tier 1: Up to 10 shared hits both users listen to
+  // Tier 1: Take as many shared hits as possible (up to 65% of the playlist, ignoring per-artist cap)
+  const maxShared = Math.floor(targetCount * 0.65);
   let sharedAdded = 0;
   for (const [, v] of sharedTracks) {
-    if (sharedAdded >= 10) break;
-    if (tryAdd(v.track, { label: sharedLabel, kind: 'shared' })) sharedAdded++;
+    if (sharedAdded >= maxShared) break;
+    if (!isPlayableTrack(v.track)) continue;
+    if (tryAdd(v.track, { label: sharedLabel, kind: 'shared' }, true)) sharedAdded++;
   }
 
   // Prepare per-contributor ranked queues: shared-artist tracks & recent listens first!
   const queues = valid.map((p) => ({
     ownerName: p.name,
     items: p.tracks
+      .filter((e) => isPlayableTrack(e.track))
       .slice()
       .sort((a, b) => {
         const aShared = sharedArtistNorms.has(primaryArtistNorm(a.track)) ? 1 : 0;
@@ -603,8 +634,8 @@ export function decodeBlendCode(raw: string): TasteProfile | null {
       v: 1,
       name: String(parsed.name || 'Larper').slice(0, 32),
       generatedAt: Number(parsed.generatedAt) || Date.now(),
-      topArtists: parsed.topArtists.slice(0, 30),
-      tracks: parsed.tracks.slice(0, 60).filter((e) => e?.track && e.track.source?.kind !== 'local'),
+      topArtists: parsed.topArtists.slice(0, 50),
+      tracks: parsed.tracks.slice(0, 150).filter((e) => e?.track && e.track.source?.kind !== 'local'),
     };
   } catch {
     return null;

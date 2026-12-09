@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Upload, FileText, Link2, LogOut, Check, Heart, RefreshCw, Search, X, CheckSquare, Square, Layers, AlertCircle, Cloud, Disc3,
+  Upload, FileText, Link2, LogOut, Check, Heart, RefreshCw, Search, X, CheckSquare, Square, Layers, AlertCircle, Cloud, Disc3, History as HistoryIcon,
 } from 'lucide-react';
 import { useT, errorKey } from '@/i18n';
 import { useProvider } from '@/services/provider';
@@ -16,6 +16,8 @@ import { getSpotifyRedirectUri } from '@/services/spotifyAuth';
 import { isSoundCloudAvailable, resolveSoundCloudUrl } from '@/services/soundcloud';
 import { isBandcampAvailable, resolveBandcampUrl } from '@/services/bandcamp';
 import { parseBandcampLink, parseSoundCloudLink } from '@/lib/ytLinks';
+import { parseSpotifyHistoryJson } from '@/lib/spotifyHistoryImport';
+import { syncAllSpotifyPlaylists, syncSingleSpotifyPlaylist } from '@/services/spotifyPlaylistSync';
 import { Artwork } from '@/components/Artwork';
 import { Spinner } from '@/components/States';
 import { cn } from '@/lib/utils';
@@ -73,6 +75,15 @@ export default function ImportPage() {
   const [bcMode, setBcMode] = useState<'direct' | 'match'>('direct');
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const historyJsonRef = useRef<HTMLInputElement>(null);
+  const [historyImportInfo, setHistoryImportInfo] = useState<{ added: number; files: number } | null>(null);
+  const [syncingAll, setSyncingAll] = useState(false);
+  const [syncingId, setSyncingId] = useState<string | null>(null);
+  const allLocalPlaylists = useLibrary((s) => s.playlists);
+  const importedSpotifyPlaylists = useMemo(
+    () => allLocalPlaylists.filter((p) => p.importedFrom === 'spotify'),
+    [allLocalPlaylists],
+  );
   const abortRef = useRef<AbortController | null>(null);
   const scAvailable = isSoundCloudAvailable();
   const bcAvailable = isBandcampAvailable();
@@ -283,6 +294,9 @@ export default function ImportPage() {
           } else {
             const created = useLibrary.getState().createPlaylist(item.name, matched, {
               importedFrom: 'spotify',
+              spotifyPlaylistId: item.id,
+              spotifyAutoSync: true,
+              lastSyncedAt: new Date().toISOString(),
               coverUrl: item.image,
               description: item.description,
             });
@@ -875,6 +889,133 @@ export default function ImportPage() {
             </button>
           </>
         )}
+      </section>
+
+      {importedSpotifyPlaylists.length > 0 && (
+        <section className="card space-y-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+                <RefreshCw className={cn('h-5 w-5 text-[#1ed760]', syncingAll && 'animate-spin')} />
+                {t('spotifySync.title')}
+              </h2>
+              <p className="mt-0.5 text-sm text-[var(--fg-muted)]">{t('spotifySync.hint')}</p>
+            </div>
+            <button
+              type="button"
+              disabled={!connected || syncingAll || busy}
+              onClick={() => {
+                setSyncingAll(true);
+                void syncAllSpotifyPlaylists(provider, { onlyAutoSync: false, silent: false })
+                  .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+                  .finally(() => setSyncingAll(false));
+              }}
+              className="btn-accent flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
+            >
+              <RefreshCw className={cn('h-4 w-4', syncingAll && 'animate-spin')} />
+              {syncingAll ? t('spotifySync.syncing') : t('spotifySync.syncAll')}
+            </button>
+          </div>
+
+          <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/40">
+            {importedSpotifyPlaylists.map((pl) => {
+              const auto = pl.spotifyAutoSync !== false;
+              const isRowSyncing = syncingAll || syncingId === pl.id;
+              return (
+                <div key={pl.id} className="flex flex-wrap items-center gap-3 px-3.5 py-2.5">
+                  <Artwork src={pl.coverUrl ?? pl.tracks[0]?.artwork} size={80} className="h-10 w-10 shrink-0" rounded="rounded-md" />
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/playlist/${pl.id}`)}
+                    className="min-w-0 flex-1 text-left hover:underline"
+                  >
+                    <div className="truncate text-sm font-semibold">{pl.name}</div>
+                    <div className="text-xs text-[var(--fg-muted)]">
+                      {t('common.songs', { n: pl.tracks.length })}
+                      {pl.lastSyncedAt && ` · ${t('spotifySync.lastSynced', { time: new Date(pl.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}`}
+                    </div>
+                  </button>
+                  <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--fg-muted)]">
+                    <input
+                      type="checkbox"
+                      checked={auto}
+                      onChange={(e) => useLibrary.getState().updatePlaylist(pl.id, { spotifyAutoSync: e.target.checked })}
+                      className="h-3.5 w-3.5 accent-[var(--accent)]"
+                    />
+                    {t('spotifySync.auto')}
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!connected || isRowSyncing || busy}
+                    onClick={() => {
+                      setSyncingId(pl.id);
+                      void syncSingleSpotifyPlaylist(pl.id, provider)
+                        .then((res) => {
+                          if (!res.linked) {
+                            useUi.getState().toast(t('spotifySync.notFoundOnSpotify', { name: pl.name }), 'error');
+                          } else if (res.added > 0) {
+                            useUi.getState().toast(t('spotifySync.autoAdded', { n: res.added, playlists: pl.name }), 'success');
+                          } else {
+                            useUi.getState().toast(t('spotifySync.upToDate'), 'info');
+                          }
+                        })
+                        .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+                        .finally(() => setSyncingId(null));
+                    }}
+                    className="btn-ghost flex items-center gap-1.5 border border-[var(--border)] px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+                  >
+                    <RefreshCw className={cn('h-3.5 w-3.5', isRowSyncing && 'animate-spin')} />
+                    {t('spotifySync.syncBtn')}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="card p-5">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+          <HistoryIcon className="h-5 w-5 text-[#1ed760]" /> {t('import.spotifyHistoryJson')}
+        </h2>
+        <p className="mt-1 text-sm text-[var(--fg-muted)]">{t('import.spotifyHistoryJsonHint')}</p>
+        <input
+          ref={historyJsonRef}
+          type="file"
+          accept=".json,application/json"
+          multiple
+          className="hidden"
+          onChange={async (e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = '';
+            if (!files.length) return;
+            setError(null);
+            try {
+              const lib = useLibrary.getState();
+              const allEntries = [];
+              for (const f of files) {
+                const { entries } = parseSpotifyHistoryJson(await f.text(), { liked: lib.liked, playlists: lib.playlists });
+                allEntries.push(...entries);
+              }
+              const added = lib.importHistory(allEntries);
+              setHistoryImportInfo({ added, files: files.length });
+              useUi.getState().toast(t('import.spotifyHistoryImported', { n: added }), 'success');
+            } catch (err) {
+              setError(err instanceof Error ? err.message : String(err));
+            }
+          }}
+        />
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button disabled={busy} onClick={() => historyJsonRef.current?.click()} className="btn-accent px-5 py-2 text-sm disabled:opacity-50">
+            {t('import.chooseJsonFiles')}
+          </button>
+          {historyImportInfo && (
+            <span className="flex items-center gap-1.5 text-sm text-emerald-400">
+              <Check className="h-4 w-4" />
+              {t('import.spotifyHistoryImported', { n: historyImportInfo.added })}
+            </span>
+          )}
+        </div>
       </section>
 
       <section className="card p-5">

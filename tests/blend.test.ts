@@ -8,6 +8,7 @@ import {
   trackSignature,
 } from '../src/lib/blend';
 import { generateBlendCode, normalizeBlendCode } from '../src/stores/blendRoom';
+import { parseSpotifyHistoryJson } from '../src/lib/spotifyHistoryImport';
 
 function mkTrack(id: string, title: string, artist: string, kind: 'spotify' | 'youtube' = 'spotify'): Track {
   return {
@@ -86,6 +87,53 @@ describe('Larpify Blend', () => {
     expect(normalizeBlendCode('4829')).toBe('BLEND-4829');
     expect(normalizeBlendCode('blend-4829')).toBe('BLEND-4829');
     expect(normalizeBlendCode('blend4829')).toBe('BLEND-4829');
+  });
+
+  it('includes up to 65% shared tracks in Blend when both users share many songs', () => {
+    const now = Date.now();
+    const shared = Array.from({ length: 24 }, (_, i) => mkTrack(`sh-${i}`, `Common ${i}`, `SameArtist`, 'spotify'));
+    const onlyA = Array.from({ length: 20 }, (_, i) => mkTrack(`a-${i}`, `OnlyA ${i}`, `ArtistA ${i}`, 'spotify'));
+    const onlyB = Array.from({ length: 20 }, (_, i) => mkTrack(`b-${i}`, `OnlyB ${i}`, `ArtistB ${i}`, 'spotify'));
+    const pA = extractTasteProfile(
+      'A',
+      { history: [...shared, ...onlyA].map((t, i) => ({ id: `ha-${i}`, track: t, playedAt: new Date(now).toISOString(), msPlayed: 150_000 })), liked: [], artists: [], playlists: [] },
+      now,
+    );
+    const pB = extractTasteProfile(
+      'B',
+      { history: [...shared, ...onlyB].map((t, i) => ({ id: `hb-${i}`, track: t, playedAt: new Date(now).toISOString(), msPlayed: 150_000 })), liked: [], artists: [], playlists: [] },
+      now,
+    );
+    const blend = buildBlendPlaylist([pA, pB], 50, 'pl');
+    const sharedCount = blend.tracks.filter((t) => t.blendTag?.kind === 'shared').length;
+    expect(sharedCount).toBe(24);
+  });
+
+  it('parses both Spotify Account Data and Extended Streaming History JSON exports', () => {
+    const accountJson = JSON.stringify([
+      { endTime: '2025-11-01 18:42', artistName: 'Taco Hemingway', trackName: 'Carbonara', msPlayed: 185000 },
+      { endTime: '2025-11-01 18:43', artistName: 'Skip', trackName: 'Too Short', msPlayed: 3000 },
+    ]);
+    const r1 = parseSpotifyHistoryJson(accountJson);
+    expect(r1.entries).toHaveLength(1);
+    expect(r1.skipped).toBe(1);
+    expect(r1.entries[0].track.title).toBe('Carbonara');
+
+    const extendedJson = JSON.stringify([
+      {
+        ts: '2025-11-02T20:15:00Z',
+        ms_played: 210000,
+        master_metadata_track_name: 'DNA.',
+        master_metadata_album_artist_name: 'Kendrick Lamar',
+        master_metadata_album_album_name: 'DAMN.',
+        spotify_track_uri: 'spotify:track:6HZILIRieu8S0iqY8kIKhj',
+      },
+      { ts: '2025-11-02T20:20:00Z', ms_played: 50000, master_metadata_track_name: null, spotify_track_uri: null },
+    ]);
+    const r2 = parseSpotifyHistoryJson(extendedJson);
+    expect(r2.entries).toHaveLength(1);
+    expect(r2.entries[0].track.source).toEqual({ kind: 'spotify', uri: 'spotify:track:6HZILIRieu8S0iqY8kIKhj' });
+    expect(r2.entries[0].track.album?.name).toBe('DAMN.');
   });
 
   it('encodes and decodes LARPIFY-BLEND codes cleanly including Polish characters', () => {

@@ -67,7 +67,10 @@ interface LibraryState {
   createPlaylist: (name: string, tracks?: Track[], extra?: Partial<Playlist>) => Playlist;
   duplicatePlaylist: (id: string, copySuffix?: string) => Playlist | null;
   deduplicatePlaylist: (id: string) => number;
-  updatePlaylist: (id: string, patch: Partial<Pick<Playlist, 'name' | 'description' | 'coverUrl'>>) => void;
+  updatePlaylist: (
+    id: string,
+    patch: Partial<Pick<Playlist, 'name' | 'description' | 'coverUrl' | 'spotifyPlaylistId' | 'spotifyAutoSync' | 'lastSyncedAt'>>,
+  ) => void;
   deletePlaylist: (id: string) => void;
   movePlaylist: (fromId: string, toId: string) => void;
   shiftPlaylist: (id: string, delta: -1 | 1) => void;
@@ -79,6 +82,7 @@ interface LibraryState {
   toggleAlbum: (album: Album) => boolean;
   toggleArtist: (artist: Artist) => boolean;
   addHistory: (track: Track, msPlayed: number) => void;
+  importHistory: (entries: HistoryEntry[]) => number;
   clearHistory: () => void;
   addRecentSearch: (q: string) => void;
   clearRecentSearches: () => void;
@@ -328,6 +332,24 @@ export const useLibrary = create<LibraryState>()(
           const entry: HistoryEntry = { id: uid(), track, playedAt: now(), msPlayed: Math.round(msPlayed) };
           set({ history: [entry, ...get().history].slice(0, HISTORY_LIMIT) });
           op({ kind: 'history', entry });
+        },
+        importHistory: (entries) => {
+          if (!entries.length) return 0;
+          const existing = get().history;
+          const seen = new Set(existing.map((e) => `${e.playedAt.slice(0, 16)}|${e.track.id}`));
+          const fresh: HistoryEntry[] = [];
+          for (const e of entries) {
+            const key = `${e.playedAt.slice(0, 16)}|${e.track.id}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            fresh.push(e);
+          }
+          if (!fresh.length) return 0;
+          const merged = [...existing, ...fresh]
+            .sort((a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt))
+            .slice(0, HISTORY_LIMIT);
+          set({ history: merged });
+          return fresh.length;
         },
         clearHistory: () => {
           set({ history: [] });

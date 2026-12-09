@@ -2,10 +2,13 @@ import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Pencil, Trash2, MoreHorizontal, ListEnd, ListMusic, SearchX,
-  Copy, Sparkles, Download, Upload, FileText, FileSpreadsheet, ListVideo, X,
+  Copy, Sparkles, Download, Upload, FileText, FileSpreadsheet, ListVideo, X, RefreshCw,
 } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useLibrary } from '@/stores/library';
+import { useProvider } from '@/services/provider';
+import { isSpotifySignedIn } from '@/services/spotifyAuth';
+import { syncSingleSpotifyPlaylist } from '@/services/spotifyPlaylistSync';
 import { Hero } from '@/components/Hero';
 import { TrackList } from '@/components/TrackRow';
 import { TrackListControls } from '@/components/TrackListControls';
@@ -51,6 +54,8 @@ export default function PlaylistPage() {
   const [coverUrl, setCoverUrl] = useState('');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<TrackSort>('custom');
+  const [syncingSpotify, setSyncingSpotify] = useState(false);
+  const provider = useProvider();
   const coverFileRef = useRef<HTMLInputElement>(null);
 
   const view = useMemo(() => filterAndSort(playlist?.tracks ?? [], query, sort), [playlist?.tracks, query, sort]);
@@ -137,6 +142,36 @@ export default function PlaylistPage() {
         }
         actions={
           <div className="flex items-center gap-1">
+            {playlist.importedFrom === 'spotify' && (
+              <button
+                type="button"
+                disabled={syncingSpotify}
+                onClick={() => {
+                  if (!isSpotifySignedIn()) {
+                    navigate('/import');
+                    return;
+                  }
+                  setSyncingSpotify(true);
+                  void syncSingleSpotifyPlaylist(playlist.id, provider)
+                    .then((res) => {
+                      if (!res.linked) {
+                        useUi.getState().toast(t('spotifySync.notFoundOnSpotify', { name: playlist.name }), 'error');
+                      } else if (res.added > 0) {
+                        useUi.getState().toast(t('spotifySync.autoAdded', { n: res.added, playlists: playlist.name }), 'success');
+                      } else {
+                        useUi.getState().toast(t('spotifySync.upToDate'), 'info');
+                      }
+                    })
+                    .catch(() => useUi.getState().toast(t('common.error'), 'error'))
+                    .finally(() => setSyncingSpotify(false));
+                }}
+                className="chip flex items-center gap-1.5 text-xs disabled:opacity-50"
+                title={t('spotifySync.syncBtn')}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 text-[#1ed760] ${syncingSpotify ? 'animate-spin' : ''}`} />
+                {syncingSpotify ? t('spotifySync.syncing') : t('spotifySync.syncBtn')}
+              </button>
+            )}
             {duplicateCount > 0 && (
               <button
                 type="button"

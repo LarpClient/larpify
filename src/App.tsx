@@ -25,6 +25,7 @@ import { useAuth } from '@/stores/auth';
 import { useNotifications } from '@/stores/notifications';
 import { registerMediaKeys, startClock, usePlayer } from '@/player/store';
 import { startSync } from '@/services/sync';
+import { startSpotifyAutoSync } from '@/services/spotifyPlaylistSync';
 import { currentProvider } from '@/services/provider';
 import { useOnline } from '@/lib/hooks';
 import { pruneAllCaches } from '@/lib/cache';
@@ -186,6 +187,7 @@ export default function App() {
     void useAuth.getState().init();
     const stopClock = startClock();
     const stopSync = startSync();
+    const stopSpotifySync = startSpotifyAutoSync();
     const stopKeys = registerShortcuts();
     const stopDesktop = startDesktopIntegration();
     registerMediaKeys();
@@ -223,7 +225,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVis);
       window.clearTimeout(wrappedTimer);
       if (localScanTimer) window.clearTimeout(localScanTimer);
-      stopClock(); stopSync(); stopKeys(); stopDesktop();
+      stopClock(); stopSync(); stopSpotifySync(); stopKeys(); stopDesktop();
     };
   }, []);
 

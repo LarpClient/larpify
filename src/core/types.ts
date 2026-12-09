@@ -111,6 +111,12 @@ export interface Playlist {
   createdAt: string;
   updatedAt: string;
   importedFrom?: 'spotify' | 'soundcloud' | 'bandcamp' | 'csv' | 'text';
+  /** Original Spotify playlist ID for automatic & one-click sync. */
+  spotifyPlaylistId?: string;
+  /** When true (default for imported Spotify playlists), new songs added on Spotify auto-sync to Larpify. */
+  spotifyAutoSync?: boolean;
+  /** ISO timestamp of the last completed Spotify sync. */
+  lastSyncedAt?: string;
 }
 
 export interface HistoryEntry {
