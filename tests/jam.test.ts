@@ -5,7 +5,7 @@ import {
   encodeMqttPublish,
   encodeMqttSubscribe,
 } from '../src/services/jamTransport';
-import { generateJamCode, normalizeJamCode } from '../src/stores/jam';
+import { buildLocalSearchQuery, generateJamCode, normalizeJamCode } from '../src/stores/jam';
 
 describe('Jam room code helpers', () => {
   it('generates LARP-XXXX codes', () => {
@@ -52,5 +52,28 @@ describe('Jam MQTT 3.1.1 wire codec', () => {
     expect(conn[0]).toBe(0x10);
     const sub = encodeMqttSubscribe(1, 'larpify/jam/v1/LARP-1234');
     expect(sub[0]).toBe(0x82);
+  });
+
+  it('cleans local file titles and ignores Unknown Artist for YouTube matching', () => {
+    expect(
+      buildLocalSearchQuery({
+        id: 'loc-1',
+        provider: 'local',
+        externalId: 'loc-1',
+        title: '03 - Carbonara.flac',
+        artists: [{ id: 'a1', name: 'Taco Hemingway' }],
+        source: { kind: 'local', path: 'C:/Music/03 - Carbonara.flac' },
+      }),
+    ).toBe('Taco Hemingway Carbonara');
+    expect(
+      buildLocalSearchQuery({
+        id: 'loc-2',
+        provider: 'local',
+        externalId: 'loc-2',
+        title: 'Black Kray - Iced Out Castles.mp3',
+        artists: [{ id: 'a2', name: 'Unknown Artist' }],
+        source: { kind: 'local', path: 'C:/Music/x.mp3' },
+      }),
+    ).toBe('Black Kray - Iced Out Castles');
   });
 });

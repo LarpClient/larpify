@@ -19,6 +19,19 @@ import { idbStorage } from '@/lib/idbStorage';
 
 export const engine = new MultiEngine();
 
+export interface JamPlayerInterceptor {
+  onPlayTracks?: (tracks: Track[], startIndex: number) => boolean;
+  onTogglePlay?: () => boolean;
+  onNext?: (userInitiated: boolean) => boolean;
+  onPrev?: () => boolean;
+  onSeek?: (sec: number) => boolean;
+}
+
+let jamInterceptor: JamPlayerInterceptor | null = null;
+export function setJamPlayerInterceptor(fn: JamPlayerInterceptor | null): void {
+  jamInterceptor = fn;
+}
+
 const SOURCE_GAIN: Record<Track['source']['kind'], number> = {
   spotify: 0.78,
   local: 0.80,
@@ -221,11 +234,13 @@ export const usePlayer = create<PlayerState>()(
 
         playTracks: (tracks, startIndex = 0, contextLabel) => {
           if (!tracks.length) return;
+          if (jamInterceptor?.onPlayTracks?.(tracks, startIndex)) return;
           set({ ...Q.setQueue(get(), tracks, startIndex, undefined, activeShuffleFn()), contextLabel });
           loadIndex(get().index);
         },
         jumpTo: (index) => loadIndex(index),
         togglePlay: () => {
+          if (jamInterceptor?.onTogglePlay?.()) return;
           const s = get();
           if (!s.current()) return;
           if (s.status === 'playing' || s.status === 'buffering') engine.pause();
@@ -233,6 +248,7 @@ export const usePlayer = create<PlayerState>()(
           else engine.play();
         },
         next: (userInitiated = true) => {
+          if (userInitiated && jamInterceptor?.onNext?.(userInitiated)) return;
           const i = Q.nextIndex(get(), { userInitiated });
           if (i === null) {
             engine.pause();
@@ -258,11 +274,13 @@ export const usePlayer = create<PlayerState>()(
           loadIndex(i);
         },
         prev: () => {
+          if (jamInterceptor?.onPrev?.()) return;
           const r = Q.prevIndex(get(), useClock.getState().position);
           if (r === 'restart') engine.seek(0);
           else loadIndex(r);
         },
         seek: (sec) => {
+          if (jamInterceptor?.onSeek?.(sec)) return;
           engine.seek(sec);
           useClock.setState({ position: sec });
           writeSavedPos(sec);
