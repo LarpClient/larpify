@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useUi } from '@/stores/ui';
-import { Plus, Library as LibraryIcon, Heart } from 'lucide-react';
+import { Plus, Library as LibraryIcon, Heart, Download } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useLibrary } from '@/stores/library';
 import { MediaCard } from '@/components/MediaCard';
@@ -30,7 +30,10 @@ export default function LibraryPage() {
       </div>
       {/* The sidebar is hidden on phones, so link its other pages from here. */}
       <div className="mb-4 flex flex-wrap gap-2 md:hidden">
-        {([['/local', 'nav.local'], ['/import', 'nav.import'], ['/history', 'nav.history']] as const).map(([to, key]) => (
+        <Link to="/import" className="btn-accent flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm">
+          <Download className="h-4 w-4" /> {t('library.importPlaylists')}
+        </Link>
+        {([['/local', 'nav.local'], ['/history', 'nav.history']] as const).map(([to, key]) => (
           <Link key={to} to={to} className="chip">{t(key)}</Link>
         ))}
       </div>

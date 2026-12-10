@@ -637,6 +637,8 @@ export const pl: Record<MessageKey, string> = {
   'devsync.waiting': 'Czekam na drugie urządzenie…',
   'devsync.synced': 'Zsynchronizowano o {time}',
   'import.spotifyRateLimit': 'Spotify chwilowo blokuje zapytania, bo było ich za dużo. Spróbuj ponownie po {time}.',
+  'sync.permission': 'Zezwól Larpify na dostęp do sieci lokalnej: Ustawienia telefonu → Aplikacje → Larpify → Uprawnienia.',
+  'library.importPlaylists': 'Importuj playlisty (Spotify, SoundCloud)',
   'jam.title': 'Jam',
   'jam.subtitle': 'Wspólne słuchanie na żywo ze znajomymi — Spotify, YouTube, SoundCloud i Bandcamp naraz.',
   'jam.fallbackNote': 'Bez Spotify Premium Larpify automatycznie dopasuje ten sam numer z YouTube.',

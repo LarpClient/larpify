@@ -31,6 +31,7 @@ export const android = {
   pickFolder: () => call<string | null>('pickFolder'),
   syncFolder: (path: string) => call<boolean>('syncFolder', { path }),
   removeFolder: (path: string) => call<boolean>('removeFolder', { path }),
+  requestLocalNetwork: () => call<boolean | null>('requestLan'),
   openUrl: (url: string) => call<boolean>('openUrl', { url }),
   installApk: (path: string) => call<boolean>('installApk', { path }),
   setMedia: (state: Record<string, unknown>) => call<boolean>('media', state),

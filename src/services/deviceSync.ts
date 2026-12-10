@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { itemKeys, mergeSync, type SyncData } from '@/lib/syncMerge';
 import { RelayJamTransport, type JamWireEnvelope } from '@/services/jamTransport';
 import { useLibrary } from '@/stores/library';
+import { useSettings } from '@/stores/settings';
 
 const CODE_KEY = 'larpify.link.code';
 const DELETED_KEY = 'larpify.link.deleted';
@@ -120,7 +121,7 @@ export async function open<T>(key: CryptoKey, text: string): Promise<T> {
 /* ------------------------------- connection ------------------------------- */
 
 interface Chunk { id: string; i: number; n: number; d: string }
-interface Message { data: SyncData; wantsReply: boolean }
+interface Message { data: SyncData; wantsReply: boolean; spotifyClientId?: string }
 
 const peerId = Math.random().toString(36).slice(2, 12);
 let transport: RelayJamTransport | null = null;
@@ -133,7 +134,7 @@ async function send(wantsReply: boolean): Promise<void> {
   const t = transport;
   if (!t || !key) return;
   const data = snapshot();
-  const sealed = await seal(key, { data: { ...data, history: data.history.slice(0, 500) }, wantsReply } satisfies Message);
+  const sealed = await seal(key, { data: { ...data, history: data.history.slice(0, 500) }, wantsReply, spotifyClientId: useSettings.getState().spotifyClientId } satisfies Message);
   const id = Math.random().toString(36).slice(2, 10);
   const n = Math.ceil(sealed.length / CHUNK);
   for (let i = 0; i < n; i++) {
@@ -160,6 +161,10 @@ async function receive(env: JamWireEnvelope): Promise<void> {
   incoming.delete(slot);
   const msg = await open<Message>(key, parts.join(''));
   apply(msg.data);
+  // So Spotify import works on the other device without typing the ID again.
+  if (msg.spotifyClientId && !useSettings.getState().spotifyClientId) {
+    useSettings.getState().set({ spotifyClientId: msg.spotifyClientId });
+  }
   useDeviceSync.setState({ status: 'synced', syncedAt: Date.now() });
   // Answer once with the merged result; replies are never answered back.
   if (msg.wantsReply) await send(false);

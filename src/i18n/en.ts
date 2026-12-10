@@ -635,6 +635,8 @@ export const en = {
   'devsync.waiting': 'Waiting for the other device…',
   'devsync.synced': 'Synced at {time}',
   'import.spotifyRateLimit': 'Spotify is temporarily blocking requests because there were too many. Try again after {time}.',
+  'sync.permission': 'Allow Larpify to access the local network: phone Settings → Apps → Larpify → Permissions.',
+  'library.importPlaylists': 'Import playlists (Spotify, SoundCloud)',
   'jam.title': 'Jam',
   'jam.subtitle': 'Listen live together with friends — Spotify, YouTube, SoundCloud & Bandcamp all at once.',
   'jam.fallbackNote': 'Without Spotify Premium, Larpify automatically matches the same track on YouTube.',

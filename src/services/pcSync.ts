@@ -4,7 +4,9 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import type { Track } from '@/core/types';
+import { android } from '@/lib/android';
 import { applyBackup, buildBackup } from '@/lib/backup';
+import { isAndroid } from '@/lib/platform';
 import { inspectLocalFiles } from '@/services/localFiles';
 import { useSettings } from '@/stores/settings';
 
@@ -36,6 +38,8 @@ const toBase64 = (bytes: Uint8Array) => {
 };
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
+export class LocalNetworkDenied extends Error {}
+
 export async function startSharing(): Promise<{ address: string; code: string }> {
   const chars = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => CODE_ALPHABET[b % 32]).join('');
   const code = `${chars.slice(0, 4)}-${chars.slice(4)}`;
@@ -60,6 +64,7 @@ export async function importFromPc(
   withMusic: boolean,
   onProgress: (done: number, total: number) => void,
 ): Promise<{ copied: number; failed: number }> {
+  if (isAndroid() && !(await android.requestLocalNetwork())) throw new LocalNetworkDenied();
   const { key, token } = await derive(code);
   const [iv, data] = (await invoke<string>('sync_get', { host, token })).split('.');
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(iv) }, key, fromBase64(data));

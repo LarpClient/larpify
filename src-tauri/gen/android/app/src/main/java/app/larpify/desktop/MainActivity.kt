@@ -87,6 +87,11 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  private val lanPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val (id, reply) = takePending() ?: return@registerForActivityResult
+    respond(reply, id, granted)
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -172,6 +177,16 @@ class MainActivity : TauriActivity() {
           folderPrefs.edit().remove(dir.absolutePath).apply()
         }
         respond(reply, id, true)
+      }
+      "requestLan" -> {
+        // Android 17 blocks local network connections until the user allows them.
+        val permission = "android.permission.ACCESS_LOCAL_NETWORK"
+        if (Build.VERSION.SDK_INT < 37 || checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+          respond(reply, id, true)
+        } else {
+          setPending(id, reply)
+          lanPermission.launch(permission)
+        }
       }
       "openUrl" -> {
         val uri = Uri.parse(args.getString("url"))

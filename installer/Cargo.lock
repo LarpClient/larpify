@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "larpify-setup"
-version = "1.9.0"
+version = "1.9.1"
 dependencies = [
  "flate2",
  "windows",

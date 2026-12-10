@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Loader2, Smartphone } from 'lucide-react';
 import { useT } from '@/i18n';
 import { isAndroid } from '@/lib/platform';
-import { importFromPc, normalizeCode, startSharing, stopSharing } from '@/services/pcSync';
+import { LocalNetworkDenied, importFromPc, normalizeCode, startSharing, stopSharing } from '@/services/pcSync';
 import { useUi } from '@/stores/ui';
 
 export function PcSync() {
@@ -69,7 +69,7 @@ function Receive() {
       if (failed) useUi.getState().toast(t('sync.skipped', { n: failed }), 'error');
     } catch (e) {
       console.error('[larpify] PC import failed', e);
-      useUi.getState().toast(`${t('sync.failed')} (${String((e as Error).message ?? e)})`, 'error');
+      useUi.getState().toast(e instanceof LocalNetworkDenied ? t('sync.permission') : `${t('sync.failed')} (${String((e as Error).message ?? e)})`, 'error');
     } finally {
       setProgress(null);
     }

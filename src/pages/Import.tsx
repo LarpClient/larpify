@@ -619,7 +619,7 @@ export default function ImportPage() {
 
       <section className="card space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[14rem] flex-1">
             <h2 className="flex items-center gap-2 font-display text-lg font-bold">
               <Link2 className="h-5 w-5 text-[#1ed760]" /> Spotify
             </h2>
