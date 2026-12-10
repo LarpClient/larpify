@@ -1,4 +1,5 @@
-import { isTauri } from './platform';
+import { isAndroid, isTauri } from './platform';
+import { android } from './android';
 import { useSettings } from '@/stores/settings';
 import { useClock, usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
@@ -78,8 +79,9 @@ export function startDesktopIntegration(): () => void {
       lastSmtcKey = smtcKey;
       lastSmtcPos = pos;
       lastSmtcAt = Date.now();
-      void invoke('set_smtc_state', {
-        payload: {
+      const send = (payload: Record<string, unknown>) =>
+        isAndroid() ? android.setMedia({ ...payload, kind: tr?.source.kind }) : invoke('set_smtc_state', { payload });
+      void send({
           title: tr?.title ?? null,
           artist: tr ? artistNames(tr.artists) || 'Larpify' : null,
           album: tr?.album?.name ?? null,
@@ -87,7 +89,6 @@ export function startDesktopIntegration(): () => void {
           durationSec: dur > 0 ? dur : null,
           positionSec: tr ? pos : null,
           status,
-        },
       }).catch(() => {});
     };
 
@@ -271,6 +272,15 @@ export function startDesktopIntegration(): () => void {
         usePlayer.getState().seek(Math.max(0, pos + e.payload));
       }
     });
+    if (isAndroid()) {
+      const onMedia = (e: Event) => {
+        const { action, position } = (e as CustomEvent<{ action: string; position: number }>).detail;
+        if (action === 'seek') usePlayer.getState().seek(Math.max(0, position));
+        else handleAction(action);
+      };
+      window.addEventListener('larpify-media', onMedia);
+      cleanups.push(() => window.removeEventListener('larpify-media', onMedia));
+    }
     const unlistenHidden = await listen<boolean>('tray-hidden', (e) => useUi.getState().setTrayHidden(!!e.payload));
     if (disposed) {
       unlistenTray();

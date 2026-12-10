@@ -15,9 +15,13 @@ mod soundcloud;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::LazyLock;
+#[cfg(desktop)]
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
+#[cfg(desktop)]
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager};
+#[cfg(desktop)]
+use tauri::WindowEvent;
 use std::time::{Duration, Instant};
 
 const ALLOWED_HOSTS: [&str; 3] = ["www.youtube.com", "music.youtube.com", "youtubei.googleapis.com"];
@@ -103,7 +107,7 @@ fn trim_working_set() {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(all(desktop, not(windows)))]
 fn trim_working_set() {}
 
 #[derive(Deserialize)]
@@ -179,6 +183,9 @@ fn set_close_to_tray(enabled: bool) {
 
 #[tauri::command]
 fn set_tray_tooltip(app: AppHandle, text: String) {
+    #[cfg(mobile)]
+    let _ = (&app, &text);
+    #[cfg(desktop)]
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_tooltip(Some(text.chars().take(120).collect::<String>()));
     }
@@ -340,6 +347,12 @@ mod autostart {
     }
 }
 
+#[cfg(target_os = "android")]
+mod autostart {
+    pub fn is_enabled() -> bool { false }
+    pub fn set_enabled(_enabled: bool) -> Result<(), String> { Err("autostart is not available on Android".into()) }
+}
+
 #[tauri::command]
 fn get_autostart() -> bool {
     autostart::is_enabled()
@@ -375,14 +388,15 @@ struct UpdateProgress {
 }
 
 #[tauri::command]
-async fn download_and_install_update(app: AppHandle, url: String, filename: String) -> Result<(), String> {
+async fn download_and_install_update(app: AppHandle, url: String, filename: String) -> Result<String, String> {
     use std::io::Write;
     let parsed = validate_update_url(&url)?;
     let safe_name: String = filename
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
         .collect();
-    if safe_name.is_empty() || (!safe_name.ends_with(".exe") && !safe_name.ends_with(".msi")) {
+    let extensions: &[&str] = if cfg!(target_os = "android") { &[".apk"] } else { &[".exe", ".msi"] };
+    if safe_name.is_empty() || !extensions.iter().any(|e| safe_name.ends_with(e)) {
         return Err("invalid installer filename".into());
     }
 
@@ -396,7 +410,14 @@ async fn download_and_install_update(app: AppHandle, url: String, filename: Stri
     }
 
     let total = res.content_length().unwrap_or(0);
-    let dest = std::env::temp_dir().join(&safe_name);
+    // Android has no usable temp dir; the cache dir is what the installer can be given.
+    let dir = if cfg!(target_os = "android") {
+        app.path().app_cache_dir().map_err(|e| e.to_string())?
+    } else {
+        std::env::temp_dir()
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create temp dir: {e}"))?;
+    let dest = dir.join(&safe_name);
     let mut file = std::fs::File::create(&dest).map_err(|e| format!("cannot create temp file: {e}"))?;
     let mut downloaded: u64 = 0;
 
@@ -421,15 +442,13 @@ async fn download_and_install_update(app: AppHandle, url: String, filename: Stri
                 .map_err(|e| format!("failed to launch installer: {e}"))?;
         }
     }
-    #[cfg(not(windows))]
-    {
-        let _ = dest;
-    }
-
+    // On Android the frontend hands the file to the system installer.
+    #[cfg(desktop)]
     app.exit(0);
-    Ok(())
+    Ok(dest.to_string_lossy().into_owned())
 }
 
+#[cfg(desktop)]
 fn show_main(app: &AppHandle) {
     let _ = app.emit("tray-hidden", false);
     if let Some(w) = app.get_webview_window("main") {
@@ -439,6 +458,7 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+#[cfg(desktop)]
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     let play = MenuItemBuilder::with_id("toggle", "Odtwórz / Pauza").build(app)?;
     let next = MenuItemBuilder::with_id("next", "Następny").build(app)?;
@@ -536,7 +556,7 @@ mod single_instance {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(all(desktop, not(windows)))]
 mod single_instance {
     use tauri::AppHandle;
     pub fn acquire() -> Option<isize> { Some(0) }
@@ -714,11 +734,12 @@ async fn bc_stream(page_url: String, track_id: Option<String>) -> Result<String,
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(desktop)]
     let Some(show_event) = single_instance::acquire() else {
         return;
     };
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             yt_fetch,
             set_close_to_tray,
@@ -753,14 +774,19 @@ pub fn run() {
                         .build(),
                 )?;
             }
+            #[cfg(desktop)]
             build_tray(app)?;
             smtc::init(app.handle());
             audio_session::start();
             hotkeys::start(app.handle().clone());
+            #[cfg(desktop)]
             single_instance::watch(show_event, app.handle().clone());
             Ok(())
-        })
-        .on_window_event(|window, event| {
+        });
+
+    // Tray, close-to-tray and memory trimming only exist for desktop windows.
+    #[cfg(desktop)]
+    let builder = builder.on_window_event(|window, event| {
             match event {
                 WindowEvent::CloseRequested { api, .. } => {
                     if window.label() == "main" && CLOSE_TO_TRAY.load(Ordering::Relaxed) {
@@ -800,7 +826,9 @@ pub fn run() {
                 }
                 _ => {}
             }
-        })
+        });
+
+    builder
         .run(tauri::generate_context!())
         .expect("error while running Larpify");
 }

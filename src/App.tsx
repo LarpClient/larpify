@@ -29,7 +29,7 @@ import { startSpotifyAutoSync } from '@/services/spotifyPlaylistSync';
 import { currentProvider } from '@/services/provider';
 import { useOnline } from '@/lib/hooks';
 import { pruneAllCaches } from '@/lib/cache';
-import { isTauri } from '@/lib/platform';
+import { isDesktop, isTauri } from '@/lib/platform';
 import { useT } from '@/i18n';
 import { registerShortcuts } from '@/lib/shortcuts';
 import { startDesktopIntegration } from '@/lib/desktop';
@@ -268,7 +268,7 @@ export default function App() {
             <MiniPlayerWindow />
             <UpdateDialog />
             <PlaylistPicker />
-            {!isTauri() && (
+            {!isDesktop() && (
               <div className="fixed right-3 top-3 z-40">
                 <NotificationBell />
               </div>

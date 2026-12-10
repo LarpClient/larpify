@@ -796,6 +796,7 @@ pub fn read_sidecar_lrc(audio_path: &str) -> Result<Option<String>, String> {
 }
 
 /// Modern native OS folder picker (Windows IFileOpenDialog, macOS NSOpenPanel, Linux XDG/GTK).
+#[cfg(desktop)]
 pub fn pick_folder_dialog() -> Result<Option<String>, String> {
     Ok(rfd::FileDialog::new()
         .set_title("Larpify — Choose music folder")
@@ -804,6 +805,7 @@ pub fn pick_folder_dialog() -> Result<Option<String>, String> {
 }
 
 /// Modern native OS multi-file picker for audio files.
+#[cfg(desktop)]
 pub fn pick_files_dialog() -> Result<Vec<String>, String> {
     Ok(rfd::FileDialog::new()
         .set_title("Larpify — Choose audio files")
@@ -813,4 +815,15 @@ pub fn pick_files_dialog() -> Result<Vec<String>, String> {
         .into_iter()
         .map(|p| p.to_string_lossy().into_owned())
         .collect())
+}
+
+// On Android the pickers live in MainActivity.kt.
+#[cfg(mobile)]
+pub fn pick_folder_dialog() -> Result<Option<String>, String> {
+    Err("use the Android picker".into())
+}
+
+#[cfg(mobile)]
+pub fn pick_files_dialog() -> Result<Vec<String>, String> {
+    Err("use the Android picker".into())
 }

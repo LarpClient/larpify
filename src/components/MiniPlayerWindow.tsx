@@ -5,7 +5,7 @@ import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
 import { useSettings } from '@/stores/settings';
 import { useT } from '@/i18n';
-import { isTauri } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 import { Artwork } from './Artwork';
 import { ProgressBar, TransportControls, VolumeControl } from './PlayerControls';
 import { VideoSlot } from './VideoHost';
@@ -21,7 +21,7 @@ export function MiniPlayerWindow() {
   const prevGeom = useRef<{ width: number; height: number; maximized: boolean } | null>(null);
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isDesktop()) return;
     let active = true;
     void (async () => {
       const { getCurrentWindow, LogicalSize } = await import('@tauri-apps/api/window');

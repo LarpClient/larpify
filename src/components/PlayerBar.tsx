@@ -15,7 +15,7 @@ import { trackMenuItems } from './trackActions';
 import { ProgressBar, TransportControls, VolumeControl } from './PlayerControls';
 import { cn } from '@/lib/utils';
 import { useDominantColor, useMediaQuery } from '@/lib/hooks';
-import { isTauri } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const SLEEP_PRESETS: Array<'off' | 'track' | number> = ['off', 'track', 10, 15, 30, 45, 60];
@@ -234,7 +234,7 @@ function PlayerBarInner() {
           </>
         )}
         {showPlayerVolume && <VolumeControl className="ml-1 hidden md:flex [&_.range]:w-16 lg:[&_.range]:w-24" />}
-        {isTauri() && showPlayerMini && (
+        {isDesktop() && showPlayerMini && (
           <button aria-label={t('player.miniMode')} title={t('player.miniMode')} onClick={() => setMiniMode(true)} className="btn-ghost p-2">
             <PictureInPicture2 className="h-4 w-4" />
           </button>

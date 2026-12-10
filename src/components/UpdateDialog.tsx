@@ -1,8 +1,9 @@
+import { android } from '@/lib/android';
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Download, ExternalLink, X, Loader2 } from 'lucide-react';
 import { APP_VERSION, useUpdater } from '@/services/updater';
-import { isTauri } from '@/lib/platform';
+import { isAndroid, isTauri } from '@/lib/platform';
 import { useT } from '@/i18n';
 
 /**
@@ -42,10 +43,14 @@ export function UpdateDialog() {
       setDownloading(true, 0);
       try {
         const { invoke } = await import('@tauri-apps/api/core');
-        await invoke('download_and_install_update', {
+        const path = await invoke<string>('download_and_install_update', {
           url: update.installerUrl,
           filename: update.installerName,
         });
+        if (isAndroid()) {
+          await android.installApk(path);
+          setDownloading(false);
+        }
       } catch (err) {
         setError(String(err));
       }

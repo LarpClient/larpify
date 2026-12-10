@@ -1,10 +1,11 @@
+import { android } from '@/lib/android';
 import { useMemo, useRef, useState } from 'react';
 import { HardDrive, FolderPlus, FileAudio, RefreshCw, Play, Shuffle, Trash2, Folder, X, Sparkles } from 'lucide-react';
 import { useLibrary } from '@/stores/library';
 import { usePlayer } from '@/player/store';
 import { useUi } from '@/stores/ui';
 import { useT } from '@/i18n';
-import { isTauri } from '@/lib/platform';
+import { isAndroid, isTauri } from '@/lib/platform';
 import {
   pickLocalFolder,
   pickLocalFiles,
@@ -241,7 +242,7 @@ export default function LocalFiles() {
               <button
                 type="button"
                 aria-label={t('common.delete')}
-                onClick={() => removeLocalFolder(dir)}
+                onClick={() => { removeLocalFolder(dir); if (isAndroid()) void android.removeFolder(dir); }}
                 className="rounded-full p-0.5 hover:bg-[var(--surface)] hover:text-[var(--fg)]"
               >
                 <X className="h-3 w-3" />

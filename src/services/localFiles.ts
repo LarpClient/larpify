@@ -1,7 +1,8 @@
+import { android } from '@/lib/android';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import type { Track } from '@/core/types';
 import { registerWebLocalFile } from '@/player/localEngine';
-import { isTauri } from '@/lib/platform';
+import { isAndroid, isTauri } from '@/lib/platform';
 
 export interface LocalTrackMeta {
   path: string;
@@ -55,14 +56,18 @@ export async function readLocalLrc(audioPath: string): Promise<string | null> {
 }
 
 export async function pickLocalFolder(): Promise<string | null> {
+  if (isAndroid()) return android.pickFolder();
   return invoke<string | null>('pick_local_folder');
 }
 
 export async function pickLocalFiles(): Promise<string[]> {
+  if (isAndroid()) return android.pickFiles();
   return invoke<string[]>('pick_local_files');
 }
 
 export async function scanLocalFolder(dir: string): Promise<Track[]> {
+  // Android scans a private copy of the folder, so refresh it first.
+  if (isAndroid()) await android.syncFolder(dir);
   const metas = await invoke<LocalTrackMeta[]>('scan_local_folder', { dir });
   return metas.map(metaToTrack);
 }

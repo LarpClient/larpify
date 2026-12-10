@@ -12,7 +12,7 @@ import { THEMES } from '@/theme/themes';
 import { LAYOUTS } from '@/theme/layouts';
 import { useT } from '@/i18n';
 import { artistNames, cn } from '@/lib/utils';
-import { isTauri } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 import { Artwork } from './Artwork';
 import type { Track } from '@/core/types';
 
@@ -177,7 +177,7 @@ export function CommandPalette() {
       { id: 'cmd-fs', title: t('shortcuts.fullscreen'), icon: Maximize2, run: () => { useUi.getState().setFullscreen(!useUi.getState().fullscreen); close(); } },
       { id: 'cmd-sidebar', title: t('sidebar.collapse'), icon: PanelLeft, run: () => { useSettings.getState().set({ sidebarCollapsed: !useSettings.getState().sidebarCollapsed }); close(); } },
       { id: 'cmd-dock', title: t('settings.dockVideo'), icon: MonitorPlay, run: () => { useSettings.getState().set({ dockVideoInSidebar: !useSettings.getState().dockVideoInSidebar }); close(); } },
-      ...(isTauri() ? [{ id: 'cmd-mini', title: t('player.miniMode'), icon: PictureInPicture2, run: () => { useUi.getState().setMiniMode(true); close(); } }] : []),
+      ...(isDesktop() ? [{ id: 'cmd-mini', title: t('player.miniMode'), icon: PictureInPicture2, run: () => { useUi.getState().setMiniMode(true); close(); } }] : []),
       { id: 'cmd-sleep-15', title: `${t('player.sleepTimer')}: ${t('player.sleepMinutes', { n: 15 })}`, icon: Moon, run: () => { usePlayer.getState().setSleepTimer(15); close(); } },
       { id: 'cmd-sleep-30', title: `${t('player.sleepTimer')}: ${t('player.sleepMinutes', { n: 30 })}`, icon: Moon, run: () => { usePlayer.getState().setSleepTimer(30); close(); } },
       { id: 'cmd-sleep-track', title: `${t('player.sleepTimer')}: ${t('player.sleepEndOfTrack')}`, icon: Moon, run: () => { usePlayer.getState().setSleepTimer('track'); close(); } },

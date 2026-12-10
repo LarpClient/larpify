@@ -7,7 +7,7 @@ import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { useSettings } from '@/stores/settings';
 import { useT } from '@/i18n';
 import { cn, uid } from '@/lib/utils';
-import { isTauri } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 
 /**
  * The YouTube iframe must never be destroyed while music plays (that would
@@ -66,7 +66,7 @@ export function VideoHost() {
   const posRef = useRef(pos);
   posRef.current = pos;
   const dragRef = useRef<{ dx: number; dy: number } | null>(null);
-  const minTop = isTauri() ? 44 : 8; // keep clear of the custom window title bar
+  const minTop = isDesktop() ? 44 : 8; // keep clear of the custom window title bar
 
   const clamp = (x: number, y: number) => {
     const el = hostRef.current;

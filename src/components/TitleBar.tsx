@@ -4,7 +4,7 @@ import { Minus, Square, Copy, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useT } from '@/i18n';
 import { LogoMark } from '@/brand/Logo';
 import { usePlayer } from '@/player/store';
-import { isTauri } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 import { artistNames, cn } from '@/lib/utils';
 import { NotificationBell } from './NotificationBell';
 
@@ -17,7 +17,7 @@ export function TitleBar() {
   const [maximized, setMaximized] = useState(false);
   const track = usePlayer((s) => s.queue[s.index]);
   const playing = usePlayer((s) => s.status === 'playing');
-  const enabled = isTauri();
+  const enabled = isDesktop();
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();

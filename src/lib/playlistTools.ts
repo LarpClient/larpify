@@ -1,3 +1,5 @@
+import { android } from './android';
+import { isAndroid } from './platform';
 import type { Playlist, Track } from '@/core/types';
 import { artistNames } from './utils';
 
@@ -76,6 +78,10 @@ export function exportPlaylistText(playlist: Playlist): string {
 
 export function triggerFileDownload(filename: string, content: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
+  if (isAndroid()) {
+    void android.saveFile(filename, blob);
+    return;
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;

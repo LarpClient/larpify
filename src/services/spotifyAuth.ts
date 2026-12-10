@@ -1,4 +1,5 @@
-import { env, isTauri } from '@/lib/platform';
+import { android } from '@/lib/android';
+import { env, isAndroid, isTauri } from '@/lib/platform';
 import { useSettings } from '@/stores/settings';
 
 const STORAGE_KEY = 'larpify.spotify.sdk.auth';
@@ -140,7 +141,10 @@ export async function loginSpotifyPlayback(webPath = '/settings'): Promise<boole
 
   if (isTauri()) {
     const { invoke } = await import('@tauri-apps/api/core');
-    const code = await invoke<string>('spotify_oauth_listen', { authUrl });
+    const listening = invoke<string>('spotify_oauth_listen', { authUrl });
+    // Rust opens the browser on desktop; on Android the native shell does it.
+    if (isAndroid()) await android.openUrl(authUrl);
+    const code = await listening;
     await exchangeCode(clientId, code, verifier, redirectUri);
     return true;
   }

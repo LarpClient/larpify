@@ -1,3 +1,4 @@
+import { android } from '@/lib/android';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard, X, RotateCcw, SlidersHorizontal } from 'lucide-react';
@@ -15,7 +16,7 @@ import { LayoutPicker } from '@/theme/LayoutPicker';
 import { sanitizeGuiLayout } from '@/theme/guiLayout';
 import { sanitizeCustomColors } from '@/theme/customColors';
 import { getTheme } from '@/theme/themes';
-import { env, isTauri } from '@/lib/platform';
+import { env, isAndroid, isDesktop, isTauri } from '@/lib/platform';
 import {
   DEFAULT_GLOBAL_HOTKEYS,
   eventToHotkeyBinding,
@@ -364,9 +365,14 @@ export default function SettingsPage() {
       settings: safeSettings,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const filename = `larpify-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    if (isAndroid()) {
+      void android.saveFile(filename, blob);
+      return;
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `larpify-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -545,7 +551,7 @@ export default function SettingsPage() {
         <Row label={t('shortcuts.title')}>
           <button onClick={() => useUi.getState().setShortcutsOpen(true)} className="chip flex items-center gap-2"><Keyboard className="h-4 w-4" /> {t('shortcuts.open')}</button>
         </Row>
-        {isTauri() && (
+        {isDesktop() && (
           <Row label={t('settings.closeToTray')} hint={t('settings.closeToTrayHint')}>
             <Toggle checked={s.closeToTray} onChange={(v) => s.set({ closeToTray: v })} label={t('settings.closeToTray')} />
           </Row>
@@ -575,10 +581,12 @@ export default function SettingsPage() {
         <h2 className="py-4 font-display text-lg font-bold">{t('settings.integrations')}</h2>
         {isTauri() && (
           <>
-            <AutostartRow />
+            {isDesktop() && <AutostartRow />}
             <Row label={t('settings.autoScanLocal')} hint={t('settings.autoScanLocalHint')}>
               <Toggle checked={s.autoScanLocalFolders} onChange={(v) => s.set({ autoScanLocalFolders: v })} label={t('settings.autoScanLocal')} />
             </Row>
+            {isDesktop() && (
+              <>
             <Row label={t('settings.discordRpc')} hint={t('settings.discordRpcHint')}>
               <Toggle checked={s.discordRpc} onChange={(v) => s.set({ discordRpc: v })} label={t('settings.discordRpc')} />
             </Row>
@@ -590,6 +598,8 @@ export default function SettingsPage() {
               <>
                 <GlobalHotkeysConfig />
                 <MediaButtonConfig />
+              </>
+            )}
               </>
             )}
           </>
