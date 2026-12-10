@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Home, Search, Library, Heart, History, BarChart3, Import, HardDrive, Settings, Plus, LogIn, Pin, PanelLeftClose, PanelLeftOpen, X, Folder, FolderPlus, ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
+import { Radio, Home, Search, Library, Heart, History, BarChart3, Import, HardDrive, Settings, Plus, LogIn, Pin, PanelLeftClose, PanelLeftOpen, X, Folder, FolderPlus, ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { Logo, LogoMark } from '@/brand/Logo';
 import { useT } from '@/i18n';
 import { useLibrary } from '@/stores/library';
@@ -402,11 +402,12 @@ export function MobileNav() {
     { to: '/', icon: Home, label: t('nav.home'), end: true },
     { to: '/search', icon: Search, label: t('nav.search') },
     { to: '/library', icon: Library, label: t('nav.library') },
+    { to: '/jam', icon: Radio, label: 'Jam' },
     { to: '/stats', icon: BarChart3, label: t('nav.stats') },
     { to: '/settings', icon: Settings, label: t('nav.settings') },
   ];
   return (
-    <nav className="glass grid grid-cols-5 border-t border-[var(--border)] pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Main">
+    <nav className="glass grid grid-cols-6 border-t border-[var(--border)] pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Main">
       {items.map((l) => (
         <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => cn('flex flex-col items-center gap-1 py-2 text-[10px]', isActive ? 'text-[var(--fg)]' : 'text-[var(--fg-subtle)]')}>
           <l.icon className="h-5 w-5" /> {l.label}

@@ -28,6 +28,12 @@ export default function LibraryPage() {
           <Plus className="h-4 w-4" /> {t('playlist.new')}
         </button>
       </div>
+      {/* The sidebar is hidden on phones, so link its other pages from here. */}
+      <div className="mb-4 flex flex-wrap gap-2 md:hidden">
+        {([['/local', 'nav.local'], ['/import', 'nav.import'], ['/history', 'nav.history']] as const).map(([to, key]) => (
+          <Link key={to} to={to} className="chip">{t(key)}</Link>
+        ))}
+      </div>
       <div className="mb-6 flex gap-2">
         {(['playlists', 'albums', 'artists'] as Tab[]).map((x) => (
           <button key={x} data-active={tab === x} onClick={() => setTab(x)} className="chip">{t(`library.${x}` as const)}</button>

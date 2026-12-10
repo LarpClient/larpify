@@ -9,6 +9,7 @@ mod bandcamp;
 mod discord;
 mod hotkeys;
 mod local_files;
+mod pc_sync;
 mod smtc;
 mod soundcloud;
 
@@ -764,7 +765,11 @@ pub fn run() {
             sc_stream,
             bc_resolve,
             bc_search,
-            bc_stream
+            bc_stream,
+            pc_sync::sync_serve,
+            pc_sync::sync_stop,
+            pc_sync::sync_get,
+            pc_sync::sync_download
         ])
         .setup(move |app| {
             if cfg!(debug_assertions) {

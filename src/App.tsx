@@ -61,6 +61,7 @@ const Import = lazy(() => import('@/pages/Import'));
 const LocalFiles = lazy(() => import('@/pages/LocalFiles'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const Auth = lazy(() => import('@/pages/Auth'));
+const Jam = lazy(() => import('@/pages/Jam'));
 
 function useTheme() {
   const mode = useSettings((s) => s.theme);
@@ -122,6 +123,7 @@ function Main() {
               <Route path="/local" element={<LocalFiles />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/jam" element={<Jam />} />
               <Route path="*" element={<Home />} />
             </Routes>
           </Suspense>
