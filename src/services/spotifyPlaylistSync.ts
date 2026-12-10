@@ -5,7 +5,7 @@ import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { currentProvider } from '@/services/provider';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
-import { fetchSpotifyTracks, listSpotifyPlaylists, matchAll, type ExternalTrack, type SpotifyPlaylistSummary } from '@/services/spotifyImport';
+import { fetchSpotifyTracks, listSpotifyPlaylists, spotifyCooldownUntil, SpotifyRateLimitError, matchAll, type ExternalTrack, type SpotifyPlaylistSummary } from '@/services/spotifyImport';
 import { trackSignature } from '@/lib/blend';
 import { normalizeText } from '@/lib/utils';
 import { translate } from '@/i18n';
@@ -113,6 +113,18 @@ export async function syncSingleSpotifyPlaylist(
 
 let syncInFlight = false;
 
+const SNAPSHOTS_KEY = 'larpify.spotify.snapshots';
+const LAST_RUN_KEY = 'larpify.spotify.lastAutoSync';
+const AUTO_SYNC_INTERVAL = 30 * 60_000;
+
+function readSnapshots(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
 /** Syncs all imported Spotify playlists (optionally restricted to those with `spotifyAutoSync !== false`). */
 export async function syncAllSpotifyPlaylists(
   provider: MusicProvider = currentProvider(),
@@ -132,12 +144,23 @@ export async function syncAllSpotifyPlaylists(
 
     const results: PlaylistSyncResult[] = [];
     let totalAdded = 0;
+    const seen = readSnapshots();
     for (const pl of targets) {
+      // Background runs only download playlists that changed on Spotify.
+      const snapshot = remoteList.find((r) => r.id === pl.spotifyPlaylistId)?.snapshotId;
+      if (opts?.onlyAutoSync && snapshot && seen[pl.id] === snapshot) continue;
       try {
         const res = await syncSingleSpotifyPlaylist(pl.id, provider, remoteList);
+        if (snapshot) {
+          seen[pl.id] = snapshot;
+          localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(seen));
+        }
         results.push(res);
         totalAdded += res.added;
-      } catch { /* continue with remaining playlists */ }
+      } catch (err) {
+        if (err instanceof SpotifyRateLimitError) throw err;
+        /* continue with remaining playlists */
+      }
     }
 
     if (totalAdded > 0) {
@@ -162,30 +185,29 @@ export async function syncAllSpotifyPlaylists(
 }
 
 /**
- * Starts lightweight background Spotify playlist auto-sync:
- * checks 15s after app launch and every 3 minutes while signed in & visible.
+ * Starts background Spotify playlist auto-sync: at most once every 30 minutes
+ * (also across restarts) while signed in and visible, to stay under Spotify's
+ * request limit.
  */
 export function startSpotifyAutoSync(): () => void {
   const run = () => {
-    if (document.hidden || !isSpotifySignedIn()) return;
+    if (document.hidden || !isSpotifySignedIn() || spotifyCooldownUntil()) return;
+    if (Date.now() - (Number(localStorage.getItem(LAST_RUN_KEY)) || 0) < AUTO_SYNC_INTERVAL) return;
     const hasImported = useLibrary.getState().playlists.some(
       (p) => p.importedFrom === 'spotify' && p.spotifyAutoSync !== false,
     );
     if (!hasImported) return;
+    localStorage.setItem(LAST_RUN_KEY, String(Date.now()));
     void syncAllSpotifyPlaylists(currentProvider(), { onlyAutoSync: true, silent: true }).catch(() => {});
   };
 
   const initialTimer = window.setTimeout(run, 15_000);
-  const interval = window.setInterval(run, 3 * 60_000);
-  const onFocus = () => {
-    // Also refresh when user returns to Larpify after adding songs in Spotify!
-    run();
-  };
-  window.addEventListener('focus', onFocus);
+  const interval = window.setInterval(run, 5 * 60_000);
+  window.addEventListener('focus', run);
 
   return () => {
     window.clearTimeout(initialTimer);
     window.clearInterval(interval);
-    window.removeEventListener('focus', onFocus);
+    window.removeEventListener('focus', run);
   };
 }

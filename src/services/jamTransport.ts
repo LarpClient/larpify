@@ -221,8 +221,9 @@ const RELAY_ENDPOINTS = [
   'wss://broker.hivemq.com:8884/mqtt',
 ];
 
-class RelayJamTransport implements JamTransport {
+export class RelayJamTransport implements JamTransport {
   readonly mode = 'relay' as const;
+  constructor(private readonly prefix = 'larpify/jam/v1') {}
   private ws: WebSocket | null = null;
   private topic = '';
   private peerId = '';
@@ -242,7 +243,7 @@ class RelayJamTransport implements JamTransport {
   ): Promise<void> {
     this.closed = false;
     this.peerId = peerId;
-    this.topic = `larpify/jam/v1/${roomCode}`;
+    this.topic = `${this.prefix}/${roomCode}`;
     this.onMessage = onMessage;
     this.onStatus = onStatus;
     this.endpointIdx = 0;

@@ -8,6 +8,7 @@ import { useAuth } from '@/stores/auth';
 import { useSync, syncNow } from '@/services/sync';
 import { applyBackup, buildBackup } from '@/lib/backup';
 import { PcSync } from '@/components/PcSync';
+import { DeviceSync } from '@/components/DeviceSync';
 import { useUi } from '@/stores/ui';
 import { PROVIDERS } from '@/providers/registry';
 import { Toggle } from '@/components/QueueList';
@@ -421,6 +422,8 @@ export default function SettingsPage() {
         <Row label={t('settings.skipSplash')} hint={t('settings.skipSplashHint')}><Toggle checked={s.skipSplash} onChange={(v) => s.set({ skipSplash: v })} label={t('settings.skipSplash')} /></Row>
         <Row label={t('settings.dockVideo')} hint={t('settings.dockVideoHint')}><Toggle checked={s.dockVideoInSidebar} onChange={(v) => s.set({ dockVideoInSidebar: v })} label={t('settings.dockVideo')} /></Row>
       </section>
+
+      <DeviceSync />
 
       {isTauri() && <PcSync />}
 

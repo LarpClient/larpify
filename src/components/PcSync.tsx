@@ -69,7 +69,7 @@ function Receive() {
       if (failed) useUi.getState().toast(t('sync.skipped', { n: failed }), 'error');
     } catch (e) {
       console.error('[larpify] PC import failed', e);
-      useUi.getState().toast(t('sync.failed'), 'error');
+      useUi.getState().toast(`${t('sync.failed')} (${String((e as Error).message ?? e)})`, 'error');
     } finally {
       setProgress(null);
     }

@@ -1,4 +1,6 @@
 import type { Track } from '@/core/types';
+import { translate } from '@/i18n';
+import { useSettings } from '@/stores/settings';
 import type { MusicProvider } from '@/providers/types';
 import { normalizeText, similarity } from '@/lib/utils';
 import {
@@ -185,6 +187,8 @@ export async function completeSpotifyLogin(code: string): Promise<void> {
 export function spotifySignOut(): void {
   signOutSpotifyPlayback();
   try {
+    // Another account must not see the previous one's cached list.
+    localStorage.removeItem('larpify.spotify.playlists');
     sessionStorage.removeItem(LEGACY_TOKEN_KEY);
   } catch { /* ignore */ }
 }
@@ -226,19 +230,44 @@ function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/* Spotify answers 429 when an app asks too often, and asking again during the
+ * penalty only extends it, so remember until when to stay quiet. */
+const COOLDOWN_KEY = 'larpify.spotify.cooldownUntil';
+const LIST_CACHE_KEY = 'larpify.spotify.playlists';
+
+export class SpotifyRateLimitError extends Error {
+  constructor(public until: number) {
+    const lang = useSettings.getState().language;
+    super(translate(lang, 'import.spotifyRateLimit', { time: new Date(until).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }) }));
+  }
+}
+
+export function spotifyCooldownUntil(): number {
+  const until = Number(localStorage.getItem(COOLDOWN_KEY)) || 0;
+  return until > Date.now() ? until : 0;
+}
+
 async function sp<T>(url: string, signal?: AbortSignal): Promise<T> {
   const token = await resolveAccessToken();
   if (!token) throw new Error('Spotify session expired');
   for (let attempt = 0; attempt < 4; attempt++) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const blockedUntil = spotifyCooldownUntil();
+    if (blockedUntil) throw new SpotifyRateLimitError(blockedUntil);
     const res = await fetch(url.startsWith('http') ? url : `https://api.spotify.com/v1${url}`, {
       headers: { Authorization: `Bearer ${token}` },
       signal,
     });
     if (res.status === 429) {
-      const waitSec = Math.min(15, Math.max(1, Number(res.headers.get('retry-after')) || 2));
-      await abortableSleep(waitSec * 1000, signal);
-      continue;
+      // The header is not always readable from a web page; back off a minute then.
+      const header = Number(res.headers.get('retry-after')) || 0;
+      if (header && header <= 15 && attempt < 3) {
+        await abortableSleep(header * 1000, signal);
+        continue;
+      }
+      const until = Date.now() + Math.max(60, header) * 1000;
+      localStorage.setItem(COOLDOWN_KEY, String(until));
+      throw new SpotifyRateLimitError(until);
     }
     if (!res.ok) {
       const body = await res.json().catch(() => null);
@@ -246,7 +275,7 @@ async function sp<T>(url: string, signal?: AbortSignal): Promise<T> {
     }
     return res.json();
   }
-  throw new Error('Spotify rate limit');
+  throw new Error('Spotify request failed');
 }
 
 export interface SpotifyPlaylistSummary {
@@ -256,9 +285,24 @@ export interface SpotifyPlaylistSummary {
   description?: string;
   total: number;
   isLiked?: boolean;
+  /** Changes whenever the playlist's contents do. */
+  snapshotId?: string;
 }
 
+/** While rate limited, shows the last list that loaded instead of failing. */
 export async function listSpotifyPlaylists(signal?: AbortSignal): Promise<SpotifyPlaylistSummary[]> {
+  try {
+    const list = await fetchPlaylistList(signal);
+    localStorage.setItem(LIST_CACHE_KEY, JSON.stringify(list));
+    return list;
+  } catch (err) {
+    const cached = localStorage.getItem(LIST_CACHE_KEY);
+    if (err instanceof SpotifyRateLimitError && cached) return JSON.parse(cached) as SpotifyPlaylistSummary[];
+    throw err;
+  }
+}
+
+async function fetchPlaylistList(signal?: AbortSignal): Promise<SpotifyPlaylistSummary[]> {
   const likedMeta = await sp<{ total?: number }>('/me/tracks?limit=1', signal).catch(() => null);
   const out: SpotifyPlaylistSummary[] = [
     {
@@ -278,6 +322,7 @@ export async function listSpotifyPlaylists(signal?: AbortSignal): Promise<Spotif
         images?: { url: string }[];
         tracks?: { total: number };
         items?: { total: number };
+        snapshot_id?: string;
       } | null>;
       next: string | null;
     } = await sp(url, signal);
@@ -289,6 +334,7 @@ export async function listSpotifyPlaylists(signal?: AbortSignal): Promise<Spotif
         image: p.images?.[0]?.url,
         description: p.description?.trim() || undefined,
         total: p.tracks?.total ?? p.items?.total ?? 0,
+        snapshotId: p.snapshot_id,
       });
     }
     url = page.next;

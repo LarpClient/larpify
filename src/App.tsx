@@ -30,6 +30,7 @@ import { currentProvider } from '@/services/provider';
 import { useOnline } from '@/lib/hooks';
 import { pruneAllCaches } from '@/lib/cache';
 import { isDesktop, isTauri } from '@/lib/platform';
+import { startDeviceSync } from '@/services/deviceSync';
 import { useT } from '@/i18n';
 import { registerShortcuts } from '@/lib/shortcuts';
 import { startDesktopIntegration } from '@/lib/desktop';
@@ -192,6 +193,7 @@ export default function App() {
     const stopSpotifySync = startSpotifyAutoSync();
     const stopKeys = registerShortcuts();
     const stopDesktop = startDesktopIntegration();
+    const stopDeviceSync = startDeviceSync();
     registerMediaKeys();
     // Check for Monthly (1st of month) / Yearly (Jan 1) Larpify Wrapped after IDB hydration.
     const wrappedTimer = window.setTimeout(() => checkWrappedTriggers(), 1800);
@@ -227,7 +229,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVis);
       window.clearTimeout(wrappedTimer);
       if (localScanTimer) window.clearTimeout(localScanTimer);
-      stopClock(); stopSync(); stopSpotifySync(); stopKeys(); stopDesktop();
+      stopClock(); stopSync(); stopSpotifySync(); stopKeys(); stopDesktop(); stopDeviceSync();
     };
   }, []);
 
