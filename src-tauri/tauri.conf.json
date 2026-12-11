@@ -59,6 +59,9 @@
     "android": {
       "debugApplicationIdSuffix": ".debug"
     },
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    },
     "category": "Music",
     "shortDescription": "Larpify \u2014 Your music. Your rules.",
     "longDescription": "Larpify is a modern music player with its own library, playlists, synced lyrics and stats. Music is streamed by YouTube through its official embedded player.",

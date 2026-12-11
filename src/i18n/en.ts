@@ -637,6 +637,7 @@ export const en = {
   'import.spotifyRateLimit': 'Spotify is temporarily blocking requests because there were too many. Try again after {time}.',
   'sync.permission': 'Allow Larpify to access the local network: phone Settings → Apps → Larpify → Permissions.',
   'library.importPlaylists': 'Import playlists (Spotify, SoundCloud)',
+  'import.spotifyIos': 'Spotify login is not available on iPhone yet. Import a playlist from a CSV file (Exportify) or paste a track list.',
   'jam.title': 'Jam',
   'jam.subtitle': 'Listen live together with friends — Spotify, YouTube, SoundCloud & Bandcamp all at once.',
   'jam.fallbackNote': 'Without Spotify Premium, Larpify automatically matches the same track on YouTube.',

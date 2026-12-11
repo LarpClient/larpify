@@ -47,17 +47,17 @@ export const android = {
 };
 
 /** The WebView has no tabs, so send external links to the system browser. */
-export function routeExternalLinks(): void {
+export function routeExternalLinks(open: (url: string) => unknown = android.openUrl): void {
   const external = (url: string) => /^https?:\/\//i.test(url) && !url.startsWith(window.location.origin);
   document.addEventListener('click', (e) => {
     const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
     if (link && external(link.href)) {
       e.preventDefault();
-      void android.openUrl(link.href);
+      void open(link.href);
     }
   });
   window.open = (url) => {
-    if (url && external(String(url))) void android.openUrl(String(url));
+    if (url && external(String(url))) void open(String(url));
     return null;
   };
 }

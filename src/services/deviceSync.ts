@@ -236,7 +236,7 @@ export function startDeviceSync(): () => void {
   // Syncing before the library has loaded from disk would overwrite it.
   const stopWaiting = useLibrary.persist.hasHydrated() ? (begin(), () => {}) : useLibrary.persist.onFinishHydration(begin);
   // Phones freeze background apps, so reconnect when the app comes back.
-  const onVisible = () => { if (!document.hidden && /Android/i.test(navigator.userAgent)) void connect(); };
+  const onVisible = () => { if (!document.hidden && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) void connect(); };
   document.addEventListener('visibilitychange', onVisible);
   return () => {
     stopped = true;

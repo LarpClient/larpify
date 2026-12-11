@@ -1,4 +1,4 @@
-import { android } from '@/lib/android';
+import { saveNative } from '@/lib/native';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard, X, RotateCcw, SlidersHorizontal } from 'lucide-react';
@@ -16,7 +16,7 @@ import { Logo } from '@/brand/Logo';
 import { ThemePicker } from '@/theme/ThemePicker';
 import { LayoutPicker } from '@/theme/LayoutPicker';
 import { getTheme } from '@/theme/themes';
-import { env, isAndroid, isDesktop, isTauri } from '@/lib/platform';
+import { env, isDesktop, isMobileApp, isTauri } from '@/lib/platform';
 import {
   DEFAULT_GLOBAL_HOTKEYS,
   eventToHotkeyBinding,
@@ -317,8 +317,8 @@ export default function SettingsPage() {
     const payload = buildBackup();
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const filename = `larpify-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    if (isAndroid()) {
-      void android.saveFile(filename, blob);
+    if (isMobileApp()) {
+      void saveNative(filename, blob);
       return;
     }
     const a = document.createElement('a');

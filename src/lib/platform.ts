@@ -4,8 +4,15 @@ export const isTauri = (): boolean =>
 
 export const isAndroid = (): boolean => isTauri() && /Android/i.test(navigator.userAgent);
 
+// iPadOS reports itself as a Mac, with a touch screen.
+export const isIos = (): boolean =>
+  isTauri() && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+
+/** Phone or tablet app: no tray, hotkeys or window controls. */
+export const isMobileApp = (): boolean => isAndroid() || isIos();
+
 /** Tauri on Windows/macOS/Linux: has windows, tray, global hotkeys. */
-export const isDesktop = (): boolean => isTauri() && !isAndroid();
+export const isDesktop = (): boolean => isTauri() && !isMobileApp();
 
 export const env = {
   supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,

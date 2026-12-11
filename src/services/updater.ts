@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { isAndroid } from '@/lib/platform';
+import { isAndroid, isIos } from '@/lib/platform';
 import pkg from '../../package.json';
 import { useNotifications } from '@/stores/notifications';
 import { useSettings } from '@/stores/settings';
@@ -65,14 +65,16 @@ export async function fetchLatestRelease(): Promise<UpdateInfo | null> {
   if (!isNewerVersion(version, APP_VERSION)) return null;
 
   const assets = data.assets ?? [];
-  const preferred = isAndroid()
+  const preferred = isIos()
+    ? assets.find((a) => /\.ipa$/i.test(a.name)) ?? null
+    : isAndroid()
     ? assets.find((a) => /\.apk$/i.test(a.name)) ?? null
     : assets.find((a) => /-setup\.exe$/i.test(a.name)) ??
       assets.find((a) => /\.msi$/i.test(a.name)) ??
       assets.find((a) => /\.exe$/i.test(a.name)) ??
       null;
   // A release without an APK is not an Android update.
-  if (isAndroid() && !preferred) return null;
+  if ((isAndroid() || isIos()) && !preferred) return null;
 
   return {
     version,

@@ -1,0 +1,39 @@
+name: Build iOS (unsigned IPA)
+
+# Produces an unsigned .ipa for sideloading with AltStore or SideStore.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/ios]
+    paths: ['src/**', 'src-tauri/**', 'package.json', 'package-lock.json', '.github/workflows/ios.yml']
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Generate the Xcode project
+        run: npx tauri ios init --ci
+      - name: Build
+        run: npx tauri ios build --no-sign --ci --target aarch64
+      - name: Collect the IPA
+        run: |
+          mkdir -p out
+          find src-tauri/gen/apple -name '*.ipa' -exec cp {} out/Larpify.ipa \;
+          ls -l out
+          test -f out/Larpify.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Larpify-ipa
+          path: out/Larpify.ipa

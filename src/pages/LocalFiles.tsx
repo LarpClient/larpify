@@ -1,11 +1,12 @@
 import { android } from '@/lib/android';
+import { ios } from '@/lib/ios';
 import { useMemo, useRef, useState } from 'react';
 import { HardDrive, FolderPlus, FileAudio, RefreshCw, Play, Shuffle, Trash2, Folder, X, Sparkles } from 'lucide-react';
 import { useLibrary } from '@/stores/library';
 import { usePlayer } from '@/player/store';
 import { useUi } from '@/stores/ui';
 import { useT } from '@/i18n';
-import { isAndroid, isTauri } from '@/lib/platform';
+import { isAndroid, isIos, isTauri } from '@/lib/platform';
 import {
   pickLocalFolder,
   pickLocalFiles,
@@ -52,7 +53,7 @@ export default function LocalFiles() {
   const visible = useMemo(() => filterAndSort(localTracks, query, sort).map((v) => v.track), [localTracks, query, sort]);
 
   const handleAddFolder = async () => {
-    if (!desktop) {
+    if (!desktop || isIos()) {
       folderInputRef.current?.click();
       return;
     }
@@ -73,7 +74,7 @@ export default function LocalFiles() {
   };
 
   const handleAddFiles = async () => {
-    if (!desktop) {
+    if (!desktop || isIos()) {
       fileInputRef.current?.click();
       return;
     }
@@ -114,7 +115,10 @@ export default function LocalFiles() {
     if (!files?.length) return;
     setBusy(true);
     try {
-      const tracks = await importWebAudioFiles(files);
+      // iOS can only pick files through the web input; copy them into app storage so they stay.
+      const tracks = isIos()
+        ? await inspectLocalFiles(await ios.storeFiles(Array.from(files).filter((f) => /\.(flac|wav|mp3|ogg|opus|m4a|aac|aiff|webm)$/i.test(f.name))))
+        : await importWebAudioFiles(files);
       const added = addLocalTracks(tracks);
       toast(t('local.addedCount', { n: added }), 'success');
     } finally {

@@ -1,5 +1,6 @@
-import { isAndroid } from '@/lib/platform';
+import { isMobileApp } from '@/lib/platform';
 import { routeExternalLinks } from '@/lib/android';
+import { openExternal } from '@/lib/native';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
@@ -11,4 +12,4 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-if (isAndroid()) routeExternalLinks();
+if (isMobileApp()) routeExternalLinks(openExternal);

@@ -1,5 +1,6 @@
 import { android } from '@/lib/android';
-import { env, isAndroid, isTauri } from '@/lib/platform';
+import { translate } from '@/i18n';
+import { env, isAndroid, isIos, isTauri } from '@/lib/platform';
 import { useSettings } from '@/stores/settings';
 
 const STORAGE_KEY = 'larpify.spotify.sdk.auth';
@@ -124,6 +125,8 @@ async function exchangeCode(clientId: string, code: string, verifier: string, re
 export async function loginSpotifyPlayback(webPath = '/settings'): Promise<boolean> {
   const clientId = getSpotifyClientId();
   if (!clientId) throw new Error('Missing Spotify Client ID');
+  // iOS suspends the app while the browser is open, so the loopback redirect never arrives.
+  if (isIos()) throw new Error(translate(useSettings.getState().language, 'import.spotifyIos'));
 
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));

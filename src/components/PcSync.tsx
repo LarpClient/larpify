@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Loader2, Smartphone } from 'lucide-react';
 import { useT } from '@/i18n';
-import { isAndroid } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 import { LocalNetworkDenied, importFromPc, normalizeCode, startSharing, stopSharing } from '@/services/pcSync';
 import { useUi } from '@/stores/ui';
 
@@ -12,7 +12,7 @@ export function PcSync() {
       <h2 className="flex items-center gap-2 py-4 font-display text-lg font-bold">
         <Smartphone className="h-5 w-5" /> {t('sync.title')}
       </h2>
-      {isAndroid() ? <Receive /> : <Share />}
+      {isDesktop() ? <Share /> : <Receive />}
     </section>
   );
 }

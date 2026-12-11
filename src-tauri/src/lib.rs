@@ -348,10 +348,10 @@ mod autostart {
     }
 }
 
-#[cfg(target_os = "android")]
+#[cfg(mobile)]
 mod autostart {
     pub fn is_enabled() -> bool { false }
-    pub fn set_enabled(_enabled: bool) -> Result<(), String> { Err("autostart is not available on Android".into()) }
+    pub fn set_enabled(_enabled: bool) -> Result<(), String> { Err("autostart is not available on phones".into()) }
 }
 
 #[tauri::command]
@@ -666,6 +666,35 @@ async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
     .map_err(|e| format!("oauth task failed: {e}"))?
 }
 
+/// Receives a picked file piece by piece (iOS can only hand files to the web view)
+/// and writes it into app storage. Returns the file's path.
+#[tauri::command]
+fn write_local_chunk(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    use std::io::{Seek, SeekFrom, Write};
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("expected raw bytes".into());
+    };
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let raw = header("x-name");
+    let decoded: Vec<u8> = (0..raw.len() / 2).filter_map(|i| u8::from_str_radix(&raw[i * 2..i * 2 + 2], 16).ok()).collect();
+    let name: String = String::from_utf8_lossy(&decoded)
+        .chars()
+        .map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { '_' } else { c })
+        .collect();
+    let name = name.trim_start_matches('.');
+    if name.is_empty() {
+        return Err("invalid file name".into());
+    }
+    let offset: u64 = header("x-offset").parse().map_err(|_| "invalid offset")?;
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("music").join("files");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(name);
+    let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(offset == 0).open(&path).map_err(|e| e.to_string())?;
+    file.seek(SeekFrom::Start(offset)).map_err(|e| e.to_string())?;
+    file.write_all(bytes).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 async fn pick_local_folder() -> Result<Option<String>, String> {
     tokio::task::spawn_blocking(local_files::pick_folder_dialog)
@@ -740,7 +769,10 @@ pub fn run() {
         return;
     };
 
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "ios")]
+    let builder = builder.plugin(tauri_plugin_opener::init());
+    let builder = builder
         .invoke_handler(tauri::generate_handler![
             yt_fetch,
             set_close_to_tray,
@@ -766,6 +798,7 @@ pub fn run() {
             bc_resolve,
             bc_search,
             bc_stream,
+            write_local_chunk,
             pc_sync::sync_serve,
             pc_sync::sync_stop,
             pc_sync::sync_get,

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Download, ExternalLink, X, Loader2 } from 'lucide-react';
 import { APP_VERSION, useUpdater } from '@/services/updater';
-import { isAndroid, isTauri } from '@/lib/platform';
+import { isAndroid, isIos, isTauri } from '@/lib/platform';
 import { useT } from '@/i18n';
 
 /**
@@ -38,7 +38,8 @@ export function UpdateDialog() {
 
   const handleInstall = async () => {
     if (!update) return;
-    if (isTauri() && update.installerUrl && update.installerName) {
+    // iPhones install through AltStore or SideStore, so just open the download.
+    if (isTauri() && !isIos() && update.installerUrl && update.installerName) {
       setError(null);
       setDownloading(true, 0);
       try {
