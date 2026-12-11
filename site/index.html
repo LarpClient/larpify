@@ -754,8 +754,10 @@
             <div class="cta">
               <a class="btn btn-accent btn-lg dl-exe magnetic" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.exe">⬇ Pobierz Larpify-Setup.exe</span><span class="shine"></span></a>
               <a class="btn btn-ghost btn-lg dl-apk" href="https://github.com/LarpClient/larpify/releases/latest/download/Larpify.apk"><span data-i18n="d.apk">⬇ Pobierz na Androida (.apk)</span></a>
+              <a class="btn btn-ghost btn-lg dl-ipa" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.ipa">⬇ Pobierz na iPhone'a (.ipa)</span></a>
               <a class="btn btn-ghost btn-lg" href="#new"><span data-i18n="d.msi">Co nowego?</span></a>
             </div>
+            <div class="small" data-i18n="d.ipaNote" style="margin-bottom:6px">iPhone: zainstaluj plik .ipa przez AltStore lub SideStore, podpisując go własnym Apple ID. Darmowy podpis wygasa po 7 dniach i trzeba go odnowić.</div>
             <div class="small"><span id="dlInfo">Windows 10/11 · x64</span> · Android 7+ · <a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener" style="text-decoration:underline" data-i18n="d.all">Wszystkie wydania</a></div>
           </div>
         </div>
@@ -824,7 +826,7 @@
         'w.s1': 'Minutes of music', 'w.s1b': "that's 208 hours", 'w.s2': 'Your #1 artist', 'w.s3': 'Your #1 song', 'w.s4': 'Your listening style', 'w.s4b': 'Night Owl',
         't.eyebrow': 'Personalization', 't.title': '21 themes. 5 layouts. A GUI editor.', 't.sub': '11 Larpify themes and 10 community themes in the Spicetify style — each changes shapes, spacing and the sidebar, not just colors. Click a theme — this page changes color with it.',
         'd.eyebrow': 'Ready to listen?', 'd.title': 'Get Larpify for free', 'd.p': 'Works right away — no account, no API keys. The new native installer finishes in seconds and the app updates itself. Optionally connect Spotify or Supabase for sync.',
-        'd.exe': '⬇ Download Larpify-Setup.exe', 'd.apk': '⬇ Download for Android (.apk)', 'd.msi': "What's new?", 'd.all': 'All releases',
+        'd.exe': '⬇ Download Larpify-Setup.exe', 'd.apk': '⬇ Download for Android (.apk)', 'd.ipa': '⬇ Download for iPhone (.ipa)', 'd.ipaNote': 'iPhone: install the .ipa through AltStore or SideStore, signing it with your own Apple ID. The free signature expires after 7 days and has to be renewed.', 'd.msi': "What's new?", 'd.all': 'All releases',
         'foot.note': 'Larpify is an independent, free open-source project — not affiliated with Spotify, YouTube, SoundCloud or Bandcamp. It does not host audio files; it plays music from external sources and your own drive. When using an integration, you follow the terms of that service.', 'foot.rel': 'Releases', 'foot.lic': 'MIT license',
       },
     };
@@ -958,6 +960,8 @@
       document.getElementById('verBar').textContent = v;
       const exe = r.assets.find((a) => /-setup\.exe$/i.test(a.name)), msi = r.assets.find((a) => /\.msi$/i.test(a.name));
       if (exe) document.querySelectorAll('.dl-exe').forEach((a) => (a.href = exe.browser_download_url));
+      const ipa = r.assets.find((a) => /\.ipa$/i.test(a.name));
+      if (ipa) document.querySelectorAll('.dl-ipa').forEach((a) => (a.href = ipa.browser_download_url));
       const apk = r.assets.find((a) => /\.apk$/i.test(a.name));
       if (apk) document.querySelectorAll('.dl-apk').forEach((a) => (a.href = apk.browser_download_url));
       if (msi) document.querySelectorAll('.dl-msi').forEach((a) => (a.href = msi.browser_download_url));
