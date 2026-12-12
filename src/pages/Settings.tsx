@@ -10,6 +10,7 @@ import { applyBackup, buildBackup } from '@/lib/backup';
 import { PcSync } from '@/components/PcSync';
 import { DeviceSync } from '@/components/DeviceSync';
 import { useUi } from '@/stores/ui';
+import { usePlayer } from '@/player/store';
 import { PROVIDERS } from '@/providers/registry';
 import { Toggle } from '@/components/QueueList';
 import { Logo } from '@/brand/Logo';
@@ -444,7 +445,11 @@ export default function SettingsPage() {
         )}
         {isIos() && (
           <Row label={t('settings.scBackground')} hint={t('settings.scBackgroundHint')}>
-            <Toggle checked={s.soundcloudBackground} onChange={(v) => s.set({ soundcloudBackground: v })} label={t('settings.scBackground')} />
+            <Toggle checked={s.soundcloudBackground} onChange={(v) => {
+              s.set({ soundcloudBackground: v });
+              const player = usePlayer.getState();
+              if (v && player.current() && (player.status === 'playing' || player.status === 'buffering')) player.jumpTo(player.index);
+            }} label={t('settings.scBackground')} />
           </Row>
         )}
         <Row label={t('settings.autoplay')}><Toggle checked={s.autoplay} onChange={(v) => s.set({ autoplay: v })} label={t('settings.autoplay')} /></Row>

@@ -784,6 +784,7 @@ fn allow_background_audio() {
         if !ok {
             log::warn!("could not set the playback audio session category");
         }
+        let _: bool = msg_send![session, setActive: true, error: std::ptr::null_mut::<*mut AnyObject>()];
     }
 }
 

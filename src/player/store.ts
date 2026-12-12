@@ -172,6 +172,8 @@ export const usePlayer = create<PlayerState>()(
         void findOnSoundCloud(track).then((source) => {
           if (get().current()?.id !== track.id) return;
           if (!source) {
+            // Say so now, rather than leaving silence after the app is closed to explain it.
+            if (autoplay) useUi.getState().toast(translate(useSettings.getState().language, 'player.scMissing', { title: track.title }), 'info');
             route(track, get().index, autoplay, startSec);
             return;
           }
