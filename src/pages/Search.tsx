@@ -324,9 +324,9 @@ export default function Search() {
           <div className={cn('space-y-8 transition-opacity', results.loading && 'opacity-60')}>
             {filter === 'all' && (
               <>
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                   {(data.top ?? (data.tracks[0] && { type: 'track' as const, item: data.tracks[0] })) && (
-                    <section>
+                    <section className="min-w-0">
                       <h2 className="mb-3 font-display text-xl font-bold">{t('search.top')}</h2>
                       <TopResult media={(data.top ?? { type: 'track', item: data.tracks[0] }) as MediaItem} />
                     </section>
@@ -377,7 +377,7 @@ function TopResult({ media }: { media: MediaItem }) {
       <button
         aria-label={t('common.play')}
         onClick={async (e) => { e.preventDefault(); e.stopPropagation(); const tr = await resolveTracks(media); if (tr.length) playTracks(tr, 0, title); }}
-        className="btn-accent absolute bottom-5 right-5 flex h-12 w-12 items-center justify-center opacity-0 shadow-xl transition-opacity group-hover:opacity-100 focus:opacity-100"
+        className="btn-accent absolute bottom-5 right-5 flex h-12 w-12 items-center justify-center opacity-0 shadow-xl transition-opacity group-hover:opacity-100 focus:opacity-100 max-md:opacity-100"
       >
         <Play className="ml-0.5 h-5 w-5" fill="currentColor" />
       </button>

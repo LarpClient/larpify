@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { PlaybackSource } from '@/core/types';
+import { isIos } from '@/lib/platform';
+import { ProxyPlayer } from './youtubeProxy';
 import type { EngineEvents, EngineError, PlaybackEngine } from './engine';
 
 /**
@@ -66,7 +68,8 @@ export class YouTubeEngine implements PlaybackEngine {
   }
 
   private async doMount(container: HTMLElement, events: EngineEvents): Promise<void> {
-    const YT = await loadApi();
+    // YouTube rejects embeds from the iOS app's own origin, so iPhones use the hosted player.
+    const YT = isIos() ? { Player: ProxyPlayer } : await loadApi();
     const host = document.createElement('div');
     container.appendChild(host);
     await new Promise<void>((resolve) => {

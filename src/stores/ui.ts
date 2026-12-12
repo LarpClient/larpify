@@ -88,6 +88,7 @@ export const useUi = create<UiState>()((set, get) => ({
   },
   setFullscreen: (v) => set({ fullscreen: v }),
   toast: (message, tone = 'info', action) => {
+    if (get().toasts.some((t) => t.message === message)) return;
     const id = uid();
     set({ toasts: [...get().toasts.slice(-3), { id, message, tone, action }] });
     setTimeout(() => get().dismiss(id), action ? 5500 : 3800);
