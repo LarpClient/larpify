@@ -23,6 +23,10 @@ interface UiState {
   newPlaylistOpen: boolean;
   deletePlaylistTarget: { id: string; name: string } | null;
   shortcutsOpen: boolean;
+  mobileMenuOpen: boolean;
+  createSheetOpen: boolean;
+  setMobileMenuOpen: (v: boolean) => void;
+  setCreateSheetOpen: (v: boolean) => void;
   guiEditorOpen: boolean;
   setNewPlaylistOpen: (v: boolean) => void;
   confirmDeletePlaylist: (target: { id: string; name: string } | null) => void;
@@ -59,6 +63,10 @@ export const useUi = create<UiState>()((set, get) => ({
   newPlaylistOpen: false,
   deletePlaylistTarget: null,
   shortcutsOpen: false,
+  mobileMenuOpen: false,
+  createSheetOpen: false,
+  setMobileMenuOpen: (mobileMenuOpen) => set({ mobileMenuOpen }),
+  setCreateSheetOpen: (createSheetOpen) => set({ createSheetOpen }),
   guiEditorOpen: false,
   setNewPlaylistOpen: (v) => set(v ? { newPlaylistOpen: true } : { newPlaylistOpen: false, newPlaylistDraft: null }),
   confirmDeletePlaylist: (deletePlaylistTarget) => set({ deletePlaylistTarget }),

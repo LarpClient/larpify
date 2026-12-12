@@ -8,11 +8,13 @@ import { MediaCard } from '@/components/MediaCard';
 import { Artwork } from '@/components/Artwork';
 import { EmptyState } from '@/components/States';
 import { openPlaylistContextMenu } from '@/components/PlaylistMenu';
+import { MobileAvatar, useSpotifyMobile } from '@/components/MobileChrome';
 
 type Tab = 'playlists' | 'albums' | 'artists';
 
 export default function LibraryPage() {
   const t = useT();
+  const spotify = useSpotifyMobile();
   const [tab, setTab] = useState<Tab>('playlists');
   const playlists = useLibrary((s) => s.playlists);
   const albums = useLibrary((s) => s.albums);
@@ -23,7 +25,10 @@ export default function LibraryPage() {
   return (
     <div className="px-4 pb-10 pt-6 sm:px-6">
       <div className="mb-5 flex items-center justify-between">
-        <h1 className="font-display text-3xl font-bold">{t('library.title')}</h1>
+        <div className="flex min-w-0 items-center gap-3">
+          {spotify && <MobileAvatar />}
+          <h1 className="font-display text-3xl font-bold">{t('library.title')}</h1>
+        </div>
         <button onClick={() => useUi.getState().setNewPlaylistOpen(true)} className="btn-accent flex items-center gap-2 px-4 py-2 text-sm">
           <Plus className="h-4 w-4" /> {t('playlist.new')}
         </button>

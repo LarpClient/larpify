@@ -40,6 +40,8 @@ export interface SettingsState {
   skipSplash: boolean;
   dockVideoInSidebar: boolean;
   sidebarCollapsed: boolean;
+  /** Phone layout modelled on the Spotify app: four-tab bar, filter chips, tiles. */
+  spotifyMobileStyle: boolean;
   showRemainingTime: boolean;
   pinnedPlaylistIds: string[];
   playlistFolders: PlaylistFolder[];
@@ -97,6 +99,7 @@ export const useSettings = create<SettingsState>()(
       skipSplash: false,
       dockVideoInSidebar: true,
       sidebarCollapsed: false,
+      spotifyMobileStyle: true,
       showRemainingTime: false,
       pinnedPlaylistIds: [],
       playlistFolders: [],

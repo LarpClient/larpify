@@ -42,6 +42,7 @@ import { TitleBar } from '@/components/TitleBar';
 import { NewPlaylistDialog, DeletePlaylistDialog, ShortcutsDialog, ShortcutRouterBridge } from '@/components/AppDialogs';
 import { MiniPlayerWindow } from '@/components/MiniPlayerWindow';
 import { UpdateDialog } from '@/components/UpdateDialog';
+import { CreateSheet, MobileMenu, useSpotifyMobile } from '@/components/MobileChrome';
 
 const FullscreenPlayer = lazy(() => import('@/components/FullscreenPlayer').then((m) => ({ default: m.FullscreenPlayer })));
 const CommandPalette = lazy(() => import('@/components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
@@ -94,6 +95,15 @@ function useTheme() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+}
+
+/** Marks <html> so the phone-only Spotify-style CSS applies. */
+function useSpotifyMobileFlag() {
+  const on = useSpotifyMobile();
+  useEffect(() => {
+    document.documentElement.dataset.spotifyMobile = on ? 'true' : 'false';
+  }, [on]);
+  return on;
 }
 
 function Main() {
@@ -163,6 +173,7 @@ function LazyModals() {
 
 export default function App() {
   useTheme();
+  useSpotifyMobileFlag();
   const [splash, setSplash] = useState(() => !useSettings.getState().skipSplash);
   const reduceMotion = useSettings((s) => s.reduceMotion);
   const hasTrack = usePlayer((s) => s.index >= 0);
@@ -270,6 +281,8 @@ export default function App() {
             </div>
             <LazyModals />
             <MiniPlayerWindow />
+            <MobileMenu />
+            <CreateSheet />
             <UpdateDialog />
             <PlaylistPicker />
             {!isDesktop() && (

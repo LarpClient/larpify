@@ -396,8 +396,35 @@ function SidebarInner() {
 
 export function MobileNav() {
   const isMobile = useMediaQuery('(max-width: 767px)');
+  const spotify = useSettings((s) => s.spotifyMobileStyle);
   const t = useT();
   if (!isMobile) return null;
+  if (spotify) {
+    // Same four tabs as the Spotify app; the rest lives in the avatar menu and the + sheet.
+    const tabs = [
+      { to: '/', icon: Home, label: t('nav.home'), end: true },
+      { to: '/search', icon: Search, label: t('nav.search') },
+      { to: '/library', icon: Library, label: t('nav.library') },
+    ];
+    return (
+      <nav className="mobile-nav grid grid-cols-4 pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Main">
+        {tabs.map((l) => (
+          <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => cn('flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-medium', isActive ? 'text-[var(--fg)]' : 'text-[var(--fg-subtle)]')}>
+            {({ isActive }) => (
+              <>
+                <l.icon className="h-6 w-6" strokeWidth={isActive ? 2.6 : 1.8} fill={isActive && l.to === '/' ? 'currentColor' : 'none'} />
+                {l.label}
+              </>
+            )}
+          </NavLink>
+        ))}
+        <button type="button" onClick={() => useUi.getState().setCreateSheetOpen(true)} className="flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-medium text-[var(--fg-subtle)]">
+          <Plus className="h-6 w-6" strokeWidth={1.8} />
+          {t('mobile.create')}
+        </button>
+      </nav>
+    );
+  }
   const items = [
     { to: '/', icon: Home, label: t('nav.home'), end: true },
     { to: '/search', icon: Search, label: t('nav.search') },

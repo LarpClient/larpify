@@ -279,7 +279,7 @@ function MiniPlayerInner() {
   return (
     <div className="px-2 md:hidden">
       <div
-        className="relative flex items-center gap-3 overflow-hidden rounded-xl p-2 shadow-lg"
+        className="mini-player-card relative flex items-center gap-3 overflow-hidden rounded-xl p-2 shadow-lg"
         style={{ background: `linear-gradient(90deg, ${color}, color-mix(in srgb, ${color} 60%, var(--surface)))` }}
         onClick={() => setFullscreen(true)}
       >

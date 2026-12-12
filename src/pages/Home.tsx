@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Play } from 'lucide-react';
 import { useT } from '@/i18n';
@@ -14,6 +14,8 @@ import { WeekCard } from '@/components/stats/WeekCard';
 import type { MediaItem, Track } from '@/core/types';
 import { artistNames } from '@/lib/utils';
 import { useArtworkGlowActive } from '@/components/ArtworkGlow';
+import { MobileAvatar, useSpotifyMobile } from '@/components/MobileChrome';
+import { cn } from '@/lib/utils';
 
 export default function Home() {
   const t = useT();
@@ -23,6 +25,8 @@ export default function Home() {
   const liked = useLibrary((s) => s.liked);
   const playTracks = usePlayer((s) => s.playTracks);
   const artworkGlow = useArtworkGlowActive();
+  const spotify = useSpotifyMobile();
+  const [chip, setChip] = useState<'all' | 'playlists' | 'recent'>('all');
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t('greeting.morning') : hour < 18 ? t('greeting.afternoon') : t('greeting.evening');
@@ -40,49 +44,83 @@ export default function Home() {
   const feed = useAsync(() => (provider.getHomeFeed ? provider.getHomeFeed() : Promise.resolve([])), [provider]);
   const charts = useAsync(() => (provider.getCharts ? provider.getCharts() : Promise.resolve([])), [provider]);
 
-  const quick: Array<{ key: string; title: string; art?: string; to?: string; play: () => void }> = [
-    ...(liked.length ? [{ key: 'liked', title: t('nav.liked'), art: liked[0]?.track.artwork, to: '/liked', play: () => playTracks(liked.map((l) => l.track), 0, t('nav.liked')) }] : []),
-    ...playlists.slice(0, 3).map((p) => ({ key: p.id, title: p.name, art: p.tracks[0]?.artwork, to: `/playlist/${p.id}`, play: () => playTracks(p.tracks, 0, p.name) })),
-    ...recentTracks.slice(0, 8).map((tr) => ({ key: tr.id, title: tr.title, art: tr.artwork, play: () => playTracks([tr], 0) })),
-  ].slice(0, 8);
+  const filter = spotify ? chip : 'all';
+  const quickLiked = liked.length ? [{ key: 'liked', title: t('nav.liked'), art: liked[0]?.track.artwork, to: '/liked', play: () => playTracks(liked.map((l) => l.track), 0, t('nav.liked')) }] : [];
+  const quickRecent = recentTracks.slice(0, 8).map((tr) => ({ key: tr.id, title: tr.title, art: tr.artwork, play: () => playTracks([tr], 0) }));
+  const quick: Array<{ key: string; title: string; art?: string; to?: string; play: () => void }> = (
+    filter === 'playlists'
+      ? [...quickLiked, ...playlists.slice(0, 7).map((p) => ({ key: p.id, title: p.name, art: p.tracks[0]?.artwork, to: `/playlist/${p.id}`, play: () => playTracks(p.tracks, 0, p.name) }))]
+      : filter === 'recent'
+        ? quickRecent
+        : [
+            ...quickLiked,
+            ...playlists.slice(0, 3).map((p) => ({ key: p.id, title: p.name, art: p.tracks[0]?.artwork, to: `/playlist/${p.id}`, play: () => playTracks(p.tracks, 0, p.name) })),
+            ...quickRecent,
+          ]
+  ).slice(0, 8);
+  const showFeed = filter === 'all';
 
   const toItems = (tracks: Track[]): MediaItem[] => tracks.map((item) => ({ type: 'track', item }));
 
   return (
     <div className="space-y-8 px-4 pb-10 pt-6 sm:px-6">
       {!artworkGlow && <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-[color-mix(in_srgb,var(--accent)_14%,transparent)] to-transparent" />}
-      <h1 className="relative font-display text-3xl font-bold tracking-tight sm:text-4xl">{greeting}</h1>
+      {spotify ? (
+        <div className="relative -mx-4 -mt-6 flex items-center gap-2 px-4 pb-1 pt-3 pr-14">
+          <MobileAvatar />
+          <div className="no-scrollbar flex gap-2 overflow-x-auto">
+            {(['all', 'playlists', 'recent'] as const).map((c) => (
+              <button key={c} type="button" data-active={chip === c} onClick={() => setChip(c)} className="chip shrink-0 !px-4 !py-2 !text-sm !font-semibold">
+                {t(`mobile.chip${c === 'all' ? 'All' : c === 'playlists' ? 'Playlists' : 'Recent'}` as const)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <h1 className="relative font-display text-3xl font-bold tracking-tight sm:text-4xl">{greeting}</h1>
+      )}
 
       {quick.length > 0 && (
-        <div className="relative grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {quick.map((q) => (
+        <div className={cn('relative grid gap-2 sm:grid-cols-2 xl:grid-cols-4', spotify ? 'grid-cols-2' : 'grid-cols-1')}>
+          {quick.map((q) => {
+            const art = <Artwork src={q.art} size={120} className="h-14 w-14" rounded="rounded-none" kind={q.to ? 'playlist' : undefined} />;
+            const title = <span className={cn('min-w-0 flex-1 text-sm font-semibold', spotify ? 'line-clamp-2 text-[13px] font-bold leading-tight' : 'truncate')}>{q.title}</span>;
+            // On phones there is no hover, so the whole tile is the button.
+            return spotify ? (
+              q.to ? (
+                <Link key={q.key} to={q.to} className="flex items-center gap-2.5 overflow-hidden rounded-md bg-[var(--surface-2)] pr-2 active:bg-[var(--surface-hover)]">{art}{title}</Link>
+              ) : (
+                <button key={q.key} type="button" onClick={q.play} aria-label={`${t('common.play')}: ${q.title}`} className="flex items-center gap-2.5 overflow-hidden rounded-md bg-[var(--surface-2)] pr-2 text-left active:bg-[var(--surface-hover)]">{art}{title}</button>
+              )
+            ) : (
             <div key={q.key} className="group flex items-center gap-3 overflow-hidden rounded-lg bg-[var(--surface-2)] pr-3 transition-colors hover:bg-[var(--surface-hover)]">
-              {q.to ? <Link to={q.to}><Artwork src={q.art} size={120} className="h-14 w-14" rounded="rounded-none" kind="playlist" /></Link> : <Artwork src={q.art} size={120} className="h-14 w-14" rounded="rounded-none" />}
-              {q.to ? <Link to={q.to} className="min-w-0 flex-1 truncate text-sm font-semibold">{q.title}</Link> : <span className="min-w-0 flex-1 truncate text-sm font-semibold">{q.title}</span>}
+              {q.to ? <Link to={q.to}>{art}</Link> : art}
+              {q.to ? <Link to={q.to} className="min-w-0 flex-1 truncate text-sm font-semibold">{q.title}</Link> : title}
               <button aria-label={t('common.play')} onClick={q.play} className="btn-accent flex h-9 w-9 shrink-0 items-center justify-center opacity-0 shadow transition-opacity group-hover:opacity-100 focus:opacity-100">
                 <Play className="ml-0.5 h-4 w-4" fill="currentColor" />
               </button>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
-      <div className="relative"><WeekCard /></div>
+      {showFeed && <div className="relative"><WeekCard /></div>}
 
       {!seed && <p className="relative text-[var(--fg-muted)]">{t('home.empty')}</p>}
 
-      {recentTracks.length > 0 && <Shelf title={t('home.jumpBack')} items={toItems(recentTracks)} />}
-      {seed && (radio.loading ? <ShelfSkeleton /> : radio.data && radio.data.length > 0 && (
+      {recentTracks.length > 0 && filter !== 'playlists' && <Shelf title={t('home.jumpBack')} items={toItems(recentTracks)} />}
+      {showFeed && seed && (radio.loading ? <ShelfSkeleton /> : radio.data && radio.data.length > 0 && (
         <Shelf title={t('home.becauseYou', { name: `${seed.title} · ${artistNames(seed.artists)}` })} items={toItems(radio.data.slice(0, 20))} />
       ))}
-      {topArtists.length >= 3 && provider.capabilities.artists && (
+      {showFeed && topArtists.length >= 3 && provider.capabilities.artists && (
         <Shelf
           title={t('home.topArtists')}
           items={topArtists.filter((a) => a.artist.id).map((a) => ({ type: 'artist', item: { id: a.artist.id!, provider: provider.id, name: a.artist.name, artwork: a.artwork } }))}
         />
       )}
-      {charts.loading ? <ShelfSkeleton /> : charts.error ? null : charts.data?.map((s) => <Shelf key={`c-${s.id}`} title={s.title} items={s.items} />)}
-      {feed.loading ? <><ShelfSkeleton /><ShelfSkeleton /></> : feed.error ? <ErrorState error={feed.error} onRetry={feed.reload} /> : feed.data?.map((s) => <Shelf key={s.id} title={s.title} items={s.items} />)}
+      {!showFeed ? null : charts.loading ? <ShelfSkeleton /> : charts.error ? null : charts.data?.map((s) => <Shelf key={`c-${s.id}`} title={s.title} items={s.items} />)}
+      {!showFeed ? null : feed.loading ? <><ShelfSkeleton /><ShelfSkeleton /></> : feed.error ? <ErrorState error={feed.error} onRetry={feed.reload} /> : feed.data?.map((s) => <Shelf key={s.id} title={s.title} items={s.items} />)}
     </div>
   );
 }
