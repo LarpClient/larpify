@@ -42,6 +42,8 @@ export interface SettingsState {
   sidebarCollapsed: boolean;
   /** Phone layout modelled on the Spotify app: four-tab bar, filter chips, tiles. */
   spotifyMobileStyle: boolean;
+  /** iPhone: play YouTube songs from SoundCloud so they continue in the background. */
+  soundcloudBackground: boolean;
   showRemainingTime: boolean;
   pinnedPlaylistIds: string[];
   playlistFolders: PlaylistFolder[];
@@ -100,6 +102,7 @@ export const useSettings = create<SettingsState>()(
       dockVideoInSidebar: true,
       sidebarCollapsed: false,
       spotifyMobileStyle: true,
+      soundcloudBackground: false,
       showRemainingTime: false,
       pinnedPlaylistIds: [],
       playlistFolders: [],

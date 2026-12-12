@@ -16,7 +16,7 @@ import { Logo } from '@/brand/Logo';
 import { ThemePicker } from '@/theme/ThemePicker';
 import { LayoutPicker } from '@/theme/LayoutPicker';
 import { getTheme } from '@/theme/themes';
-import { env, isDesktop, isMobileApp, isTauri } from '@/lib/platform';
+import { env, isDesktop, isIos, isMobileApp, isTauri } from '@/lib/platform';
 import {
   DEFAULT_GLOBAL_HOTKEYS,
   eventToHotkeyBinding,
@@ -440,6 +440,11 @@ export default function SettingsPage() {
         {isDesktop() && (
           <Row label={t('settings.closeToTray')} hint={t('settings.closeToTrayHint')}>
             <Toggle checked={s.closeToTray} onChange={(v) => s.set({ closeToTray: v })} label={t('settings.closeToTray')} />
+          </Row>
+        )}
+        {isIos() && (
+          <Row label={t('settings.scBackground')} hint={t('settings.scBackgroundHint')}>
+            <Toggle checked={s.soundcloudBackground} onChange={(v) => s.set({ soundcloudBackground: v })} label={t('settings.scBackground')} />
           </Row>
         )}
         <Row label={t('settings.autoplay')}><Toggle checked={s.autoplay} onChange={(v) => s.set({ autoplay: v })} label={t('settings.autoplay')} /></Row>

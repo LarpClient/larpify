@@ -652,6 +652,8 @@ export const pl: Record<MessageKey, string> = {
   'sync.addressOptional': 'Adres komputera (można zostawić pusty)',
   'sync.wrongCode': 'Komputer znaleziony, ale kod się nie zgadza. Przepisz kod, który teraz pokazuje komputer.',
   'sync.notFound': 'Nie znaleziono komputera. Włącz na nim udostępnianie, połącz oba urządzenia z tym samym Wi-Fi, wyłącz VPN i zezwól Larpify na sieć lokalną.',
+  'settings.scBackground': 'Graj w tle przez SoundCloud',
+  'settings.scBackgroundHint': 'Utwory z YouTube zagrają ze SoundCloud, dzięki czemu nie ucichną po wyjściu z aplikacji. Jeśli brakuje dobrej wersji, zagra YouTube (tylko przy otwartej aplikacji).',
   'jam.title': 'Jam',
   'jam.subtitle': 'Wspólne słuchanie na żywo ze znajomymi — Spotify, YouTube, SoundCloud i Bandcamp naraz.',
   'jam.fallbackNote': 'Bez Spotify Premium Larpify automatycznie dopasuje ten sam numer z YouTube.',

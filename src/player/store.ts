@@ -10,6 +10,8 @@ import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { currentProvider } from '@/services/provider';
 import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
+import { findOnSoundCloud } from './soundcloudBackground';
+import { isIos } from '@/lib/platform';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { getProvider } from '@/providers/registry';
 import { scrobbleNowPlaying, scrobbleTrack } from '@/services/scrobble';
@@ -162,6 +164,34 @@ export const usePlayer = create<PlayerState>()(
         listenStartedAt = Date.now();
         updateMediaSession(track);
         if (autoplay) scrobbleNowPlaying(track);
+
+        if (!prefersSoundCloud(track)) {
+          route(track, index, autoplay, startSec);
+          return;
+        }
+        void findOnSoundCloud(track).then((source) => {
+          if (get().current()?.id !== track.id) return;
+          if (!source) {
+            route(track, get().index, autoplay, startSec);
+            return;
+          }
+          const q = get().queue.slice();
+          q[get().index] = { ...track, source };
+          set({ queue: q });
+          route(q[get().index], get().index, autoplay, startSec);
+        });
+      };
+
+      /** Would this track play through YouTube on an iPhone that asked for SoundCloud instead? */
+      const prefersSoundCloud = (track: Track) =>
+        isIos() &&
+        useSettings.getState().soundcloudBackground &&
+        (track.source.kind === 'youtube' || (track.source.kind === 'spotify' && !isSpotifySignedIn()));
+
+      const route = (track: Track, index: number, autoplay: boolean, startSec: number) => {
+        // Look the next song up now: iOS may suspend the app in the silence between two songs.
+        const upcoming = get().queue[index + 1];
+        if (upcoming && prefersSoundCloud(upcoming)) void findOnSoundCloud(upcoming);
 
         // Auto-fallback: if a Spotify track cannot be played directly (not signed in, missing URI, or
         // user is in YouTube mode), resolve and play the matching YouTube track seamlessly.

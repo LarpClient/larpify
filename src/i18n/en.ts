@@ -650,6 +650,8 @@ export const en = {
   'sync.addressOptional': 'Computer address (can be left empty)',
   'sync.wrongCode': 'Found the computer, but the code does not match. Type the code it shows now.',
   'sync.notFound': 'Computer not found. Start sharing on it, put both on the same Wi-Fi, turn off VPNs and allow Larpify to use the local network.',
+  'settings.scBackground': 'Background play through SoundCloud',
+  'settings.scBackgroundHint': 'YouTube songs play from SoundCloud, so they keep going after you leave the app. Without a good match they play from YouTube (app open only).',
   'jam.title': 'Jam',
   'jam.subtitle': 'Listen live together with friends — Spotify, YouTube, SoundCloud & Bandcamp all at once.',
   'jam.fallbackNote': 'Without Spotify Premium, Larpify automatically matches the same track on YouTube.',
