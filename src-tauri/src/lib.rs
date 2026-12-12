@@ -764,6 +764,29 @@ async fn bc_stream(page_url: String, track_id: Option<String>) -> Result<String,
     bandcamp::resolve_stream(&CLIENT, &page_url, track_id.as_deref()).await
 }
 
+/// Without the "playback" audio category iOS silences the app as soon as it
+/// leaves the screen (and whenever the ring switch is muted).
+#[cfg(target_os = "ios")]
+fn allow_background_audio() {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    use objc2_foundation::NSString;
+
+    #[link(name = "AVFoundation", kind = "framework")]
+    extern "C" {
+        static AVAudioSessionCategoryPlayback: &'static NSString;
+    }
+
+    // SAFETY: documented AVAudioSession calls, made once from the main thread.
+    unsafe {
+        let session: *mut AnyObject = msg_send![class!(AVAudioSession), sharedInstance];
+        let ok: bool = msg_send![session, setCategory: AVAudioSessionCategoryPlayback, error: std::ptr::null_mut::<*mut AnyObject>()];
+        if !ok {
+            log::warn!("could not set the playback audio session category");
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(desktop)]
@@ -819,6 +842,8 @@ pub fn run() {
             build_tray(app)?;
             smtc::init(app.handle());
             audio_session::start();
+            #[cfg(target_os = "ios")]
+            allow_background_audio();
             hotkeys::start(app.handle().clone());
             #[cfg(desktop)]
             single_instance::watch(show_event, app.handle().clone());

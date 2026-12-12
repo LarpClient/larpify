@@ -1,6 +1,6 @@
 [package]
 name = "larpify"
-version = "1.10.2"
+version = "1.10.3"
 description = "Larpify — Your music. Your rules."
 authors = ["Larpify"]
 license = "MIT"
@@ -28,6 +28,8 @@ rfd = "0.15"
 
 [target.'cfg(target_os = "ios")'.dependencies]
 tauri-plugin-opener = "2"
+objc2 = "0.6"
+objc2-foundation = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 souvlaki = "0.8"

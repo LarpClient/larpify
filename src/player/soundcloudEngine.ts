@@ -1,6 +1,6 @@
 import type Hls from 'hls.js';
 import type { PlaybackSource } from '@/core/types';
-import { isTauri } from '@/lib/platform';
+import { isIos, isTauri } from '@/lib/platform';
 import { resolveSoundCloudStream } from '@/services/soundcloud';
 import type { EngineEvents, PlaybackEngine } from './engine';
 
@@ -115,7 +115,9 @@ export class SoundCloudEngine implements PlaybackEngine {
         const { default: HlsCtor } = await import('hls.js');
         if (!this.audio || seq !== this.loadSeq) return;
 
-        if (HlsCtor.isSupported()) {
+        // iPhone plays HLS itself, and unlike hls.js keeps going in the background.
+        const nativeHls = isIos() && !!audio.canPlayType('application/vnd.apple.mpegurl');
+        if (HlsCtor.isSupported() && !nativeHls) {
           const hls = new HlsCtor({
             maxBufferLength: 20,
             maxMaxBufferLength: 40,
