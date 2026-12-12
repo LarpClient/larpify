@@ -19,10 +19,10 @@ export function Toasts() {
               exit={{ opacity: 0, y: 8, scale: 0.96 }}
               onClick={() => dismiss(t.id)}
               role="status"
-              className="glass pointer-events-auto flex max-w-md cursor-pointer items-center gap-2.5 rounded-full border border-[var(--border)] px-4 py-2.5 text-sm shadow-[var(--shadow)]"
+              className="glass pointer-events-auto flex w-fit max-w-[min(28rem,calc(100vw-2rem))] cursor-pointer items-center gap-2.5 rounded-2xl border border-[var(--border)] px-4 py-2.5 text-sm shadow-[var(--shadow)]"
             >
               <Icon className={t.tone === 'error' ? 'h-4 w-4 shrink-0 text-red-400' : 'h-4 w-4 shrink-0 accent-text'} />
-              <span>{t.message}</span>
+              <span className="min-w-0 break-words">{t.message}</span>
               {t.action && (
                 <button
                   type="button"

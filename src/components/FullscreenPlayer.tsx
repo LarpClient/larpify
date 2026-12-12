@@ -58,7 +58,7 @@ export function FullscreenPlayer() {
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
           transition={{ type: 'spring', stiffness: 260, damping: 32 }}
-          className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[var(--bg)]"
+          className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[var(--bg)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
           role="dialog"
           aria-label={t('common.fullscreen')}
         >

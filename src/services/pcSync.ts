@@ -40,6 +40,22 @@ const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCo
 
 export class LocalNetworkDenied extends Error {}
 
+/** Survives leaving the Settings page: the server keeps running and so must the code on screen. */
+let active: { address: string; code: string; until: number } | null = null;
+export const getActiveShare = () => (active && active.until > Date.now() ? active : null);
+
+/** Tries the typed address, then searches the Wi-Fi network for the computer. */
+async function findPc(host: string, token: string): Promise<string> {
+  try {
+    return await invoke<string>('sync_find', { host, token });
+  } catch (err) {
+    if (String(err) !== 'not-found') throw err;
+    // The first attempt also raises the system's "local network" question; try again after it.
+    await new Promise((r) => setTimeout(r, 3000));
+    return invoke<string>('sync_find', { host, token });
+  }
+}
+
 export async function startSharing(): Promise<{ address: string; code: string }> {
   const chars = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => CODE_ALPHABET[b % 32]).join('');
   const code = `${chars.slice(0, 4)}-${chars.slice(4)}`;
@@ -53,10 +69,14 @@ export async function startSharing(): Promise<{ address: string; code: string }>
     await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(JSON.stringify({ backup, secrets, files }))),
   );
   const address = await invoke<string>('sync_serve', { token, library: `${toBase64(iv)}.${toBase64(data)}`, files });
-  return { address, code };
+  active = { address, code, until: Date.now() + 60 * 60_000 };
+  return active;
 }
 
-export const stopSharing = () => invoke('sync_stop');
+export const stopSharing = () => {
+  active = null;
+  return invoke('sync_stop');
+};
 
 export async function importFromPc(
   host: string,
@@ -66,6 +86,7 @@ export async function importFromPc(
 ): Promise<{ copied: number; failed: number }> {
   if (isAndroid() && !(await android.requestLocalNetwork())) throw new LocalNetworkDenied();
   const { key, token } = await derive(code);
+  host = await findPc(host, token);
   const [iv, data] = (await invoke<string>('sync_get', { host, token })).split('.');
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(iv) }, key, fromBase64(data));
   const { backup, secrets, files } = JSON.parse(new TextDecoder().decode(plain)) as {

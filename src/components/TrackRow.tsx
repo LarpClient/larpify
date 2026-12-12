@@ -108,7 +108,7 @@ export const TrackRow = memo(function TrackRow({
       <button
         aria-label={playing ? t('common.pause') : t('common.play')}
         onClick={(e) => { e.stopPropagation(); if (isCurrent) togglePlay(); else onPlay(); }}
-        className="relative flex h-8 w-8 items-center justify-center text-sm tabular-nums text-[var(--fg-muted)]"
+        className="track-index relative flex h-8 w-8 items-center justify-center text-sm tabular-nums text-[var(--fg-muted)]"
       >
         <span className={cn('group-hover:hidden', isCurrent && 'accent-text')}>
           {playing ? <Equalizer /> : index + 1}
@@ -129,7 +129,7 @@ export const TrackRow = memo(function TrackRow({
               return (
                 <span
                   className={cn(
-                    'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
+                    'track-badge shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
                     badge.startsWith('FLAC') || badge.startsWith('WAV') || badge.startsWith('AIFF')
                       ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] accent-text ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
                       : badge === 'Spotify'
@@ -182,7 +182,7 @@ export const TrackRow = memo(function TrackRow({
         >
           <LikeHeart liked={liked} className="h-4 w-4" />
         </button>
-        <span className="w-12 text-right text-sm tabular-nums text-[var(--fg-muted)]">{track.durationSec ? formatTime(track.durationSec) : ''}</span>
+        <span className="track-time w-12 text-right text-sm tabular-nums text-[var(--fg-muted)]">{track.durationSec ? formatTime(track.durationSec) : ''}</span>
         <button
           aria-label="More"
           onClick={(e) => {

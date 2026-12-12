@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Larpify",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "identifier": "app.larpify.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -60,7 +60,7 @@
       "debugApplicationIdSuffix": ".debug"
     },
     "iOS": {
-      "minimumSystemVersion": "15.0"
+      "minimumSystemVersion": "16.4"
     },
     "category": "Music",
     "shortDescription": "Larpify \u2014 Your music. Your rules.",

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Loader2, Smartphone } from 'lucide-react';
 import { useT } from '@/i18n';
 import { isDesktop } from '@/lib/platform';
-import { LocalNetworkDenied, importFromPc, normalizeCode, startSharing, stopSharing } from '@/services/pcSync';
+import { LocalNetworkDenied, getActiveShare, importFromPc, normalizeCode, startSharing, stopSharing } from '@/services/pcSync';
 import { useUi } from '@/stores/ui';
 
 export function PcSync() {
@@ -19,7 +19,7 @@ export function PcSync() {
 
 function Share() {
   const t = useT();
-  const [share, setShare] = useState<{ address: string; code: string } | null>(null);
+  const [share, setShare] = useState<{ address: string; code: string } | null>(getActiveShare);
   const [busy, setBusy] = useState(false);
 
   const start = async () => {
@@ -69,7 +69,13 @@ function Receive() {
       if (failed) useUi.getState().toast(t('sync.skipped', { n: failed }), 'error');
     } catch (e) {
       console.error('[larpify] PC import failed', e);
-      useUi.getState().toast(e instanceof LocalNetworkDenied ? t('sync.permission') : `${t('sync.failed')} (${String((e as Error).message ?? e)})`, 'error');
+      const reason = String((e as Error).message ?? e);
+      const message =
+        e instanceof LocalNetworkDenied ? t('sync.permission')
+          : reason === 'wrong-code' ? t('sync.wrongCode')
+            : reason === 'not-found' || reason === 'no-network' ? t('sync.notFound')
+              : `${t('sync.failed')} (${reason})`;
+      useUi.getState().toast(message, 'error');
     } finally {
       setProgress(null);
     }
@@ -78,12 +84,12 @@ function Receive() {
   return (
     <div className="space-y-3">
       <p className="text-sm text-[var(--fg-muted)]">{t('sync.phoneHint')}</p>
-      <input className="input" inputMode="decimal" placeholder={`${t('sync.address')} (192.168.x.x)`} aria-label={t('sync.address')} value={host} onChange={(e) => setHost(e.target.value.replace(',', '.').trim())} />
+      <input className="input" inputMode="decimal" placeholder={t('sync.addressOptional')} aria-label={t('sync.address')} value={host} onChange={(e) => setHost(e.target.value.replace(',', '.').trim())} />
       <input className="input font-mono uppercase" autoCapitalize="characters" autoCorrect="off" placeholder={`${t('sync.code')} (XXXX-XXXX)`} aria-label={t('sync.code')} value={code} onChange={(e) => setCode(e.target.value)} />
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={music} onChange={(e) => setMusic(e.target.checked)} /> {t('sync.music')}
       </label>
-      <button className="btn-accent flex items-center gap-2 px-5 py-2 text-sm disabled:opacity-60" disabled={busy || !host || normalizeCode(code).length !== 8} onClick={() => void run()}>
+      <button className="btn-accent flex items-center gap-2 px-5 py-2 text-sm disabled:opacity-60" disabled={busy || normalizeCode(code).length !== 8} onClick={() => void run()}>
         {busy && <Loader2 className="h-4 w-4 animate-spin" />} {t('sync.import')}
       </button>
       {progress && progress.total > 0 && <p className="text-xs text-[var(--fg-muted)]">{t('sync.progress', progress)}</p>}

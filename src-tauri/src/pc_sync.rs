@@ -128,11 +128,63 @@ async fn fetch(url: String) -> Result<reqwest::Response, String> {
         .timeout(Duration::from_secs(30 * 60))
         .send()
         .await
-        .map_err(|e| format!("cannot reach the computer: {e}"))?;
+        .map_err(|e| format!("cannot reach the computer: {}", e.without_url()))?;
     if !res.status().is_success() {
         return Err(format!("computer returned HTTP {}", res.status().as_u16()));
     }
     Ok(res)
+}
+
+/// "Some(true)" the code was accepted, "Some(false)" a Larpify answered but refused it.
+async fn probe(ip: Ipv4Addr, token: &str, wait: Duration) -> Option<bool> {
+    // Any answer counts, so this also finds computers running older versions.
+    let url = format!("http://{ip}:{PORT}/{token}/ping");
+    let res = crate::CLIENT.get(url).timeout(wait).send().await.ok()?;
+    Some(res.status().as_u16() != 403)
+}
+
+/// Returns the address of the computer that accepts this code: the typed one if
+/// it answers, otherwise whichever one on the phone's own network does.
+#[tauri::command]
+pub async fn sync_find(host: String, token: String) -> Result<String, String> {
+    if !token.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("invalid token".into());
+    }
+    let mut refused = false;
+    if let Ok(ip) = host.trim().parse::<Ipv4Addr>() {
+        if ip.is_private() || ip.is_link_local() {
+            match probe(ip, &token, Duration::from_secs(4)).await {
+                Some(true) => return Ok(ip.to_string()),
+                Some(false) => return Err("wrong-code".into()),
+                None => {}
+            }
+        }
+    }
+    let own: Ipv4Addr = lan_address().and_then(|a| a.parse().ok()).ok_or("no-network")?;
+    if !(own.is_private() || own.is_link_local()) {
+        return Err("no-network".into());
+    }
+    let [a, b, c, mine] = own.octets();
+    let hosts: Vec<u8> = (1..=254).filter(|d| *d != mine).collect();
+    // Small batches: iOS allows an app only a few hundred open sockets.
+    for batch in hosts.chunks(48) {
+        let tasks: Vec<_> = batch
+            .iter()
+            .map(|d| {
+                let ip = Ipv4Addr::new(a, b, c, *d);
+                let token = token.clone();
+                tauri::async_runtime::spawn(async move { (ip, probe(ip, &token, Duration::from_millis(1200)).await) })
+            })
+            .collect();
+        for task in tasks {
+            match task.await {
+                Ok((ip, Some(true))) => return Ok(ip.to_string()),
+                Ok((_, Some(false))) => refused = true,
+                _ => {}
+            }
+        }
+    }
+    Err(if refused { "wrong-code" } else { "not-found" }.into())
 }
 
 #[tauri::command]
@@ -199,6 +251,11 @@ mod tests {
         assert!(get(format!("/{token}/lrc/0")).ends_with("words"));
         assert!(get(format!("/{token}/file/1")).starts_with("HTTP/1.1 404"));
         assert!(get("/wrong/library".into()).starts_with("HTTP/1.1 403"));
+        if let Some(own) = lan_address() {
+            let find = |t: &str| tauri::async_runtime::block_on(sync_find(own.clone(), t.into()));
+            assert_eq!(find(&token), Ok(own.clone()));
+            assert_eq!(find(&"cd".repeat(16)), Err("wrong-code".into()));
+        }
         sync_stop();
 
         assert!(url_for("192.168.1.5", &token, "library").is_ok());

@@ -40,7 +40,7 @@ export const ios = {
       let path = '';
       for (let offset = 0; offset < file.size || offset === 0; offset += CHUNK) {
         const bytes = await file.slice(offset, offset + CHUNK).arrayBuffer();
-        path = await invoke<string>('write_local_chunk', bytes, { headers: { 'x-name': hex(file.name), 'x-offset': String(offset) } });
+        path = await invoke<string>('write_local_chunk', bytes, { headers: { 'x-name': hex(file.name), 'x-dir': String(file.size), 'x-offset': String(offset) } });
         if (file.size === 0) break;
       }
       paths.push(path);

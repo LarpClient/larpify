@@ -141,7 +141,7 @@ export default function PlaylistPage() {
           </>
         }
         actions={
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-2">
             {playlist.importedFrom === 'spotify' && (
               <button
                 type="button"
@@ -162,7 +162,7 @@ export default function PlaylistPage() {
                         useUi.getState().toast(t('spotifySync.upToDate'), 'info');
                       }
                     })
-                    .catch(() => useUi.getState().toast(t('common.error'), 'error'))
+                    .catch((e) => useUi.getState().toast(e instanceof Error ? e.message : t('common.error'), 'error'))
                     .finally(() => setSyncingSpotify(false));
                 }}
                 className="chip flex items-center gap-1.5 text-xs disabled:opacity-50"

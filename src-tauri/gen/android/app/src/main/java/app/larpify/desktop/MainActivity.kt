@@ -45,8 +45,9 @@ class MainActivity : TauriActivity() {
       val dir = File(musicRoot, "files").apply { mkdirs() }
       val paths = JSONArray()
       for (uri in uris) {
-        val name = displayName(uri) ?: continue
-        val dest = File(dir, safeName(name))
+        val (name, size) = nameAndSize(uri) ?: continue
+        // One folder per size keeps equally named songs from overwriting each other.
+        val dest = File(File(dir, size.toString()).apply { mkdirs() }, safeName(name))
         if (copy(uri, dest)) paths.put(dest.absolutePath)
       }
       respond(reply, id, paths)
@@ -254,9 +255,9 @@ class MainActivity : TauriActivity() {
     runOnUiThread { reply.postMessage(JSONObject().put("id", id).put("result", result).toString()) }
   }
 
-  private fun displayName(uri: Uri): String? =
-    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-      if (it.moveToFirst()) it.getString(0) else null
+  private fun nameAndSize(uri: Uri): Pair<String, Long>? =
+    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
+      if (it.moveToFirst()) it.getString(0)?.let { name -> name to it.getLong(1) } else null
     }
 
   private fun safeName(name: String) = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trimStart('.').ifEmpty { "_" }

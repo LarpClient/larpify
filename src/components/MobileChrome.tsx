@@ -11,7 +11,8 @@ import { useUi } from '@/stores/ui';
 /** True on phones when the Spotify-style layout is switched on. */
 export function useSpotifyMobile(): boolean {
   const narrow = useMediaQuery('(max-width: 767px)');
-  return narrow && useSettings((s) => s.spotifyMobileStyle);
+  const enabled = useSettings((s) => s.spotifyMobileStyle);
+  return narrow && enabled;
 }
 
 /** Round button in the top-left corner that opens the menu with the pages the bottom bar no longer shows. */

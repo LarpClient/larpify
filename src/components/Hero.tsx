@@ -45,7 +45,7 @@ export function Hero({
           {subtitle && <div className="mt-3 text-sm text-white/80">{subtitle}</div>}
         </div>
       </div>
-      <div className="relative flex items-center gap-3 px-4 pb-4 sm:px-6">
+      <div className="hero-actions relative flex flex-wrap items-center gap-3 px-4 pb-4 sm:px-6">
         {tracks && tracks.length > 0 && <PlayButtons tracks={tracks} contextLabel={contextLabel ?? title} />}
         {actions}
       </div>

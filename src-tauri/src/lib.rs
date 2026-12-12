@@ -686,7 +686,9 @@ fn write_local_chunk(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result
         return Err("invalid file name".into());
     }
     let offset: u64 = header("x-offset").parse().map_err(|_| "invalid offset")?;
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("music").join("files");
+    // One folder per size keeps equally named songs apart without renaming them.
+    let folder: u64 = header("x-dir").parse().map_err(|_| "invalid folder")?;
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("music").join("files").join(folder.to_string());
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(name);
     let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(offset == 0).open(&path).map_err(|e| e.to_string())?;
@@ -802,6 +804,7 @@ pub fn run() {
             pc_sync::sync_serve,
             pc_sync::sync_stop,
             pc_sync::sync_get,
+            pc_sync::sync_find,
             pc_sync::sync_download
         ])
         .setup(move |app| {

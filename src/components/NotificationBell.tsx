@@ -67,7 +67,7 @@ export function NotificationBell({ className }: { className?: string }) {
       </button>
 
       {open && (
-        <div className="glass fixed right-3 top-11 z-[85] w-80 overflow-hidden rounded-2xl border border-[var(--border)] shadow-2xl sm:w-96">
+        <div className="glass fixed right-3 top-[calc(env(safe-area-inset-top)+2.75rem)] z-[85] w-80 overflow-hidden rounded-2xl border border-[var(--border)] shadow-2xl sm:w-96">
           <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
             <div className="flex items-center gap-2">
               <Bell className="h-4 w-4 accent-text" />
