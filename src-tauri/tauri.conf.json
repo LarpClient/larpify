@@ -60,7 +60,8 @@
       "debugApplicationIdSuffix": ".debug"
     },
     "iOS": {
-      "minimumSystemVersion": "16.4"
+      "minimumSystemVersion": "16.4",
+      "frameworks": ["AVFoundation"]
     },
     "category": "Music",
     "shortDescription": "Larpify \u2014 Your music. Your rules.",
