@@ -258,6 +258,21 @@ export class YtMusicProvider implements MusicProvider {
     });
   }
 
+  /** Every track of a playlist, for import: getPlaylist only returns the first page. */
+  async importPlaylist(id: string, onProgress?: (count: number) => void): Promise<RemotePlaylist> {
+    return this.call(`import:${id}:${Date.now()}`, async (yt) => {
+      let page: any = await yt.music.getPlaylist(id);
+      const h = page.header ?? {};
+      const tracks: Track[] = [];
+      for (let pages = 0; pages < 100 && page; pages++) {
+        tracks.push(...compact<Track>((page.items ?? page.contents ?? []).map((n: any) => toTrack(n))));
+        onProgress?.(tracks.length);
+        page = page.has_continuation ? await page.getContinuation() : null;
+      }
+      return { id, provider: 'ytmusic' as const, title: nodeText(h.title) ?? 'YouTube', subtitle: nodeText(h.subtitle), artwork: thumb(h), tracks };
+    });
+  }
+
   async getTrack(videoId: string): Promise<Track | null> {
     return this.call(`track:${videoId}`, async (yt) => {
       // The "up next" panel starts with the requested video, fully described.

@@ -2,6 +2,7 @@
 import type { PlaybackSource } from '@/core/types';
 import { isIos, isLinux } from '@/lib/platform';
 import { ProxyPlayer } from './youtubeProxy';
+import { useSettings } from '@/stores/settings';
 import type { EngineEvents, EngineError, PlaybackEngine } from './engine';
 
 /**
@@ -82,7 +83,8 @@ export class YouTubeEngine implements PlaybackEngine {
       this.player = new YT.Player(host, {
         width: '100%',
         height: '100%',
-        host: 'https://www.youtube-nocookie.com',
+        // The privacy host never sees the account, so Premium only works on the regular one.
+        host: useSettings.getState().youtubePremium ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com',
         playerVars: {
           playsinline: 1,
           rel: 0,

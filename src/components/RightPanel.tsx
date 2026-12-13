@@ -7,6 +7,7 @@ import { useSettings } from '@/stores/settings';
 import { useJam } from '@/stores/jam';
 import { useT } from '@/i18n';
 import { QueueList } from './QueueList';
+import { ResizeHandle, usePanelWidth } from './ResizeHandle';
 import { LyricsView } from './LyricsView';
 import { JamPanel } from './JamPanel';
 import { VideoSlot } from './VideoHost';
@@ -49,6 +50,8 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
     [track?.id],
   );
   const hideEmptyLyricsCard = !!track && emptyLyricsTrackId === track.id;
+  const width = usePanelWidth('rightPanel');
+  const layoutId = useSettings((s) => s.layout);
   const jamLive = useJam((s) => s.status === 'connected' || s.status === 'reconnecting');
   const tabs: Array<{ id: Exclude<Panel, null>; label: string; icon: typeof ListMusic; liveDot?: boolean }> = [
     { id: 'nowPlaying', label: t('queue.nowPlaying'), icon: Disc3 },
@@ -57,7 +60,8 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
     { id: 'jam', label: t('jam.title'), icon: Radio, liveDot: jamLive },
   ];
   return (
-    <aside className="right-panel card hidden w-[380px] shrink-0 flex-col overflow-hidden lg:flex" aria-label={t('queue.nowPlaying')}>
+    <aside className="right-panel card relative hidden w-[380px] shrink-0 flex-col overflow-hidden lg:flex" style={width ? { width } : undefined} aria-label={t('queue.nowPlaying')}>
+      <ResizeHandle panel="rightPanel" edge={layoutId === 'focus' ? 'right' : 'left'} />
       <div className="flex items-center gap-1 border-b border-[var(--border)] p-2">
         {tabs.map((tb) => (
           <button key={tb.id} onClick={() => setPanel(tb.id)} data-active={panel === tb.id} className="chip flex items-center gap-1.5 !px-2.5 !py-1.5 !text-xs">

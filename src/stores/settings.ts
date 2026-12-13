@@ -26,6 +26,8 @@ export interface SettingsState {
   language: 'pl' | 'en';
   provider: ProviderId;
   youtubeApiKey: string;
+  /** Windows: play through the signed-in YouTube account, so Premium members get no ads. */
+  youtubePremium: boolean;
   spotifyClientId: string;
   region: string;
   autoplay: boolean;
@@ -40,6 +42,8 @@ export interface SettingsState {
   skipSplash: boolean;
   dockVideoInSidebar: boolean;
   sidebarCollapsed: boolean;
+  /** Panel widths dragged by hand; unset means the layout's default. */
+  panelWidths: { sidebar?: number; rightPanel?: number };
   /** Phone layout modelled on the Spotify app: four-tab bar, filter chips, tiles. */
   spotifyMobileStyle: boolean;
   /** iPhone: play YouTube songs from SoundCloud so they continue in the background. */
@@ -89,6 +93,7 @@ export const useSettings = create<SettingsState>()(
       language: defaultLang(),
       provider: 'ytmusic',
       youtubeApiKey: '',
+      youtubePremium: false,
       spotifyClientId: '',
       region: defaultLang() === 'pl' ? 'PL' : 'US',
       autoplay: true,
@@ -101,6 +106,7 @@ export const useSettings = create<SettingsState>()(
       skipSplash: false,
       dockVideoInSidebar: true,
       sidebarCollapsed: false,
+      panelWidths: {},
       spotifyMobileStyle: true,
       soundcloudBackground: false,
       showRemainingTime: false,

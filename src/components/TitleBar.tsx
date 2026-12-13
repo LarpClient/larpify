@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { Minus, Square, Copy, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Maximize2, Minus, Square, Copy, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useT } from '@/i18n';
+import { toggleWindowFullscreen, useWindowFullscreen } from '@/lib/windowFullscreen';
 import { LogoMark } from '@/brand/Logo';
 import { usePlayer } from '@/player/store';
 import { isDesktop } from '@/lib/platform';
@@ -18,6 +19,7 @@ export function TitleBar() {
   const track = usePlayer((s) => s.queue[s.index]);
   const playing = usePlayer((s) => s.status === 'playing');
   const enabled = isDesktop();
+  const osFullscreen = useWindowFullscreen((s) => s.on);
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
@@ -44,7 +46,7 @@ export function TitleBar() {
     document.title = track && playing ? `${track.title} · ${artistNames(track.artists)} — Larpify` : 'Larpify — Your music. Your rules.';
   }, [track, playing]);
 
-  if (!enabled) return null;
+  if (!enabled || osFullscreen) return null;
 
   const call = (fn: 'minimize' | 'toggleMaximize' | 'close') =>
     void import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow()[fn]());
@@ -62,6 +64,7 @@ export function TitleBar() {
       </div>
       <div className="flex h-full items-center">
         <NotificationBell className="mr-1.5" />
+        <WinButton label={`${t('window.fullscreen')} (F11)`} onClick={() => void toggleWindowFullscreen(true)}><Maximize2 className="h-3.5 w-3.5" /></WinButton>
         <WinButton label="Minimize" onClick={() => call('minimize')}><Minus className="h-4 w-4" /></WinButton>
         <WinButton label={maximized ? 'Restore' : 'Maximize'} onClick={() => call('toggleMaximize')}>
           {maximized ? <Copy className="h-3.5 w-3.5 -scale-x-100" /> : <Square className="h-3.5 w-3.5" />}

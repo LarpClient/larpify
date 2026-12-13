@@ -976,7 +976,16 @@
         document.getElementById('dlInfo').textContent = `${v} · ${fmtMB(exe.size)} · Windows 10/11 x64`;
       }
     }
-    fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then((r) => r.ok ? r.json() : null).then((r) => { if (r && r.assets) { release = r; applyRelease(r); } }).catch(() => {});
+    // Windows ships more often than the others: fill every button from the newest
+    // release that has that platform's file.
+    fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`).then((r) => r.ok ? r.json() : null).then((list) => {
+      const published = (list || []).filter((r) => !r.draft && !r.prerelease);
+      if (!published.length) return;
+      const names = new Set();
+      const assets = published.flatMap((r) => r.assets).filter((a) => !names.has(a.name) && names.add(a.name));
+      release = { tag_name: published[0].tag_name, assets };
+      applyRelease(release);
+    }).catch(() => {});
     fetch(`https://api.github.com/repos/${REPO}`).then((r) => r.ok ? r.json() : null).then((r) => { if (r && r.stargazers_count > 0) document.getElementById('stars').textContent = `★ ${r.stargazers_count}`; }).catch(() => {});
 
     // Pause hero video when off-screen

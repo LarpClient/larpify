@@ -10,6 +10,7 @@ import { useLoadedEngine } from '@/player/multiEngine';
 import { useSettings } from '@/stores/settings';
 import { Artwork } from './Artwork';
 import { Equalizer } from './Equalizer';
+import { ResizeHandle, usePanelWidth } from './ResizeHandle';
 import { VideoSlot } from './VideoHost';
 import { TRACK_DRAG_MIME } from './TrackRow';
 import { openPlaylistContextMenu } from './PlaylistMenu';
@@ -33,6 +34,8 @@ export function Sidebar() {
 }
 
 function SidebarInner() {
+  const width = usePanelWidth('sidebar');
+  const layoutId = useSettings((s) => s.layout);
   const t = useT();
   const playlists = useLibrary((s) => s.playlists);
   const addToPlaylist = useLibrary((s) => s.addToPlaylist);
@@ -118,7 +121,8 @@ function SidebarInner() {
   ];
 
   return (
-    <nav data-collapsed={collapsed ? 'true' : undefined} className={cn('sidebar hidden shrink-0 flex-col gap-2 transition-[width] duration-200 md:flex', collapsed ? 'w-[74px]' : 'w-[260px]')} aria-label="Main">
+    <nav data-collapsed={collapsed ? 'true' : undefined} className={cn('sidebar hidden shrink-0 flex-col gap-2 transition-[width] duration-200 md:flex', collapsed ? 'w-[74px]' : 'w-[260px]', 'relative')} style={!collapsed && width ? { width } : undefined} aria-label="Main">
+      {!collapsed && <ResizeHandle panel="sidebar" edge={layoutId === 'focus' ? 'left' : 'right'} />}
       <div className={cn('card sidebar-scope pb-3 pt-4', collapsed ? 'px-2' : 'px-3')}>
         <div className={cn('mb-3 flex items-center', collapsed ? 'flex-col gap-2' : 'justify-between px-2')}>
           <NavLink to="/" aria-label="Larpify">

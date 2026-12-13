@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import {
+import { SquarePlay,
   Upload, FileText, Link2, LogOut, Check, Heart, RefreshCw, Search, X, CheckSquare, Square, Layers, AlertCircle, Cloud, Disc3, History as HistoryIcon,
 } from 'lucide-react';
 import { useT, errorKey } from '@/i18n';
+import { getProvider } from '@/providers/registry';
+import { youtubePlaylistId } from '@/lib/ytPlaylistId';
+import type { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
 import { useProvider } from '@/services/provider';
 import { useLibrary } from '@/stores/library';
 import { useSettings } from '@/stores/settings';
@@ -70,6 +73,7 @@ export default function ImportPage() {
   const [text, setText] = useState('');
   const [textName, setTextName] = useState('');
   const [scUrl, setScUrl] = useState('');
+  const [ytUrl, setYtUrl] = useState('');
   const [scMode, setScMode] = useState<'direct' | 'match'>('direct');
   const [bcUrl, setBcUrl] = useState('');
   const [bcMode, setBcMode] = useState<'direct' | 'match'>('direct');
@@ -425,6 +429,37 @@ export default function ImportPage() {
     } finally {
       setProgress(null);
       abortRef.current = null;
+    }
+  };
+
+  const runYouTubeImport = async () => {
+    const id = youtubePlaylistId(ytUrl);
+    if (!id) {
+      setError(t('import.youtubeBadLink'));
+      return;
+    }
+    setError(null);
+    setSummary(null);
+    const item = { itemIndex: 1, itemTotal: 1, itemName: 'YouTube', phase: 'fetching' as const };
+    setProgress({ ...item, done: 0, total: 1 });
+    try {
+      const s = useSettings.getState();
+      const yt = getProvider({ id: 'ytmusic', region: s.region, lang: s.language }) as YtMusicProvider;
+      const list = await yt.importPlaylist(id, (count) => setProgress({ ...item, done: count, total: count }));
+      const tracks = list.tracks ?? [];
+      if (!tracks.length) throw new Error(t('import.youtubeBadLink'));
+      const p = useLibrary.getState().createPlaylist(list.title, tracks, { coverUrl: list.artwork });
+      setSummary({
+        entries: [{ kind: 'playlist', id: p.id, name: p.name, image: p.coverUrl, matched: tracks.length, total: tracks.length, unmatched: [] }],
+        cancelled: false,
+      });
+      setYtUrl('');
+      useUi.getState().toast(t('import.done', { matched: tracks.length, total: tracks.length, name: p.name }), 'success');
+    } catch (e) {
+      console.error('[larpify] YouTube import failed', e);
+      setError(t('import.youtubeBadLink'));
+    } finally {
+      setProgress(null);
     }
   };
 
@@ -807,6 +842,17 @@ export default function ImportPage() {
             </div>
           </div>
         )}
+      </section>
+
+      <section className="card space-y-3 p-5">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+          <SquarePlay className="h-5 w-5 text-[#ff0033]" /> YouTube / YouTube Music
+        </h2>
+        <p className="text-sm text-[var(--fg-muted)]">{t('import.youtubeHint')}</p>
+        <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (!busy && ytUrl.trim()) void runYouTubeImport(); }}>
+          <input className="input text-sm" value={ytUrl} onChange={(e) => setYtUrl(e.target.value)} placeholder="https://music.youtube.com/playlist?list=…" aria-label="YouTube" />
+          <button type="submit" disabled={busy || !ytUrl.trim()} className="btn-accent shrink-0 px-5 py-2 text-sm disabled:opacity-50">{t('import.youtubeButton')}</button>
+        </form>
       </section>
 
       <section className="card space-y-3 p-5">

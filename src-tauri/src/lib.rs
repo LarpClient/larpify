@@ -177,6 +177,37 @@ async fn yt_fetch(req: YtRequest) -> Result<YtResponse, String> {
 /// When true, closing the main window hides it to the tray instead of quitting.
 static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(false);
 
+/// Opens YouTube's own sign-in page in a second window. It shares the web view
+/// profile, so the player picks the account up; the page has no access to the app.
+/// (Async: creating a window from a blocking command deadlocks on Windows.)
+#[tauri::command]
+async fn open_youtube_login(app: AppHandle) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        if let Some(window) = app.get_webview_window("youtube-login") {
+            return window.set_focus().map_err(|e| e.to_string());
+        }
+        let url = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F"
+            .parse()
+            .map_err(|_| "invalid address")?;
+        let mut builder = tauri::WebviewWindowBuilder::new(&app, "youtube-login", tauri::WebviewUrl::External(url))
+            .title("YouTube — Larpify")
+            .inner_size(520.0, 720.0)
+            .center();
+        // Windows sharing one profile must be started with identical browser arguments.
+        if let Some(args) = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()) {
+            builder = builder.additional_browser_args(&args);
+        }
+        builder.build().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        Err("YouTube sign-in is only available on Windows".into())
+    }
+}
+
 #[tauri::command]
 fn set_close_to_tray(enabled: bool) {
     CLOSE_TO_TRAY.store(enabled, Ordering::Relaxed);
@@ -843,6 +874,7 @@ pub fn run() {
             bc_search,
             bc_stream,
             write_local_chunk,
+            open_youtube_login,
             save_export,
             pc_sync::sync_serve,
             pc_sync::sync_stop,

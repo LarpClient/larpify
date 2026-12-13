@@ -673,3 +673,9 @@ html[data-theme="oled"] .artwork-glow { display: none; }
 html[data-theme="oled"] .mobile-nav { background: #000 !important; }
 html[data-theme="oled"] .header-wash { display: none; }
 html[data-theme="oled"] .now-playing { background: #000 !important; }
+
+/* Draggable panel edges */
+.resize-handle::after { content: ''; position: absolute; inset: 12px 3px; border-radius: 2px; background: var(--fg-subtle); opacity: 0; transition: opacity .15s; }
+.resize-handle:hover::after, .resizing-panel .resize-handle::after { opacity: .7; }
+.resizing-panel .sidebar, .resizing-panel .right-panel { transition: none !important; }
+.resizing-panel iframe { pointer-events: none; }

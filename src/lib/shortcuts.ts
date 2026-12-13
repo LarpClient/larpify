@@ -1,3 +1,4 @@
+import { toggleWindowFullscreen, useWindowFullscreen } from './windowFullscreen';
 import { usePlayer, useClock } from '@/player/store';
 import { useUi } from '@/stores/ui';
 
@@ -9,6 +10,12 @@ export function registerShortcuts(): () => void {
       e.preventDefault();
       const ui = useUi.getState();
       ui.setCommandPaletteOpen(!ui.commandPaletteOpen);
+      return;
+    }
+    // F11 covers the whole screen, taskbar included; Esc leaves it.
+    if (e.key === 'F11' || (e.key === 'Escape' && useWindowFullscreen.getState().on && !useUi.getState().fullscreen)) {
+      e.preventDefault();
+      void toggleWindowFullscreen(e.key === 'F11' ? undefined : false);
       return;
     }
     // Alt+←/→: history back/forward (also while typing, like a browser).

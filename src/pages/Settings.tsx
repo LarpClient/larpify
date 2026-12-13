@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { needsNativeSave, saveNative } from '@/lib/native';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -344,6 +345,8 @@ export default function SettingsPage() {
     { id: 'system', icon: Monitor, label: t('settings.theme.system') },
   ];
   const providerInfo = PROVIDERS.find((p) => p.id === s.provider)!;
+  const premiumAvailable = isDesktop() && !isLinux();
+  const premium = premiumAvailable && s.youtubePremium && s.provider === 'ytmusic';
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 pb-10 pt-6 sm:px-6">
@@ -551,14 +554,39 @@ export default function SettingsPage() {
       <section className="card divide-y divide-[var(--border)] px-5">
         <h2 className="py-4 font-display text-lg font-bold">{t('settings.source')}</h2>
         <Row label={t('settings.provider')} hint={t(`settings.providerHint.${s.provider}` as 'settings.providerHint.ytmusic')}>
-          <select className="input !w-auto" value={s.provider} onChange={(e) => s.set({ provider: e.target.value as ProviderId })}>
+          <select
+            className="input !w-auto"
+            value={premium ? 'youtube-premium' : s.provider}
+            onChange={(e) => {
+              const value = e.target.value;
+              const next = value === 'youtube-premium';
+              s.set({ provider: next ? 'ytmusic' : (value as ProviderId), youtubePremium: next });
+              // The player is built for one host or the other, so start it again.
+              if (next !== premium) window.setTimeout(() => window.location.reload(), 300);
+            }}
+          >
             {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {premiumAvailable && <option value="youtube-premium">{t('settings.premium')}</option>}
           </select>
         </Row>
         <div className="flex items-start gap-2 py-3 text-xs text-[var(--fg-muted)]">
           {providerInfo.official ? <ShieldCheck className="h-4 w-4 shrink-0 accent-text" /> : <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />}
           <span>{providerInfo.official ? 'Official API — covered by YouTube API Services Terms.' : 'Unofficial API — not covered by YouTube API Services Terms; see docs/INTEGRATION.md.'}</span>
         </div>
+        {premium && (
+          <Row label={t('settings.premiumLogin')} hint={t('settings.premiumHint')}>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn-accent px-4 py-2 text-sm"
+                onClick={() => void invoke('open_youtube_login').catch((e) => useUi.getState().toast(String(e), 'error'))}
+              >
+                {t('settings.premiumSignIn')}
+              </button>
+              <button type="button" className="chip" onClick={() => window.location.reload()}>{t('settings.premiumReload')}</button>
+            </div>
+          </Row>
+        )}
         {s.provider === 'youtube-data' && (
           <Row label={t('settings.apiKey')} hint={env.youtubeApiKey ? 'VITE_YOUTUBE_API_KEY is set in .env' : undefined}>
             <input type="password" autoComplete="off" className="input sm:!w-72" value={s.youtubeApiKey} placeholder={env.youtubeApiKey ? '••••••••' : 'AIza…'} onChange={(e) => s.set({ youtubeApiKey: e.target.value.trim() })} />
