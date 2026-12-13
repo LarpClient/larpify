@@ -46,8 +46,11 @@ export interface SettingsState {
   panelWidths: { sidebar?: number; rightPanel?: number };
   /** Phone layout modelled on the Spotify app: four-tab bar, filter chips, tiles. */
   spotifyMobileStyle: boolean;
-  /** iPhone: play YouTube songs from SoundCloud so they continue in the background. */
-  soundcloudBackground: boolean;
+  /**
+   * Phones: play YouTube and Spotify songs from SoundCloud so they continue in the
+   * background. `null` until chosen, see `soundCloudOnly()`.
+   */
+  soundcloudBackground: boolean | null;
   showRemainingTime: boolean;
   pinnedPlaylistIds: string[];
   playlistFolders: PlaylistFolder[];
@@ -108,7 +111,7 @@ export const useSettings = create<SettingsState>()(
       sidebarCollapsed: false,
       panelWidths: {},
       spotifyMobileStyle: true,
-      soundcloudBackground: false,
+      soundcloudBackground: null,
       showRemainingTime: false,
       pinnedPlaylistIds: [],
       playlistFolders: [],
@@ -146,6 +149,14 @@ export const useSettings = create<SettingsState>()(
         set({ pinnedPlaylistIds: next, updatedAt: new Date().toISOString() });
       },
     }),
-    { name: 'larpify.settings', version: 1 },
+    {
+      name: 'larpify.settings',
+      version: 2,
+      // Version 1 stored `false` for everyone, chosen or not.
+      migrate: (state, version) => {
+        const old = state as SettingsState;
+        return version < 2 && !old.soundcloudBackground ? { ...old, soundcloudBackground: null } : old;
+      },
+    },
   ),
 );

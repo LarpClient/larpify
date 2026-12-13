@@ -1,6 +1,7 @@
 /**
- * iPhone option: play the SoundCloud upload of a song instead of its YouTube
- * video, because only that keeps going once the app is off the screen.
+ * Phone option "SoundCloud only": play the SoundCloud upload of a YouTube or
+ * Spotify song, found by name, because that keeps going once the app is off
+ * the screen.
  */
 import type { PlaybackSource, Track } from '@/core/types';
 import { searchSoundCloudTracks } from '@/services/soundcloud';
@@ -44,7 +45,8 @@ export function matchUpload(wanted: Track, hit: Track): number | null {
 
 const cache = new Map<string, PlaybackSource | null>();
 
-export async function findOnSoundCloud(track: Track, search = searchSoundCloudTracks): Promise<PlaybackSource | null> {
+/** `null`: the song is not there. `undefined`: the search itself failed. */
+export async function findOnSoundCloud(track: Track, search = searchSoundCloudTracks): Promise<PlaybackSource | null | undefined> {
   const known = cache.get(track.id);
   if (known !== undefined) return known;
   const queries = [`${artistNames(track.artists)} ${bare(track.title)}`, `${track.artists[0]?.name ?? ''} ${bare(track.title)}`];
@@ -67,6 +69,6 @@ export async function findOnSoundCloud(track: Track, search = searchSoundCloudTr
     cache.set(track.id, source);
     return source;
   } catch {
-    return null; // offline or SoundCloud unavailable: try again next time
+    return undefined; // offline or SoundCloud unavailable: try again next time
   }
 }

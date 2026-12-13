@@ -86,10 +86,10 @@ export function FullscreenPlayer() {
             </div>
           )}
 
-          <div className="relative z-10 grid min-h-0 flex-1 gap-8 px-6 pb-4 text-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:px-12">
+          <div className="relative z-10 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-8 px-6 pb-4 text-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:px-12">
             {(wide || mobileTab === 'player') && (
-              <div className="flex min-h-0 flex-col items-center justify-center gap-6">
-                <div className="relative w-full max-w-[min(60vh,520px)]">
+              <div className="flex min-h-0 min-w-0 flex-col items-center gap-6 overflow-y-auto [justify-content:safe_center]">
+                <div className="relative w-full shrink-0 max-w-[clamp(180px,calc(100dvh-27rem),520px)] lg:max-w-[min(60vh,520px)]">
                   {isYtVideo && (showVideo || !wide) ? (
                     <VideoSlot priority={11} className="aspect-video w-full shadow-2xl" />
                   ) : (
@@ -98,7 +98,7 @@ export function FullscreenPlayer() {
                     </motion.div>
                   )}
                 </div>
-                <div className="w-full max-w-[min(60vh,520px)]">
+                <div className="w-full shrink-0 max-w-[520px] lg:max-w-[min(60vh,520px)]">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <motion.h1 key={track?.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="truncate font-display text-2xl font-bold sm:text-3xl">{track?.title ?? t('player.nothing')}</motion.h1>

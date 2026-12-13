@@ -11,7 +11,8 @@ import { useUi } from '@/stores/ui';
 import { currentProvider } from '@/services/provider';
 import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
 import { findOnSoundCloud } from './soundcloudBackground';
-import { isIos } from '@/lib/platform';
+import { rememberNoSpotifyPremium, soundCloudOnly } from './soundcloudOnly';
+import { isMobileApp } from '@/lib/platform';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { getProvider } from '@/providers/registry';
 import { scrobbleNowPlaying, scrobbleTrack } from '@/services/scrobble';
@@ -143,6 +144,8 @@ function commitListen() {
 /** Counts track changes; async lookups compare it to see whether they are still wanted. */
 let loadGeneration = 0;
 let consecutiveErrors = 0;
+/** Songs in a row that SoundCloud did not have. */
+let soundCloudMisses = 0;
 let autoSkipTimer: number | null = null;
 const clearAutoSkip = () => {
   if (autoSkipTimer !== null) {
@@ -150,6 +153,12 @@ const clearAutoSkip = () => {
     autoSkipTimer = null;
   }
 };
+
+/** Should this track be swapped for its SoundCloud upload on a phone set to SoundCloud only? */
+const prefersSoundCloud = (track: Track) =>
+  isMobileApp() &&
+  soundCloudOnly() &&
+  (track.source.kind === 'youtube' || track.source.kind === 'spotify');
 
 export const usePlayer = create<PlayerState>()(
   persist(
@@ -176,11 +185,10 @@ export const usePlayer = create<PlayerState>()(
         void findOnSoundCloud(track).then((source) => {
           if (generation !== loadGeneration) return;
           if (!source) {
-            // Say so now, rather than leaving silence after the app is closed to explain it.
-            if (autoplay) useUi.getState().toast(translate(useSettings.getState().language, 'player.scMissing', { title: track.title }), 'info');
-            route(track, get().index, autoplay, startSec);
+            skipWithoutSoundCloud(track, autoplay, source === null);
             return;
           }
+          soundCloudMisses = 0;
           const q = get().queue.slice();
           q[get().index] = { ...track, source };
           set({ queue: q });
@@ -188,11 +196,15 @@ export const usePlayer = create<PlayerState>()(
         });
       };
 
-      /** Would this track play through YouTube on an iPhone that asked for SoundCloud instead? */
-      const prefersSoundCloud = (track: Track) =>
-        isIos() &&
-        useSettings.getState().soundcloudBackground &&
-        (track.source.kind === 'youtube' || (track.source.kind === 'spotify' && !isSpotifySignedIn()));
+      /** Moves on past a song SoundCloud lacks, so the music does not stop in the background. */
+      const skipWithoutSoundCloud = (track: Track, autoplay: boolean, missing: boolean) => {
+        const next = missing && autoplay && ++soundCloudMisses < 5 ? Q.nextIndex(get(), { userInitiated: true }) : null;
+        const lang = useSettings.getState().language;
+        const key = !missing ? 'player.scOffline' : next === null ? 'player.scMissing' : 'player.scSkipped';
+        useUi.getState().toast(translate(lang, key, { title: track.title }), 'info');
+        if (next !== null && next !== get().index) loadIndex(next);
+        else set({ status: 'paused' });
+      };
 
       const route = (track: Track, index: number, autoplay: boolean, startSec: number) => {
         const generation = loadGeneration;
@@ -324,12 +336,13 @@ export const usePlayer = create<PlayerState>()(
         playTracks: (tracks, startIndex = 0, contextLabel) => {
           if (!tracks.length) return;
           consecutiveErrors = 0;
+          soundCloudMisses = 0;
           clearAutoSkip();
           if (jamInterceptor?.onPlayTracks?.(tracks, startIndex)) return;
           set({ ...Q.setQueue(get(), tracks, startIndex, undefined, activeShuffleFn()), contextLabel });
           loadIndex(get().index);
         },
-        jumpTo: (index) => { consecutiveErrors = 0; clearAutoSkip(); loadIndex(index); },
+        jumpTo: (index) => { consecutiveErrors = 0; soundCloudMisses = 0; clearAutoSkip(); loadIndex(index); },
         togglePlay: () => {
           consecutiveErrors = 0;
           clearAutoSkip();
@@ -337,7 +350,11 @@ export const usePlayer = create<PlayerState>()(
           const s = get();
           if (!s.current()) return;
           if (s.status === 'playing' || s.status === 'buffering') engine.pause();
-          else if (s.status === 'idle' || s.status === 'ended') loadIndex(s.index, true, s.status === 'idle' ? readSavedPos() : 0);
+          // A song still waiting for its SoundCloud upload is not in any engine yet.
+          else if (s.status === 'idle' || s.status === 'ended' || prefersSoundCloud(s.current()!)) {
+            soundCloudMisses = 0;
+            loadIndex(s.index, true, s.status === 'ended' ? 0 : readSavedPos());
+          }
           else engine.play();
         },
         next: (userInitiated = true) => {
@@ -474,7 +491,8 @@ export const usePlayer = create<PlayerState>()(
             const startSec = readSavedPos();
             listenTrack = cur;
             useClock.setState({ position: startSec, duration: cur.durationSec ?? 0 });
-            engine.load(cur.source, { autoplay: false, startSec });
+            // Left unloaded when SoundCloud replaces it: pressing play looks it up.
+            if (!prefersSoundCloud(cur)) engine.load(cur.source, { autoplay: false, startSec });
             updateMediaSession(cur);
           }
         },
@@ -527,6 +545,11 @@ export const usePlayer = create<PlayerState>()(
           if (code === 'embed_blocked' && track.source.kind === 'youtube') void tryAlternative(track);
           else if (code === 'embed_blocked' && track.source.kind === 'spotify') {
             clearAutoSkip();
+            rememberNoSpotifyPremium();
+            if (prefersSoundCloud(track)) {
+              loadIndex(get().index);
+              return;
+            }
             engine.pause();
             set({ status: 'paused' });
             toast(translate(lang, 'settings.spotifyPremiumRequired'), 'error');
@@ -633,7 +656,8 @@ export const usePlayer = create<PlayerState>()(
             const startSec = readSavedPos();
             listenTrack = cur;
             useClock.setState({ position: startSec, duration: cur.durationSec ?? 0 });
-            engine.load(cur.source, { autoplay: false, startSec });
+            // Left unloaded when SoundCloud replaces it: pressing play looks it up.
+            if (!prefersSoundCloud(cur)) engine.load(cur.source, { autoplay: false, startSec });
             updateMediaSession(cur);
           }
         }

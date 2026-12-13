@@ -18,7 +18,8 @@ import { Logo } from '@/brand/Logo';
 import { ThemePicker } from '@/theme/ThemePicker';
 import { LayoutPicker } from '@/theme/LayoutPicker';
 import { getTheme } from '@/theme/themes';
-import { env, isDesktop, isIos, isLinux, isMobileApp, isTauri } from '@/lib/platform';
+import { soundCloudOnly } from '@/player/soundcloudOnly';
+import { env, isDesktop, isLinux, isMobileApp, isTauri } from '@/lib/platform';
 import {
   DEFAULT_GLOBAL_HOTKEYS,
   eventToHotkeyBinding,
@@ -446,9 +447,9 @@ export default function SettingsPage() {
             <Toggle checked={s.closeToTray} onChange={(v) => s.set({ closeToTray: v })} label={t('settings.closeToTray')} />
           </Row>
         )}
-        {isIos() && (
+        {isMobileApp() && (
           <Row label={t('settings.scBackground')} hint={t('settings.scBackgroundHint')}>
-            <Toggle checked={s.soundcloudBackground} onChange={(v) => {
+            <Toggle checked={soundCloudOnly(s)} onChange={(v) => {
               s.set({ soundcloudBackground: v });
               const player = usePlayer.getState();
               if (v && player.current() && (player.status === 'playing' || player.status === 'buffering')) player.jumpTo(player.index);
