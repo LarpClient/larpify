@@ -20,6 +20,9 @@ export class SoundCloudEngine implements PlaybackEngine {
   private rate = 1;
   private pendingStartSec = 0;
   private loadSeq = 0;
+  private trackId = '';
+  private wantsPlay = false;
+  private recoveredAt = -Infinity;
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
     this.events = events;
@@ -50,7 +53,7 @@ export class SoundCloudEngine implements PlaybackEngine {
     audio.addEventListener('error', () => {
       // Ignore spurious error fired when clearing src during teardown.
       if (!audio.src && !this.hls) return;
-      this.events?.onError({ code: 'html5', raw: audio.error?.code });
+      this.fail({ code: 'html5', raw: audio.error?.code });
     });
 
     this.audio = audio;
@@ -64,6 +67,19 @@ export class SoundCloudEngine implements PlaybackEngine {
       } catch { /* ignore */ }
       this.hls = null;
     }
+  }
+
+  /**
+   * Stream addresses are signed and expire, which cuts a song off after a long pause
+   * or a lost connection. Ask for a new one and carry on before giving up.
+   */
+  private fail(error: Parameters<EngineEvents['onError']>[0]): void {
+    if (this.trackId && performance.now() - this.recoveredAt > 30_000) {
+      this.recoveredAt = performance.now();
+      this.load({ kind: 'soundcloud', trackId: this.trackId }, { autoplay: this.wantsPlay, startSec: this.currentTime() });
+      return;
+    }
+    this.events?.onError(error);
   }
 
   /** Stops playback and frees any active HLS MSE buffers when another engine takes over. */
@@ -86,6 +102,8 @@ export class SoundCloudEngine implements PlaybackEngine {
     }
 
     const seq = ++this.loadSeq;
+    this.trackId = source.trackId;
+    this.wantsPlay = opts.autoplay;
     this.destroyHls();
     this.audio.pause();
     this.pendingStartSec = Math.max(0, opts.startSec ?? 0);
@@ -137,12 +155,12 @@ export class SoundCloudEngine implements PlaybackEngine {
           hls.on(HlsCtor.Events.ERROR, (_ev, data) => {
             if (seq !== this.loadSeq || !data.fatal) return;
             if (data.type === HlsCtor.ErrorTypes.NETWORK_ERROR) {
-              hls.startLoad();
+              this.fail({ code: 'html5' });
             } else if (data.type === HlsCtor.ErrorTypes.MEDIA_ERROR) {
               hls.recoverMediaError();
             } else {
               this.destroyHls();
-              this.events?.onError({ code: 'html5' });
+              this.fail({ code: 'html5' });
             }
           });
           hls.loadSource(info.url);
@@ -167,12 +185,14 @@ export class SoundCloudEngine implements PlaybackEngine {
 
   play(): void {
     if (!this.audio) return;
+    this.wantsPlay = true;
     void this.audio.play().catch(() => {
       this.events?.onState('paused');
     });
   }
 
   pause(): void {
+    this.wantsPlay = false;
     this.audio?.pause();
   }
 

@@ -11,6 +11,8 @@ export interface EngineEvents {
   onState(state: EngineState): void;
   onError(err: EngineError): void;
   onReady(): void;
+  /** Another device took the account over, so playback here stopped. */
+  onElsewhere?(): void;
 }
 
 /** Abstraction over a concrete player so other sources can be added later. */

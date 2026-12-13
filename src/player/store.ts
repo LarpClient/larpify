@@ -670,6 +670,7 @@ export const usePlayer = create<PlayerState>()(
 export function startClock(): () => void {
   engine.setEvents({
     onReady: () => usePlayer.getState()._setReady(),
+    onElsewhere: () => useUi.getState().toast(translate(useSettings.getState().language, 'player.elsewhere'), 'info'),
     onState: (s) => usePlayer.getState()._onEngineState(s),
     onError: (e) => usePlayer.getState()._onEngineError(e.code),
   });

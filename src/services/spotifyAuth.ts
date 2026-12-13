@@ -61,13 +61,23 @@ export function signOutSpotifyPlayback(): void {
   writeAuth(null);
 }
 
+/* Spotify replaces the refresh token on every use, so two refreshes at once would
+ * spend the same one twice and can sign the user out in the middle of a song. */
+let refreshing: Promise<string | null> | null = null;
+
 /** Returns a valid access token, automatically refreshing via PKCE refresh_token if expired. */
-export async function getSpotifyAccessToken(): Promise<string | null> {
+export async function getSpotifyAccessToken(minValidMs = 60_000): Promise<string | null> {
   const a = readAuth();
   if (!a) return null;
-  if (a.exp > Date.now() + 60_000) return a.accessToken;
-  if (!a.refreshToken) return null;
+  if (a.exp > Date.now() + minValidMs) return a.accessToken;
+  const stillValid = a.exp > Date.now() ? a.accessToken : null;
+  if (!a.refreshToken) return stillValid;
+  refreshing ??= refreshToken(a).finally(() => { refreshing = null; });
+  return (await refreshing) ?? stillValid;
+}
 
+async function refreshToken(a: StoredAuth): Promise<string | null> {
+  if (!a.refreshToken) return null;
   const clientId = a.clientId || getSpotifyClientId();
   if (!clientId) return null;
   try {
