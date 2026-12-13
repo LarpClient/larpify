@@ -104,7 +104,7 @@ export class SoundCloudEngine implements PlaybackEngine {
           audio.src = info.url;
           audio.load();
           if (opts.autoplay) {
-            void audio.play().catch(() => this.events?.onState('paused'));
+            void audio.play().catch(() => { if (seq === this.loadSeq) this.events?.onState('paused'); });
           } else {
             this.events?.onState('paused');
           }
@@ -129,7 +129,7 @@ export class SoundCloudEngine implements PlaybackEngine {
           hls.on(HlsCtor.Events.MANIFEST_PARSED, () => {
             if (seq !== this.loadSeq) return;
             if (opts.autoplay) {
-              void audio.play().catch(() => this.events?.onState('paused'));
+              void audio.play().catch(() => { if (seq === this.loadSeq) this.events?.onState('paused'); });
             } else {
               this.events?.onState('paused');
             }
@@ -151,7 +151,7 @@ export class SoundCloudEngine implements PlaybackEngine {
           audio.src = info.url;
           audio.load();
           if (opts.autoplay) {
-            void audio.play().catch(() => this.events?.onState('paused'));
+            void audio.play().catch(() => { if (seq === this.loadSeq) this.events?.onState('paused'); });
           } else {
             this.events?.onState('paused');
           }

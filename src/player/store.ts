@@ -140,6 +140,8 @@ function commitListen() {
   listenStartedAt = 0;
 }
 
+/** Counts track changes; async lookups compare it to see whether they are still wanted. */
+let loadGeneration = 0;
 let consecutiveErrors = 0;
 let autoSkipTimer: number | null = null;
 const clearAutoSkip = () => {
@@ -156,6 +158,7 @@ export const usePlayer = create<PlayerState>()(
         commitListen();
         const track = get().queue[index];
         if (!track) return;
+        const generation = ++loadGeneration;
         const nextQueueState = Q.selectIndex(get(), index);
         writeSavedPos(startSec);
         set({ ...nextQueueState, status: 'loading' });
@@ -169,8 +172,9 @@ export const usePlayer = create<PlayerState>()(
           route(track, index, autoplay, startSec);
           return;
         }
+        engine.pause();
         void findOnSoundCloud(track).then((source) => {
-          if (get().current()?.id !== track.id) return;
+          if (generation !== loadGeneration) return;
           if (!source) {
             // Say so now, rather than leaving silence after the app is closed to explain it.
             if (autoplay) useUi.getState().toast(translate(useSettings.getState().language, 'player.scMissing', { title: track.title }), 'info');
@@ -191,6 +195,7 @@ export const usePlayer = create<PlayerState>()(
         (track.source.kind === 'youtube' || (track.source.kind === 'spotify' && !isSpotifySignedIn()));
 
       const route = (track: Track, index: number, autoplay: boolean, startSec: number) => {
+        const generation = loadGeneration;
         // Look the next song up now: iOS may suspend the app in the silence between two songs.
         const upcoming = get().queue[index + 1];
         if (upcoming && prefersSoundCloud(upcoming)) void findOnSoundCloud(upcoming);
@@ -208,6 +213,8 @@ export const usePlayer = create<PlayerState>()(
             return;
           }
           if (cachedYt === undefined) {
+            // Do not let the previous song play on while this one is looked up.
+            engine.pause();
             void (async () => {
               try {
                 const qText = `${artistNames(track.artists)} ${track.title}`.trim();
@@ -215,7 +222,7 @@ export const usePlayer = create<PlayerState>()(
                 const hit = res.tracks[0] ?? (await ytFallbackProvider.searchVideos(qText))[0];
                 const videoId = hit && hit.source.kind === 'youtube' ? hit.source.videoId : null;
                 setBounded(ytFallbackCache, track.id, videoId, 250);
-                if (get().current()?.id !== track.id) return;
+                if (generation !== loadGeneration) return;
                 if (videoId) {
                   const ytSource = { kind: 'youtube' as const, videoId, pinSource: true };
                   engine.load(ytSource, { autoplay, startSec });
@@ -224,7 +231,7 @@ export const usePlayer = create<PlayerState>()(
                   return;
                 }
               } catch { /* fall through to error */ }
-              if (get().current()?.id === track.id) {
+              if (generation === loadGeneration) {
                 get()._onEngineError('not_found');
               }
             })();
@@ -247,6 +254,7 @@ export const usePlayer = create<PlayerState>()(
             return;
           }
           if (cached === undefined) {
+            engine.pause();
             void (async () => {
               try {
                 const sp = getProvider({ id: 'spotify' });
@@ -255,7 +263,7 @@ export const usePlayer = create<PlayerState>()(
                 const hit = hits.find((h) => h.source.kind === 'spotify');
                 const uri = hit && hit.source.kind === 'spotify' ? hit.source.uri : null;
                 setBounded(spotifyUriCache, track.id, uri, 250);
-                if (get().current()?.id !== track.id) return;
+                if (generation !== loadGeneration) return;
                 if (uri) {
                   const spSource = { kind: 'spotify' as const, uri };
                   const q = get().queue.slice();
@@ -269,7 +277,7 @@ export const usePlayer = create<PlayerState>()(
                   engine.setPlaybackRate(get().playbackRate);
                 }
               } catch {
-                if (get().current()?.id === track.id) {
+                if (generation === loadGeneration) {
                   engine.load(track.source, { autoplay, startSec });
                   engine.setVolume(toEngineVolume(get().volume, track.source.kind, useSettings.getState().volumeNormalization));
                   engine.setPlaybackRate(get().playbackRate);
@@ -530,13 +538,15 @@ export const usePlayer = create<PlayerState>()(
           }
 
           async function trySpotifyToYoutube(t: Track) {
+            const generation = loadGeneration;
             try {
               const qText = `${artistNames(t.artists)} ${t.title}`.trim();
               const res = await ytFallbackProvider.search(qText);
               const hit = res.tracks[0] ?? (await ytFallbackProvider.searchVideos(qText))[0];
               const videoId = hit && hit.source.kind === 'youtube' ? hit.source.videoId : null;
               setBounded(ytFallbackCache, t.id, videoId, 250);
-              if (videoId && get().current()?.id === t.id) {
+              if (generation !== loadGeneration) return;
+              if (videoId) {
                 const ytSource = { kind: 'youtube' as const, videoId, pinSource: true };
                 engine.load(ytSource, { autoplay: true });
                 engine.setVolume(toEngineVolume(get().volume, ytSource.kind, useSettings.getState().volumeNormalization));
@@ -552,6 +562,7 @@ export const usePlayer = create<PlayerState>()(
 
           async function tryAlternative(t: Track) {
             if (t.source.kind !== 'youtube') return;
+            const generation = loadGeneration;
             const provider = currentProvider();
             const tried = triedSources.get(t.id) ?? new Set([t.source.videoId]);
             tried.add(t.source.videoId);
@@ -562,7 +573,8 @@ export const usePlayer = create<PlayerState>()(
                 const q = `${artistNames(t.artists)} ${t.title}`;
                 const alts = await provider.searchVideos(q);
                 const alt = alts.find((a) => a.source.kind === 'youtube' && !tried.has(a.source.videoId));
-                if (alt && get().current()?.id === t.id) {
+                if (generation !== loadGeneration) return;
+                if (alt) {
                   const queue = get().queue.slice();
                   queue[get().index] = { ...t, source: alt.source };
                   set({ queue });

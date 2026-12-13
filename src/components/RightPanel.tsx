@@ -72,7 +72,7 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
         {panel === 'lyrics' && !fullscreen && <LyricsView track={track} />}
         {panel === 'jam' && !fullscreen && <JamPanel />}
         {panel === 'nowPlaying' && (
-          <div className="space-y-4 p-4" style={artworkGradient ? { background: `linear-gradient(180deg, ${color}55, transparent 320px)` } : undefined}>
+          <div className="now-playing space-y-4 p-4" style={artworkGradient ? { background: `linear-gradient(180deg, ${color}55, transparent 320px)` } : undefined}>
             {track ? (
               <>
                 <div

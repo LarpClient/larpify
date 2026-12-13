@@ -52,6 +52,11 @@ export class SpotifyEngine implements PlaybackEngine {
   private lastUpdateAt = 0;
   private paused = true;
   private lastTrackUri = '';
+  /** Play requests go out one after another, or Spotify may apply an older one last. */
+  private requests: Promise<void> = Promise.resolve();
+  private loadSeq = 0;
+  private wantsPlay = false;
+  private pausedAt = -Infinity;
   /** Actual URI reported by SDK (differs from `lastTrackUri` when Spotify relinks a track). */
   private actualTrackUri = '';
   /** URI we already reported 'ended' for, so the end is signalled exactly once per track. */
@@ -138,6 +143,12 @@ export class SpotifyEngine implements PlaybackEngine {
     this.lastPosMs = Number(state.position ?? 0);
     this.lastDurMs = Number(state.duration ?? 0);
     this.lastUpdateAt = performance.now();
+
+    // A request that was still on its way can start music after we asked for silence.
+    if (!this.paused && !this.wantsPlay && performance.now() - this.pausedAt < 5000) {
+      void this.player?.pause?.();
+      return;
+    }
 
     const curTrack = state.track_window?.current_track;
     if (!this.paused && curTrack?.uri) {
@@ -252,6 +263,15 @@ export class SpotifyEngine implements PlaybackEngine {
     this.lastWatchdogPosMs = -1;
     this.lastPosMs = (startSec ?? 0) * 1000;
     this.lastUpdateAt = performance.now();
+    this.wantsPlay = autoplay;
+    const seq = ++this.loadSeq;
+    this.requests = this.requests
+      .then(() => (seq === this.loadSeq ? this.requestPlay(uri, autoplay, startSec) : undefined))
+      .catch(() => {});
+    return this.requests;
+  }
+
+  private async requestPlay(uri: string, autoplay: boolean, startSec?: number): Promise<void> {
     const token = await getSpotifyAccessToken();
     if (this.lastTrackUri !== uri) return;
     if (!token) {
@@ -341,6 +361,7 @@ export class SpotifyEngine implements PlaybackEngine {
 
   play(): void {
     if (!this.ready) return;
+    this.wantsPlay = true;
     if (this.lastTrackUri && this.lastPosMs === 0 && this.paused) {
       void this.startUri(this.lastTrackUri, true, 0);
     } else {
@@ -350,6 +371,9 @@ export class SpotifyEngine implements PlaybackEngine {
 
   pause(): void {
     this.clearEndCheck();
+    this.wantsPlay = false;
+    this.pausedAt = performance.now();
+    if (this.pending) this.pending.autoplay = false;
     if (this.ready) void this.player?.pause?.();
   }
 

@@ -85,7 +85,7 @@ export class BandcampEngine implements PlaybackEngine {
         audio.playbackRate = this.rate;
         audio.load();
         if (opts.autoplay) {
-          void audio.play().catch(() => this.events?.onState('paused'));
+          void audio.play().catch(() => { if (seq === this.loadSeq) this.events?.onState('paused'); });
         } else {
           this.events?.onState('paused');
         }

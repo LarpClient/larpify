@@ -7,6 +7,7 @@
  */
 export type ThemeId =
   | 'larpify'
+  | 'oled'
   | 'cosmos'
   | 'velvet'
   | 'nord'
@@ -81,6 +82,17 @@ const larpifyDark: ThemeTokens = {
 };
 
 export const THEMES: ThemeDef[] = [
+  {
+    id: 'oled',
+    name: 'OLED Black',
+    description: { pl: 'Prawdziwa czerń bez poświat i rozmyć. Na ekranach OLED czarne piksele są wyłączone.', en: 'True black with no glows or blur. OLED screens switch black pixels off.' },
+    dark: {
+      accent: '#b5ff65', accentStrong: '#c9ff8a', accentFg: '#000000', logoAccent: '#b5ff65', logoCut: '#000000',
+      bg: '#000000', bgElev: '#0a0a0a', surface: '#000000', surface2: '#0d0d0d', surfaceHover: '#181818',
+      border: 'rgb(255 255 255 / 0.10)', fg: '#ffffff', fgMuted: '#a3a3a3', fgSubtle: '#6b6b6b', glass: '#000000',
+      liked: ['#b5ff65', '#4f8a1c', '#0c1a03'],
+    },
+  },
   {
     id: 'larpify',
     name: 'Larpify',

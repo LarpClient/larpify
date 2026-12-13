@@ -133,3 +133,32 @@ describe('SpotifyEngine HTTP 403 error classification', () => {
     expect(errors).toEqual(['embed_blocked']);
   });
 });
+
+describe('SpotifyEngine rapid skipping', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('sends one play request at a time, so the last skip is what plays', async () => {
+    const sent: string[] = [];
+    const release: Array<() => void> = [];
+    vi.stubGlobal('fetch', vi.fn((_url: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body).uris[0]);
+      return new Promise((resolve) => release.push(() => resolve(new Response(null, { status: 204 }))));
+    }));
+    localStorage.setItem('larpify.spotify.sdk.auth', JSON.stringify({ accessToken: 't', exp: Date.now() + 3_600_000, clientId: 'c' }));
+    const { e } = setup();
+    Object.assign(e as unknown as Record<string, unknown>, { deviceId: 'd' });
+    const load = (uri: string) => e.load({ kind: 'spotify', uri }, { autoplay: true });
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+
+    load('spotify:track:1');
+    await tick();
+    load('spotify:track:2');
+    load('spotify:track:3');
+    await tick();
+    expect(sent).toEqual(['spotify:track:1']); // nothing overtakes the request in flight
+    release[0]();
+    await tick();
+    await tick();
+    expect(sent).toEqual(['spotify:track:1', 'spotify:track:3']); // the skipped one is never asked for
+  });
+});

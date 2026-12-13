@@ -49,6 +49,8 @@ export class YouTubeEngine implements PlaybackEngine {
   private playbackRate = 1;
   private mountPromise: Promise<void> | null = null;
   private container: HTMLElement | null = null;
+  /** Bumped by destroy(), so a player still being created knows it is obsolete. */
+  private generation = 0;
 
   /** Idempotent: React StrictMode may call this twice. */
   mount(container: HTMLElement, events: EngineEvents): Promise<void> {
@@ -59,6 +61,7 @@ export class YouTubeEngine implements PlaybackEngine {
 
   /** Tears down the YouTube iframe completely so its WebView2 subframe process exits. */
   destroy(): void {
+    this.generation++;
     try { this.player?.destroy?.(); } catch { /* ignore */ }
     if (this.container) this.container.innerHTML = '';
     this.player = null;
@@ -68,8 +71,11 @@ export class YouTubeEngine implements PlaybackEngine {
   }
 
   private async doMount(container: HTMLElement, events: EngineEvents): Promise<void> {
+    const generation = this.generation;
+    const stale = () => generation !== this.generation;
     // YouTube rejects embeds from tauri://localhost (iOS and Linux), so those use the hosted player.
     const YT = isIos() || isLinux() ? { Player: ProxyPlayer } : await loadApi();
+    if (stale()) return;
     const host = document.createElement('div');
     container.appendChild(host);
     await new Promise<void>((resolve) => {
@@ -88,6 +94,10 @@ export class YouTubeEngine implements PlaybackEngine {
         },
         events: {
           onReady: (e: { target: any }) => {
+            if (stale()) {
+              e.target.destroy?.();
+              return resolve();
+            }
             this.player = e.target;
             this.ready = true;
             this.player.setVolume(this.volume);
@@ -102,12 +112,14 @@ export class YouTubeEngine implements PlaybackEngine {
             resolve();
           },
           onStateChange: (e: { data: number }) => {
+            if (stale()) return;
             const map: Record<number, Parameters<EngineEvents['onState']>[0]> = {
               [-1]: 'loading', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering', 5: 'paused',
             };
             events.onState(map[e.data] ?? 'idle');
           },
           onError: (e: { data: number }) => {
+            if (stale()) return;
             const code: EngineError['code'] =
               e.data === 101 || e.data === 150 || e.data === 153 ? 'embed_blocked'
                 : e.data === 100 ? 'not_found'

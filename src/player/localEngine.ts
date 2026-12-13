@@ -190,7 +190,7 @@ export class LocalAudioEngine implements PlaybackEngine {
       if (opts.autoplay) {
         this.events?.onState('loading');
         void this.audio.play().catch(() => {
-          this.events?.onState('paused');
+          if (seq === this.loadSeq) this.events?.onState('paused');
         });
       } else {
         this.events?.onState('paused');

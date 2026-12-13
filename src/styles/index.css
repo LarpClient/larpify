@@ -663,3 +663,13 @@ html[data-custom-colors="true"] .player-bar {
   .track-row { grid-template-columns: minmax(0, 1fr) auto !important; gap: 0.5rem; }
   .track-row .track-index, .track-row .track-badge, .track-row .track-time { display: none; }
 }
+
+/* ── OLED Black: nothing lit that does not have to be ─────────────────────── */
+html[data-theme="oled"] .glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html[data-theme="oled"] .card { background: #000; box-shadow: none; }
+html[data-theme="oled"] .player-bar { background: #000; }
+/* The coloured washes behind headers and the Now Playing panel stay black too. */
+html[data-theme="oled"] .artwork-glow { display: none; }
+html[data-theme="oled"] .mobile-nav { background: #000 !important; }
+html[data-theme="oled"] .header-wash { display: none; }
+html[data-theme="oled"] .now-playing { background: #000 !important; }

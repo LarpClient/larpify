@@ -26,7 +26,7 @@ export function Hero({
     : `linear-gradient(180deg, ${color} 0%, ${color}88 45%, transparent 100%)`;
   return (
     <div className="relative">
-      <div className="pointer-events-none absolute inset-x-0 -top-20 h-[420px] transition-colors duration-700" style={{ background: bg }} />
+      <div className="header-wash pointer-events-none absolute inset-x-0 -top-20 h-[420px] transition-colors duration-700" style={{ background: bg }} />
       <div className="relative flex flex-col items-center gap-6 px-4 pb-6 pt-8 sm:flex-row sm:items-end sm:px-6">
         {cover ?? (
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4 }}>
