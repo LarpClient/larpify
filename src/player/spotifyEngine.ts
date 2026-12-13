@@ -57,6 +57,12 @@ export class SpotifyEngine implements PlaybackEngine {
   private loadSeq = 0;
   private wantsPlay = false;
   private pausedAt = -Infinity;
+  /* Spotify does not promise to apply play requests in the order they were sent, so for a
+   * few seconds after ours we check what is really playing and ask again if it is not it. */
+  private requestedAt = -Infinity;
+  private lastLoadAt = -Infinity;
+  private resyncs = 0;
+  private resyncedAt = -Infinity;
   /** Actual URI reported by SDK (differs from `lastTrackUri` when Spotify relinks a track). */
   private actualTrackUri = '';
   /** URI we already reported 'ended' for, so the end is signalled exactly once per track. */
@@ -134,6 +140,17 @@ export class SpotifyEngine implements PlaybackEngine {
   /** @internal exposed for tests */
   handleState(state: any): void {
     if (!state) return;
+    // A song we skipped past is playing: correct it and ignore its position and state.
+    // Later than a few seconds after our request it is someone using another Spotify remote.
+    const reported = state.track_window?.current_track;
+    if (
+      reported?.uri && this.wantsPlay && this.resyncs < 3 &&
+      performance.now() - this.requestedAt < 8000 && !this.matchesCurrentTrack(reported)
+    ) {
+      if (!state.paused) this.resync();
+      return;
+    }
+
     // The SDK only emits on changes, so the last reported position is usually from the start
     // of the track. Extrapolate it to know where playback really was just before this event.
     const estPrevPos = this.estimatePosMs();
@@ -265,8 +282,16 @@ export class SpotifyEngine implements PlaybackEngine {
     this.lastUpdateAt = performance.now();
     this.wantsPlay = autoplay;
     const seq = ++this.loadSeq;
+    this.resyncs = 0;
+    this.requestedAt = performance.now();
+    // While someone is skipping, wait for them to settle instead of sending every song.
+    const skipping = performance.now() - this.lastLoadAt < 700;
+    this.lastLoadAt = performance.now();
     this.requests = this.requests
-      .then(() => (seq === this.loadSeq ? this.requestPlay(uri, autoplay, startSec) : undefined))
+      .then(async () => {
+        if (skipping && seq === this.loadSeq) await new Promise((r) => window.setTimeout(r, 250));
+        if (seq === this.loadSeq) await this.requestPlay(uri, autoplay, startSec);
+      })
       .catch(() => {});
     return this.requests;
   }
@@ -326,7 +351,11 @@ export class SpotifyEngine implements PlaybackEngine {
         if (this.lastTrackUri !== uri) return;
       }
 
-      if (!res.ok) {
+      if (res.ok) {
+        this.requestedAt = performance.now();
+        const seq = this.loadSeq;
+        for (const delay of [1200, 3500]) window.setTimeout(() => void this.verify(seq), delay);
+      } else {
         let reason = '';
         let message = '';
         try {
@@ -347,6 +376,26 @@ export class SpotifyEngine implements PlaybackEngine {
       if (this.lastTrackUri !== uri) return;
       this.events?.onError({ code: 'unknown' });
     }
+  }
+
+  /** Asks the player what it is actually playing; the change event is not always sent. */
+  private async verify(seq: number): Promise<void> {
+    if (seq !== this.loadSeq || !this.wantsPlay) return;
+    let state: any = null;
+    try { state = await this.player?.getCurrentState?.(); } catch { return; }
+    const current = state?.track_window?.current_track;
+    if (seq === this.loadSeq && current && !this.matchesCurrentTrack(current)) this.resync();
+  }
+
+  private resync(): void {
+    if (this.resyncs >= 3 || performance.now() - this.resyncedAt < 900) return;
+    this.resyncs++;
+    this.resyncedAt = performance.now();
+    const seq = this.loadSeq;
+    const uri = this.lastTrackUri;
+    this.requests = this.requests
+      .then(() => (seq === this.loadSeq && this.wantsPlay ? this.requestPlay(uri, true, 0) : undefined))
+      .catch(() => {});
   }
 
   load(source: PlaybackSource, opts: { autoplay: boolean; startSec?: number }): void {

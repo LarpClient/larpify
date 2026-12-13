@@ -137,28 +137,57 @@ describe('SpotifyEngine HTTP 403 error classification', () => {
 describe('SpotifyEngine rapid skipping', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('sends one play request at a time, so the last skip is what plays', async () => {
+  const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+  function start(reply: () => Promise<Response> = async () => new Response(null, { status: 204 })) {
     const sent: string[] = [];
-    const release: Array<() => void> = [];
     vi.stubGlobal('fetch', vi.fn((_url: string, init: { body: string }) => {
       sent.push(JSON.parse(init.body).uris[0]);
-      return new Promise((resolve) => release.push(() => resolve(new Response(null, { status: 204 }))));
+      return reply();
     }));
     localStorage.setItem('larpify.spotify.sdk.auth', JSON.stringify({ accessToken: 't', exp: Date.now() + 3_600_000, clientId: 'c' }));
-    const { e } = setup();
+    const { e, states } = setup();
     Object.assign(e as unknown as Record<string, unknown>, { deviceId: 'd' });
-    const load = (uri: string) => e.load({ kind: 'spotify', uri }, { autoplay: true });
-    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const load = (n: number) => e.load({ kind: 'spotify', uri: `spotify:track:${n}` }, { autoplay: true });
+    return { e, states, sent, load };
+  }
 
-    load('spotify:track:1');
-    await tick();
-    load('spotify:track:2');
-    load('spotify:track:3');
-    await tick();
+  it('sends one play request at a time, so the last skip is what plays', async () => {
+    const release: Array<() => void> = [];
+    const { sent, load } = start(() => new Promise((resolve) => release.push(() => resolve(new Response(null, { status: 204 })))));
+    load(1);
+    await wait();
+    load(2);
+    load(3);
+    await wait();
     expect(sent).toEqual(['spotify:track:1']); // nothing overtakes the request in flight
     release[0]();
-    await tick();
-    await tick();
+    await wait(350);
     expect(sent).toEqual(['spotify:track:1', 'spotify:track:3']); // the skipped one is never asked for
+  });
+
+  it('asks again when Spotify ends up playing a song that was skipped', async () => {
+    const { e, states, sent, load } = start();
+    load(1);
+    await wait();
+    load(2);
+    await wait(350);
+    const before = states.length;
+    e.handleState(st({ paused: false, position: 1000, uri: 'spotify:track:1' }));
+    await wait();
+    expect(sent).toEqual(['spotify:track:1', 'spotify:track:2', 'spotify:track:2']);
+    expect(states.length).toBe(before); // the wrong song's state is not shown
+    e.handleState(st({ paused: false, position: 0, uri: 'spotify:track:2' }));
+    expect(states.at(-1)).toBe('playing');
+  });
+
+  it('leaves later changes from another Spotify remote alone', async () => {
+    const { e, sent, load } = start();
+    load(1);
+    await wait();
+    Object.assign(e as unknown as Record<string, unknown>, { requestedAt: performance.now() - 60_000 });
+    e.handleState(st({ paused: false, position: 0, uri: 'spotify:track:9' }));
+    await wait();
+    expect(sent).toEqual(['spotify:track:1']);
   });
 });
