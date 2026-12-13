@@ -25,7 +25,10 @@ export function registerShortcuts(): () => void {
       return;
     }
     const el = e.target as HTMLElement | null;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+    // A slider keeps focus after it is dragged. Only the arrows belong to it, so Space
+    // and the other shortcuts must keep working.
+    const slider = el?.tagName === 'INPUT' && (el as HTMLInputElement).type === 'range';
+    if (slider ? e.key.startsWith('Arrow') : el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
     if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
     const p = usePlayer.getState();
     // Shift+/ is "?" on most layouts; match by physical key too.
