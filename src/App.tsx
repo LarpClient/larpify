@@ -275,7 +275,7 @@ export default function App() {
                 <Main />
                 <RightPanel />
               </div>
-              <div className={hasTrack ? 'pb-1 md:pb-0' : ''}>
+              <div className={hasTrack ? 'mobile-player pb-1 md:pb-0' : 'mobile-player'}>
                 <MiniPlayer />
               </div>
               {!playerOnTop && <PlayerBar />}

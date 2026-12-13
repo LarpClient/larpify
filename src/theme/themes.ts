@@ -8,6 +8,7 @@
 export type ThemeId =
   | 'larpify'
   | 'oled'
+  | 'liquid-glass'
   | 'cosmos'
   | 'velvet'
   | 'nord'
@@ -82,6 +83,18 @@ const larpifyDark: ThemeTokens = {
 };
 
 export const THEMES: ThemeDef[] = [
+  {
+    id: 'liquid-glass',
+    name: 'Liquid Glass',
+    artBackdrop: true,
+    description: { pl: 'Płynne szkło: przezroczyste, rozmyte panele z połyskiem i pływające paski nad kolorami okładki.', en: 'Translucent, blurred panels with a glossy rim and floating bars over the colours of the cover.' },
+    dark: {
+      accent: '#b39dff', accentStrong: '#cbbcff', accentFg: '#14082e', logoAccent: '#b39dff', logoCut: '#0b0c12',
+      bg: '#0b0c12', bgElev: '#1a1c26', surface: 'rgb(255 255 255 / 0.06)', surface2: 'rgb(255 255 255 / 0.10)', surfaceHover: 'rgb(255 255 255 / 0.15)',
+      border: 'rgb(255 255 255 / 0.14)', fg: '#ffffff', fgMuted: '#c9c9d6', fgSubtle: '#9494a6', glass: 'rgb(28 30 42 / 0.55)',
+      liked: ['#cbbcff', '#7c5cff', '#22104d'],
+    },
+  },
   {
     id: 'oled',
     name: 'OLED Black',

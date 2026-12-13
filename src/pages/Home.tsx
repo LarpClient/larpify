@@ -66,7 +66,7 @@ export default function Home() {
     <div className="space-y-8 px-4 pb-10 pt-6 sm:px-6">
       {!artworkGlow && <div className="header-wash pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-[color-mix(in_srgb,var(--accent)_14%,transparent)] to-transparent" />}
       {spotify ? (
-        <div className="relative -mx-4 -mt-6 flex items-center gap-2 px-4 pb-1 pt-3 pr-14">
+        <div className="home-chips relative -mx-4 -mt-6 flex items-center gap-2 px-4 pb-1 pt-3 pr-14">
           <MobileAvatar />
           <div className="no-scrollbar flex gap-2 overflow-x-auto">
             {(['all', 'playlists', 'recent'] as const).map((c) => (
