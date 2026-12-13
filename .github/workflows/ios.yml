@@ -25,6 +25,15 @@ jobs:
       - run: npm ci
       - name: Generate the Xcode project
         run: npx tauri ios init --ci
+      - name: Use the Larpify icon
+        # `ios init` fills the asset catalog with Tauri's own logo.
+        run: |
+          SET=$(find src-tauri/gen/apple -type d -name AppIcon.appiconset | head -1)
+          test -n "$SET"
+          for f in "$SET"/*.png; do
+            cp "src-tauri/icons/ios/$(basename "$f")" "$f"
+          done
+          ls "$SET"
       - name: Build
         run: npx tauri ios build --no-sign --ci --target aarch64
       - name: Collect the IPA
