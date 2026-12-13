@@ -1,9 +1,9 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "ios",
-  "description": "Opening links in Safari on iPhone and iPad",
+  "description": "Opening links in the system browser on iPhone and Linux",
   "windows": ["main"],
-  "platforms": ["iOS"],
+  "platforms": ["iOS", "linux"],
   "permissions": [
     {
       "identifier": "opener:allow-open-url",

@@ -1,5 +1,4 @@
-import { saveNative } from './native';
-import { isMobileApp } from './platform';
+import { needsNativeSave, saveNative } from './native';
 import type { Playlist, Track } from '@/core/types';
 import { artistNames } from './utils';
 
@@ -78,7 +77,7 @@ export function exportPlaylistText(playlist: Playlist): string {
 
 export function triggerFileDownload(filename: string, content: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
-  if (isMobileApp()) {
+  if (needsNativeSave()) {
     void saveNative(filename, blob);
     return;
   }

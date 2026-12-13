@@ -1,0 +1,55 @@
+name: Build Linux (AppImage and deb)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/linux]
+    paths: ['src/**', 'src-tauri/**', 'package.json', 'package-lock.json', '.github/workflows/linux.yml']
+
+jobs:
+  linux:
+    # An old base so the packages also run on older distributions.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav \
+            xvfb imagemagick x11-utils dbus-x11
+      - run: npm ci
+      - run: npx tauri build --bundles deb,appimage
+      - name: Collect packages
+        run: |
+          mkdir -p out
+          cp src-tauri/target/release/bundle/appimage/*.AppImage out/Larpify.AppImage
+          cp src-tauri/target/release/bundle/deb/*.deb out/Larpify.deb
+          ls -l out
+      - name: Smoke test (start the AppImage on a virtual screen)
+        run: |
+          chmod +x out/Larpify.AppImage
+          cat > smoke.sh <<'SH'
+          ./out/Larpify.AppImage --appimage-extract-and-run > out/app.log 2>&1 &
+          APP=$!
+          sleep 45
+          import -window root out/screen.png
+          kill -0 $APP && echo "still running after 45 s"
+          STATUS=$?
+          kill $APP || true
+          exit $STATUS
+          SH
+          WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a -s "-screen 0 1400x900x24" dbus-run-session -- bash smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Larpify-linux
+          path: out/

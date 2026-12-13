@@ -1,4 +1,4 @@
-import { isIos, isMobileApp } from '@/lib/platform';
+import { isIos, isLinux, isMobileApp } from '@/lib/platform';
 import { routeExternalLinks } from '@/lib/android';
 import { openExternal } from '@/lib/native';
 import { StrictMode } from 'react';
@@ -12,7 +12,7 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-if (isMobileApp()) routeExternalLinks(openExternal);
+if (isMobileApp() || isLinux()) routeExternalLinks(openExternal);
 
 // The web view has its own audio session; without this iOS treats the music as page sound.
 if (isIos()) {

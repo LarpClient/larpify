@@ -1,4 +1,4 @@
-import { saveNative } from '@/lib/native';
+import { needsNativeSave, saveNative } from '@/lib/native';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Moon, Sun, Monitor, RefreshCw, LogOut, Download, Upload, ShieldCheck, AlertTriangle, Keyboard, X, RotateCcw, SlidersHorizontal } from 'lucide-react';
@@ -17,7 +17,7 @@ import { Logo } from '@/brand/Logo';
 import { ThemePicker } from '@/theme/ThemePicker';
 import { LayoutPicker } from '@/theme/LayoutPicker';
 import { getTheme } from '@/theme/themes';
-import { env, isDesktop, isIos, isMobileApp, isTauri } from '@/lib/platform';
+import { env, isDesktop, isIos, isLinux, isMobileApp, isTauri } from '@/lib/platform';
 import {
   DEFAULT_GLOBAL_HOTKEYS,
   eventToHotkeyBinding,
@@ -318,7 +318,7 @@ export default function SettingsPage() {
     const payload = buildBackup();
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const filename = `larpify-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    if (isMobileApp()) {
+    if (needsNativeSave()) {
       void saveNative(filename, blob);
       return;
     }
@@ -487,6 +487,8 @@ export default function SettingsPage() {
               <Toggle checked={s.discordRpc} onChange={(v) => s.set({ discordRpc: v })} label={t('settings.discordRpc')} />
             </Row>
             {s.discordRpc && <DiscordRpcConfig />}
+            {!isLinux() && (
+              <>
             <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
               <Toggle checked={s.globalShortcuts} onChange={(v) => s.set({ globalShortcuts: v })} label={t('settings.globalShortcuts')} />
             </Row>
@@ -494,6 +496,8 @@ export default function SettingsPage() {
               <>
                 <GlobalHotkeysConfig />
                 <MediaButtonConfig />
+              </>
+            )}
               </>
             )}
               </>

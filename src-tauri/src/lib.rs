@@ -697,6 +697,24 @@ fn write_local_chunk(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// "Save as" for exports where the web view ignores download links (Linux).
+#[tauri::command]
+async fn save_export(request: tauri::ipc::Request<'_>) -> Result<bool, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("expected raw bytes".into());
+    };
+    let name = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or("larpify-export");
+    let name: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')).collect();
+    #[cfg(desktop)]
+    if let Some(file) = rfd::AsyncFileDialog::new().set_file_name(name).save_file().await {
+        file.write(bytes).await.map_err(|e| e.to_string())?;
+        return Ok(true);
+    }
+    #[cfg(mobile)]
+    let _ = (bytes, name);
+    Ok(false)
+}
+
 #[tauri::command]
 async fn pick_local_folder() -> Result<Option<String>, String> {
     tokio::task::spawn_blocking(local_files::pick_folder_dialog)
@@ -796,7 +814,7 @@ pub fn run() {
     };
 
     let builder = tauri::Builder::default();
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "linux"))]
     let builder = builder.plugin(tauri_plugin_opener::init());
     let builder = builder
         .invoke_handler(tauri::generate_handler![
@@ -825,6 +843,7 @@ pub fn run() {
             bc_search,
             bc_stream,
             write_local_chunk,
+            save_export,
             pc_sync::sync_serve,
             pc_sync::sync_stop,
             pc_sync::sync_get,

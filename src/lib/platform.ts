@@ -8,6 +8,9 @@ export const isAndroid = (): boolean => isTauri() && /Android/i.test(navigator.u
 export const isIos = (): boolean =>
   isTauri() && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
+/** Desktop Linux (WebKitGTK), which differs from Windows in a few places. */
+export const isLinux = (): boolean => isTauri() && /Linux/i.test(navigator.userAgent) && !isAndroid();
+
 /** Phone or tablet app: no tray, hotkeys or window controls. */
 export const isMobileApp = (): boolean => isAndroid() || isIos();
 

@@ -1,6 +1,6 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import type { PlaybackSource } from '@/core/types';
-import { isTauri } from '@/lib/platform';
+import { isLinux, isTauri } from '@/lib/platform';
 import type { EngineEvents, PlaybackEngine } from './engine';
 
 /**
@@ -137,6 +137,7 @@ export class LocalAudioEngine implements PlaybackEngine {
   private rate = 1;
   private pendingStartSec = 0;
   private loadSeq = 0;
+  private blobUrl: string | null = null;
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
     this.events = events;
@@ -197,6 +198,20 @@ export class LocalAudioEngine implements PlaybackEngine {
     };
 
     const url = resolveLocalAudioUrl(source.path);
+    if (url && isLinux() && !url.startsWith('blob:') && !url.startsWith('http')) {
+      // WebKitGTK's media player cannot read the asset: protocol.
+      this.events?.onState(opts.autoplay ? 'loading' : 'paused');
+      void fetch(url)
+        .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(String(res.status)))))
+        .then((blob) => {
+          if (seq !== this.loadSeq) return;
+          if (this.blobUrl) URL.revokeObjectURL(this.blobUrl);
+          this.blobUrl = URL.createObjectURL(blob);
+          startLoad(this.blobUrl);
+        })
+        .catch(() => { if (seq === this.loadSeq) this.events?.onError({ code: 'not_found' }); });
+      return;
+    }
     if (url) {
       startLoad(url);
       return;
