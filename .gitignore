@@ -22,3 +22,6 @@ Thumbs.db
 .claude/
 
 installer/target/
+
+# Generated at deploy time
+site/altstore.json
