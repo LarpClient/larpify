@@ -70,6 +70,11 @@ export class SpotifyEngine implements PlaybackEngine {
   private endTimer: number | null = null;
   private lastWatchdogPosMs = -1;
   private pending: { uri: string; autoplay: boolean; startSec?: number } | null = null;
+  /** Playback moved to another device, so resuming here needs a new play request. */
+  private detached = false;
+  /** Where the song was when the connection to Spotify dropped. */
+  private droppedAtMs = 0;
+  private recoveredAt = -Infinity;
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
     this.events = events;
@@ -89,27 +94,36 @@ export class SpotifyEngine implements PlaybackEngine {
         const player = new Spotify.Player({
           name: 'Larpify',
           getOAuthToken: (cb: (t: string) => void) => {
-            void getSpotifyAccessToken().then((t) => { if (t) cb(t); });
+            void this.freshToken().then((t) => { if (t) cb(t); });
           },
           volume: this.muted ? 0 : this.volume / 100,
         });
 
         player.addListener('ready', ({ device_id }: { device_id: string }) => {
+          const reconnected = this.player !== null;
           this.player = player;
           this.deviceId = device_id;
           this.ready = true;
-          this.events?.onReady();
+          if (!reconnected) this.events?.onReady();
           if (this.pending) {
             const p = this.pending;
             this.pending = null;
             void this.startUri(p.uri, p.autoplay, p.startSec);
+          } else if (reconnected && this.wantsPlay) {
+            void this.resumeIfSilent();
           }
           resolve();
         });
 
         player.addListener('not_ready', () => {
           this.ready = false;
+          this.droppedAtMs = this.estimatePosMs();
+          window.setTimeout(() => { if (!this.ready) void player.connect(); }, 3000);
         });
+
+        // The song broke off part way (network, licence): start it again where it was.
+        player.addListener('playback_error', () => this.recover());
+        player.addListener('autoplay_failed', () => this.events?.onState('paused'));
 
         player.addListener('account_error', () => {
           this.initPromise = null;
@@ -137,9 +151,61 @@ export class SpotifyEngine implements PlaybackEngine {
     return this.initPromise;
   }
 
+  private async freshToken(): Promise<string | null> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const token = await getSpotifyAccessToken(5 * 60_000);
+      if (token) return token;
+      await new Promise((r) => window.setTimeout(r, 2000));
+    }
+    return null;
+  }
+
+  private async resumeIfSilent(): Promise<void> {
+    let state: any = null;
+    try { state = await this.player?.getCurrentState?.(); } catch { /* treat as silent */ }
+    if (!this.wantsPlay || (state && !state.paused)) return;
+    void this.startUri(this.lastTrackUri, true, this.droppedAtMs / 1000);
+  }
+
+  /** @internal exposed for tests. Restarts the current song, at most once per half minute. */
+  recover(): void {
+    if (!this.wantsPlay || !this.lastTrackUri) return;
+    if (performance.now() - this.recoveredAt < 30_000) {
+      this.events?.onError({ code: 'unknown' });
+      return;
+    }
+    this.recoveredAt = performance.now();
+    void this.startUri(this.lastTrackUri, true, this.estimatePosMs() / 1000);
+  }
+
+  /** The SDK reports no state at all once another device takes over the account. */
+  private async checkTakenOver(): Promise<void> {
+    const uri = this.lastTrackUri;
+    await new Promise((r) => window.setTimeout(r, 1500));
+    let state: any = null;
+    try { state = await this.player?.getCurrentState?.(); } catch { return; }
+    if (state || uri !== this.lastTrackUri || !this.wantsPlay || this.paused || this.endedUri === uri) return;
+    const pos = this.estimatePosMs();
+    if (this.lastDurMs > 0 && pos >= this.lastDurMs - 2500) {
+      this.signalEnded();
+      return;
+    }
+    this.clearEndCheck();
+    this.lastPosMs = pos;
+    this.paused = true;
+    this.wantsPlay = false;
+    this.detached = true;
+    this.events?.onState('paused');
+    this.events?.onElsewhere?.();
+  }
+
   /** @internal exposed for tests */
   handleState(state: any): void {
-    if (!state) return;
+    if (!state) {
+      if (this.wantsPlay && !this.paused && performance.now() - this.requestedAt > 8000) void this.checkTakenOver();
+      return;
+    }
+    this.detached = false;
     // A song we skipped past is playing: correct it and ignore its position and state.
     // Later than a few seconds after our request it is someone using another Spotify remote.
     const reported = state.track_window?.current_track;
@@ -274,6 +340,7 @@ export class SpotifyEngine implements PlaybackEngine {
       return;
     }
     this.clearEndCheck();
+    this.detached = false;
     this.endedUri = '';
     this.lastTrackUri = uri;
     this.actualTrackUri = '';
@@ -402,17 +469,26 @@ export class SpotifyEngine implements PlaybackEngine {
     if (source.kind !== 'spotify') return;
     if (!this.ready) {
       this.pending = { uri: source.uri, ...opts };
-      void this.ensureInit().catch(() => {});
+      if (this.player) void this.player.connect?.();
+      else void this.ensureInit().catch(() => {});
       return;
     }
     void this.startUri(source.uri, opts.autoplay, opts.startSec);
   }
 
   play(): void {
-    if (!this.ready) return;
+    if (!this.ready) {
+      // Disconnected: reconnect and carry on from the same spot.
+      if (this.player && this.lastTrackUri) {
+        this.wantsPlay = true;
+        this.pending = { uri: this.lastTrackUri, autoplay: true, startSec: this.lastPosMs / 1000 };
+        void this.player.connect?.();
+      }
+      return;
+    }
     this.wantsPlay = true;
-    if (this.lastTrackUri && this.lastPosMs === 0 && this.paused) {
-      void this.startUri(this.lastTrackUri, true, 0);
+    if (this.lastTrackUri && this.paused && (this.lastPosMs === 0 || this.detached)) {
+      void this.startUri(this.lastTrackUri, true, this.lastPosMs / 1000);
     } else {
       void this.player?.resume?.();
     }
@@ -423,7 +499,7 @@ export class SpotifyEngine implements PlaybackEngine {
     this.wantsPlay = false;
     this.pausedAt = performance.now();
     if (this.pending) this.pending.autoplay = false;
-    if (this.ready) void this.player?.pause?.();
+    void this.player?.pause?.();
   }
 
   seek(sec: number): void {

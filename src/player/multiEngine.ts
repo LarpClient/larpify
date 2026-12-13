@@ -61,6 +61,9 @@ export class MultiEngine implements PlaybackEngine {
       onError: (e) => {
         if (this.active === kind) this.events?.onError(e);
       },
+      onElsewhere: () => {
+        if (this.active === kind) this.events?.onElsewhere?.();
+      },
     };
   }
 

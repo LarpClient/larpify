@@ -657,6 +657,7 @@ export const pl: Record<MessageKey, string> = {
   'player.scMissing': 'Brak na SoundCloud: „{title}”.',
   'player.scSkipped': 'Brak na SoundCloud, pomijam: „{title}”.',
   'player.scOffline': 'Nie można połączyć się z SoundCloud. Spróbuj ponownie.',
+  'player.elsewhere': 'Spotify zaczął grać na innym urządzeniu. Naciśnij odtwarzanie, żeby wrócić.',
   'window.fullscreen': 'Pełny ekran',
   'window.fullscreenHint': 'Pełny ekran. Naciśnij F11 lub Esc, aby wyjść.',
   'window.resize': 'Przeciągnij, aby zmienić szerokość (dwuklik przywraca)',

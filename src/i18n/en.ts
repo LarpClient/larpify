@@ -655,6 +655,7 @@ export const en = {
   'player.scMissing': 'Not on SoundCloud: “{title}”.',
   'player.scSkipped': 'Not on SoundCloud, skipping: “{title}”.',
   'player.scOffline': 'Could not reach SoundCloud. Try again.',
+  'player.elsewhere': 'Spotify started playing on another device. Press play to take it back.',
   'window.fullscreen': 'Full screen',
   'window.fullscreenHint': 'Full screen. Press F11 or Esc to leave.',
   'window.resize': 'Drag to change the width (double-click resets)',
