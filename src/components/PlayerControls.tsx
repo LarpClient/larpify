@@ -21,7 +21,7 @@ export function TransportControls({ size = 'md' }: { size?: 'md' | 'lg' }) {
   const big = size === 'lg';
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat;
   return (
-    <div className={cn('flex items-center justify-center', big ? 'gap-6' : 'gap-3 sm:gap-4')}>
+    <div className={cn('flex items-center justify-center', big ? 'gap-3 min-[400px]:gap-6' : 'gap-3 sm:gap-4')}>
       <button aria-label={t('common.shuffle')} aria-pressed={shuffle} onClick={toggleShuffle} className={cn('btn-ghost relative p-2', shuffle && 'accent-text')}>
         <Shuffle className={big ? 'h-6 w-6' : 'h-4 w-4'} />
         {shuffle && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent)]" />}
@@ -34,7 +34,7 @@ export function TransportControls({ size = 'md' }: { size?: 'md' | 'lg' }) {
         onClick={togglePlay}
         disabled={index < 0}
         data-playing={playing || undefined}
-        className={cn('play-main flex items-center justify-center rounded-full bg-[var(--fg)] text-[var(--bg)] transition-transform hover:scale-105 active:scale-95 disabled:opacity-40', big ? 'h-16 w-16' : 'h-10 w-10')}
+        className={cn('play-main flex shrink-0 items-center justify-center rounded-full bg-[var(--fg)] text-[var(--bg)] transition-transform hover:scale-105 active:scale-95 disabled:opacity-40', big ? 'h-16 w-16' : 'h-10 w-10')}
       >
         {buffering && index >= 0 ? (
           <Loader2 className={cn('animate-spin', big ? 'h-7 w-7' : 'h-5 w-5')} />
