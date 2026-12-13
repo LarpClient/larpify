@@ -32,7 +32,6 @@ function PlayerBarInner() {
   const track = usePlayer((s) => s.queue[s.index]);
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
   const playing = usePlayer((s) => s.status === 'playing');
-  const toggleLike = useLibrary((s) => s.toggleLike);
   const playbackRate = usePlayer((s) => s.playbackRate);
   const setPlaybackRate = usePlayer((s) => s.setPlaybackRate);
   const sleepTimer = usePlayer((s) => s.sleepTimer);
@@ -128,7 +127,7 @@ function PlayerBarInner() {
               <ArtistLinks track={track} className="block text-xs text-[var(--fg-muted)]" />
             </div>
             {showPlayerLike && (
-              <button aria-label={liked ? t('common.unlike') : t('common.like')} onClick={() => toggleLike(track)} className={cn('btn-ghost p-2', liked && 'accent-text')}>
+              <button aria-label={liked ? t('common.unlike') : t('common.like')} onClick={() => useUi.getState().openPlaylistPicker([track])} className={cn('btn-ghost p-2', liked && 'accent-text')}>
                 <LikeHeart liked={liked} className="h-4 w-4" />
               </button>
             )}
@@ -272,7 +271,6 @@ function MiniPlayerInner() {
   const duration = useClock((c) => c.duration);
   const setFullscreen = useUi((s) => s.setFullscreen);
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
-  const toggleLike = useLibrary((s) => s.toggleLike);
   const color = useDominantColor(track?.artwork);
   if (!track) return null;
   const playing = status === 'playing' || status === 'buffering';
@@ -288,7 +286,7 @@ function MiniPlayerInner() {
           <div className="truncate text-sm font-semibold">{track.title}</div>
           <div className="truncate text-xs text-white/70">{track.artists.map((a) => a.name).join(', ')}</div>
         </div>
-        <button aria-label={liked ? t('common.unlike') : t('common.like')} onClick={(e) => { e.stopPropagation(); toggleLike(track); }} className="p-2 text-white">
+        <button aria-label={liked ? t('common.unlike') : t('common.like')} onClick={(e) => { e.stopPropagation(); useUi.getState().openPlaylistPicker([track]); }} className="p-2 text-white">
           <LikeHeart liked={liked} className="h-5 w-5" />
         </button>
         <button aria-label={playing ? t('common.pause') : t('common.play')} onClick={(e) => { e.stopPropagation(); togglePlay(); }} className="p-2 text-white">

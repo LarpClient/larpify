@@ -5,6 +5,7 @@ import type { Track } from '@/core/types';
 import { Artwork } from './Artwork';
 import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
+import { requestPlayCount, usePlayCounts } from '@/services/playCounts';
 import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { cn, formatTime } from '@/lib/utils';
@@ -56,6 +57,8 @@ interface Props {
   showArtwork?: boolean;
   onRemove?: () => void;
   meta?: React.ReactNode;
+  /** Show YouTube play counts (artist page). */
+  showPlays?: boolean;
   selected?: boolean;
   onSelect?: (e: React.MouseEvent) => void;
   onContextMenu?: (e: React.MouseEvent) => void;
@@ -63,7 +66,7 @@ interface Props {
 }
 
 export const TrackRow = memo(function TrackRow({
-  track, index, onPlay, showAlbum = true, showArtwork = true, onRemove, meta, selected, onSelect, onContextMenu, onDragTracks,
+  track, index, onPlay, showAlbum = true, showArtwork = true, onRemove, meta, showPlays, selected, onSelect, onContextMenu, onDragTracks,
 }: Props) {
   const t = useT();
   const navigate = useNavigate();
@@ -71,8 +74,11 @@ export const TrackRow = memo(function TrackRow({
   const playing = usePlayer((s) => isCurrent && (s.status === 'playing' || s.status === 'buffering'));
   const togglePlay = usePlayer((s) => s.togglePlay);
   const liked = useLibrary((s) => !!s.likedIds[track.id]);
-  const toggleLike = useLibrary((s) => s.toggleLike);
   const showSourceBadges = useSettings((s) => s.showSourceBadges !== false);
+  const plays = usePlayCounts((s) => (showPlays ? s.entries[track.id]?.count : undefined));
+  useEffect(() => {
+    if (showPlays) requestPlayCount(track);
+  }, [showPlays, track]);
 
   return (
     <div
@@ -102,7 +108,7 @@ export const TrackRow = memo(function TrackRow({
         index < 18 && 'cozy-row',
         'track-row group grid h-14 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] outline-none',
         selected && 'bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]',
-        showAlbum ? 'grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(0,4fr)_minmax(0,3fr)_auto]' : 'grid-cols-[2rem_minmax(0,1fr)_auto]',
+        showAlbum || showPlays ? 'grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(0,4fr)_minmax(0,3fr)_auto]' : 'grid-cols-[2rem_minmax(0,1fr)_auto]',
       )}
     >
       <button
@@ -162,9 +168,17 @@ export const TrackRow = memo(function TrackRow({
               </span>
             )}
           </div>
-          <ArtistLinks track={track} className="block text-sm text-[var(--fg-muted)]" />
+          <div className="flex min-w-0 items-center gap-2 text-sm text-[var(--fg-muted)]">
+            <ArtistLinks track={track} className="block min-w-0 text-sm text-[var(--fg-muted)]" />
+            {plays && <span className="shrink-0 md:hidden">· {plays}</span>}
+          </div>
         </div>
       </div>
+      {showPlays && (
+        <div className="hidden items-center gap-1.5 text-sm tabular-nums text-[var(--fg-muted)] md:flex" title={t('track.playsHint')}>
+          {plays && (<><Play className="h-3 w-3 shrink-0" fill="currentColor" /> {plays}</>)}
+        </div>
+      )}
       {showAlbum && (
         <div className="hidden min-w-0 truncate text-sm text-[var(--fg-muted)] md:block">
           {meta ?? (track.album?.id ? (
@@ -177,7 +191,7 @@ export const TrackRow = memo(function TrackRow({
       <div className="flex items-center gap-1">
         <button
           aria-label={liked ? t('common.unlike') : t('common.like')}
-          onClick={(e) => { e.stopPropagation(); toggleLike(track); }}
+          onClick={(e) => { e.stopPropagation(); useUi.getState().openPlaylistPicker([track]); }}
           className={cn('btn-ghost p-1.5', liked ? 'accent-text' : 'opacity-0 group-hover:opacity-100 focus:opacity-100')}
         >
           <LikeHeart liked={liked} className="h-4 w-4" />
@@ -200,9 +214,9 @@ export const TrackRow = memo(function TrackRow({
 });
 
 export function TrackList({
-  tracks, contextLabel, showAlbum = true, showArtwork = true, onRemove, onRemoveMany, metaFor, onMove,
+  tracks, contextLabel, showAlbum = true, showArtwork = true, onRemove, onRemoveMany, metaFor, onMove, showPlays,
 }: {
-  tracks: Track[]; contextLabel?: string; showAlbum?: boolean; showArtwork?: boolean;
+  tracks: Track[]; contextLabel?: string; showAlbum?: boolean; showArtwork?: boolean; showPlays?: boolean;
   onRemove?: (index: number) => void;
   onRemoveMany?: (indices: number[]) => void;
   metaFor?: (t: Track, i: number) => React.ReactNode;
@@ -348,7 +362,7 @@ export function TrackList({
         const i = start + offset;
         const isSel = selected.has(i);
         const row = (
-          <TrackRow
+          <TrackRow showPlays={showPlays}
             track={tr}
             index={i}
             showAlbum={showAlbum}

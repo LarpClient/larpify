@@ -666,6 +666,7 @@ export const pl: Record<MessageKey, string> = {
   'settings.premiumHint': 'Dla osób z YouTube Premium: zaloguj się, zamknij okno i kliknij „Odśwież odtwarzacz”. Reklamy znikają tylko z Premium. Google może odmówić logowania w tym oknie.',
   'settings.premiumSignIn': 'Zaloguj się do YouTube',
   'settings.premiumReload': 'Odśwież odtwarzacz',
+  'track.playsHint': 'Odtworzenia w YouTube Music',
   'jam.title': 'Jam',
   'jam.subtitle': 'Wspólne słuchanie na żywo ze znajomymi — Spotify, YouTube, SoundCloud i Bandcamp naraz.',
   'jam.fallbackNote': 'Bez Spotify Premium Larpify automatycznie dopasuje ten sam numer z YouTube.',

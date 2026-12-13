@@ -664,6 +664,7 @@ export const en = {
   'settings.premiumHint': 'For YouTube Premium members: sign in, close the window and press “Reload player”. Ads only go away with Premium. Google may refuse to sign in here.',
   'settings.premiumSignIn': 'Sign in to YouTube',
   'settings.premiumReload': 'Reload player',
+  'track.playsHint': 'Plays on YouTube Music',
   'jam.title': 'Jam',
   'jam.subtitle': 'Listen live together with friends — Spotify, YouTube, SoundCloud & Bandcamp all at once.',
   'jam.fallbackNote': 'Without Spotify Premium, Larpify automatically matches the same track on YouTube.',

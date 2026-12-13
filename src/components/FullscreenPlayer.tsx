@@ -28,7 +28,6 @@ export function FullscreenPlayer() {
   const contextLabel = usePlayer((s) => s.contextLabel);
   const playing = usePlayer((s) => s.status === 'playing');
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);
-  const toggleLike = useLibrary((s) => s.toggleLike);
   const color = useDominantColor(track?.artwork);
   const [side, setSide] = useState<Side>('lyrics');
   const [showVideo, setShowVideo] = useState(false);
@@ -106,7 +105,7 @@ export function FullscreenPlayer() {
                       {track && <ArtistLinks track={track} className="block text-white/70" />}
                     </div>
                     {track && (
-                      <button onClick={() => toggleLike(track)} className={cn('rounded-full p-2 hover:bg-white/10', liked && 'text-[var(--accent)]')} aria-label={liked ? t('common.unlike') : t('common.like')}>
+                      <button onClick={() => useUi.getState().openPlaylistPicker([track])} className={cn('rounded-full p-2 hover:bg-white/10', liked && 'text-[var(--accent)]')} aria-label={liked ? t('common.unlike') : t('common.like')}>
                         <Heart className="h-6 w-6" fill={liked ? 'currentColor' : 'none'} />
                       </button>
                     )}

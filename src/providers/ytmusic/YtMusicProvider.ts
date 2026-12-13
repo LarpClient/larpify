@@ -110,6 +110,19 @@ export class YtMusicProvider implements MusicProvider {
     return res.tracks.slice(0, limit);
   }
 
+  /** Song search results with their "plays" column. */
+  async songHits(query: string): Promise<Array<{ title: string; artists: string; plays: string | null }>> {
+    return this.call(`plays:${query}`, async (yt) => {
+      const res = await yt.music.search(query, { type: 'song' });
+      return collectNodes(res.contents, ['MusicResponsiveListItem']).map((n: any) => {
+        const columns: string[] = (n.flex_columns ?? []).map((c: any) => String(c?.title?.toString?.() ?? ''));
+        const plays = columns.map((c) => /^([\d.,]+\s?[KMB]?)\s+plays$/i.exec(c)?.[1]).find(Boolean) ?? null;
+        const artists = (n.artists ?? n.authors ?? []).map((a: any) => a.name).join(', ');
+        return { title: String(n.title ?? n.name ?? ''), artists, plays };
+      });
+    });
+  }
+
   /** Searches music videos — used as a fallback when a song blocks embedding. */
   async searchVideos(query: string): Promise<Track[]> {
     return this.call(`search:video:${query}`, async (yt) => {

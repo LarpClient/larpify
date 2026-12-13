@@ -159,7 +159,7 @@ export default function ArtistPage() {
         {data.topTracks.length > 0 && (
           <section>
             <h2 className="mb-3 font-display text-2xl font-bold">{t('artist.top')}</h2>
-            <TrackList tracks={showAll ? data.topTracks : data.topTracks.slice(0, 5)} contextLabel={data.artist.name} showAlbum={false} />
+            <TrackList tracks={showAll ? data.topTracks : data.topTracks.slice(0, 5)} contextLabel={data.artist.name} showAlbum={false} showPlays />
             {data.topTracks.length > 5 && (
               <button onClick={() => setShowAll((v) => !v)} className="btn-ghost mt-2 px-3 py-1.5 text-sm font-semibold">{showAll ? '−' : t('common.seeAll')}</button>
             )}
