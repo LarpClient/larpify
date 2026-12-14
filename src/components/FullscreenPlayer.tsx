@@ -74,6 +74,8 @@ export function FullscreenPlayer() {
           exit={{ y: '100%' }}
           transition={{ type: 'spring', stiffness: 260, damping: 32 }}
           // Phones: the whole player follows a finger pulling it down.
+          // The YouTube card sits outside the player and has to be told it moved.
+          onUpdate={() => window.dispatchEvent(new Event('larpify:layout'))}
           drag={touch ? 'y' : false}
           dragControls={pull}
           dragListener={false}

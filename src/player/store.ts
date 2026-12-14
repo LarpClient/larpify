@@ -11,6 +11,7 @@ import { useUi } from '@/stores/ui';
 import { currentProvider } from '@/services/provider';
 import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
 import { findOnSoundCloud } from './soundcloudBackground';
+import { originalTrack } from '@/lib/originalTrack';
 import { rememberNoSpotifyPremium, soundCloudOnly } from './soundcloudOnly';
 import { isMobileApp } from '@/lib/platform';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
@@ -87,6 +88,8 @@ interface PlayerState extends Q.QueueState {
   playTracks: (tracks: Track[], startIndex?: number, contextLabel?: string) => void;
   jumpTo: (index: number) => void;
   togglePlay: () => void;
+  /** Loads the current song again where it is, after a setting changed its source. */
+  reloadCurrent: () => void;
   next: (userInitiated?: boolean) => void;
   /** `skipRestart` goes to the previous song even part way into this one. */
   prev: (skipRestart?: boolean) => void;
@@ -163,13 +166,25 @@ const prefersSoundCloud = (track: Track) =>
   soundCloudOnly() &&
   (track.source.kind === 'youtube' || track.source.kind === 'spotify');
 
+/** A stand-in left over from when "SoundCloud only" was on. */
+const staleStandIn = (track: Track) => {
+  const original = originalTrack(track);
+  return original !== track && !prefersSoundCloud(original);
+};
+
 export const usePlayer = create<PlayerState>()(
   persist(
     (set, get) => {
       const loadIndex = (index: number, autoplay = true, startSec = 0) => {
         commitListen();
-        const track = get().queue[index];
+        let track = get().queue[index];
         if (!track) return;
+        if (staleStandIn(track)) {
+          track = originalTrack(track);
+          const q = get().queue.slice();
+          q[index] = track;
+          set({ queue: q });
+        }
         const generation = ++loadGeneration;
         playingOriginal = '';
         const nextQueueState = Q.selectIndex(get(), index);
@@ -355,6 +370,10 @@ export const usePlayer = create<PlayerState>()(
           loadIndex(get().index);
         },
         jumpTo: (index) => { consecutiveErrors = 0; soundCloudMisses = 0; clearAutoSkip(); loadIndex(index); },
+        reloadCurrent: () => {
+          soundCloudMisses = 0;
+          loadIndex(get().index, true, useClock.getState().position);
+        },
         togglePlay: () => {
           consecutiveErrors = 0;
           clearAutoSkip();
@@ -363,7 +382,7 @@ export const usePlayer = create<PlayerState>()(
           if (!s.current()) return;
           if (s.status === 'playing' || s.status === 'buffering') engine.pause();
           // A song still waiting for its SoundCloud upload is not in any engine yet.
-          else if (s.status === 'idle' || s.status === 'ended' || (prefersSoundCloud(s.current()!) && s.current()!.id !== playingOriginal)) {
+          else if (s.status === 'idle' || s.status === 'ended' || staleStandIn(s.current()!) || (prefersSoundCloud(s.current()!) && s.current()!.id !== playingOriginal)) {
             soundCloudMisses = 0;
             loadIndex(s.index, true, s.status === 'ended' ? 0 : readSavedPos());
           }
@@ -504,7 +523,7 @@ export const usePlayer = create<PlayerState>()(
             listenTrack = cur;
             useClock.setState({ position: startSec, duration: cur.durationSec ?? 0 });
             // Left unloaded when SoundCloud replaces it: pressing play looks it up.
-            if (!prefersSoundCloud(cur)) engine.load(cur.source, { autoplay: false, startSec });
+            if (!prefersSoundCloud(cur) && !staleStandIn(cur)) engine.load(cur.source, { autoplay: false, startSec });
             updateMediaSession(cur);
           }
         },
@@ -669,7 +688,7 @@ export const usePlayer = create<PlayerState>()(
             listenTrack = cur;
             useClock.setState({ position: startSec, duration: cur.durationSec ?? 0 });
             // Left unloaded when SoundCloud replaces it: pressing play looks it up.
-            if (!prefersSoundCloud(cur)) engine.load(cur.source, { autoplay: false, startSec });
+            if (!prefersSoundCloud(cur) && !staleStandIn(cur)) engine.load(cur.source, { autoplay: false, startSec });
             updateMediaSession(cur);
           }
         }
@@ -831,9 +850,7 @@ export function registerMediaKeys() {
   const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
     ['play', () => {
       const s = p();
-      if (!s.current()) return;
-      if (s.status === 'idle' || s.status === 'ended') s.togglePlay();
-      else if (s.status !== 'playing' && s.status !== 'buffering') engine.play();
+      if (s.current() && s.status !== 'playing' && s.status !== 'buffering') s.togglePlay();
     }],
     ['pause', () => engine.pause()],
     ['nexttrack', () => p().next(true)],

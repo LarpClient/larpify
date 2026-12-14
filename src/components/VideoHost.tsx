@@ -181,6 +181,7 @@ export function VideoHost() {
     ro?.observe(best.el);
     ro?.observe(document.body);
     window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('larpify:layout', schedule);
     // Only listen to scroll on actual scrollable ancestors of the slot (avoids forced reflows
     // when scrolling unrelated panes like Main while video is docked in Sidebar).
     const scrollParents: HTMLElement[] = [];
@@ -199,6 +200,7 @@ export function VideoHost() {
       window.clearTimeout(t2);
       ro?.disconnect();
       window.removeEventListener('resize', schedule);
+      window.removeEventListener('larpify:layout', schedule);
       for (const sp of scrollParents) sp.removeEventListener('scroll', schedule);
     };
   }, [slots]);

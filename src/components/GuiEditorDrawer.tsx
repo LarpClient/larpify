@@ -206,6 +206,7 @@ export function GuiEditorDrawer() {
       aria-label={t('gui.title')}
       className={cn(
         'glass fixed top-14 z-[80] flex max-h-[calc(100vh-8.5rem)] w-[364px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border)] shadow-[var(--shadow)]',
+        'max-md:inset-x-2 max-md:bottom-2 max-md:top-auto max-md:max-h-[48dvh] max-md:w-auto max-md:max-w-none',
         dockSide === 'right' ? 'right-4' : 'left-4',
       )}
     >

@@ -14,6 +14,7 @@ import { bulkTrackMenuItems, trackMenuItems } from './trackActions';
 import { useT } from '@/i18n';
 import { Equalizer } from './Equalizer';
 import { LikeHeart } from './LikeHeart';
+import { swipeAction, useSwipeRow } from '@/lib/useSwipeRow';
 
 export const TRACK_DRAG_MIME = 'application/x-larpify-tracks';
 const ROW_HEIGHT = 56;
@@ -84,6 +85,14 @@ export const TrackRow = memo(function TrackRow({
   useEffect(() => {
     if (showPlays) requestPlayCount(track);
   }, [showPlays, track]);
+  const swipe = useSwipeRow(
+    () => {
+      usePlayer.getState().addToQueue([track]);
+      useUi.getState().toast(t('track.addedQueue', { title: track.title }), 'info');
+    },
+    () => useUi.getState().openPlaylistPicker([track]),
+  );
+  const target = swipeAction(swipe.dx);
 
   return (
     <div
@@ -103,19 +112,36 @@ export const TrackRow = memo(function TrackRow({
         }
       }}
       onDoubleClick={onPlay}
+      {...swipe.handlers}
       onKeyDown={(e) => e.key === 'Enter' && onPlay()}
       onContextMenu={(e) => {
         if (onContextMenu) onContextMenu(e);
         else openMenuFromEvent(e, trackMenuItems(track, navigate, { onRemove }));
       }}
-      style={index < 18 ? ({ '--i': index } as React.CSSProperties) : undefined}
+      style={{
+        ...(index < 18 ? ({ '--i': index } as React.CSSProperties) : null),
+        ...(swipe.dx ? { transform: `translateX(${swipe.dx}px)`, animation: 'none', transition: 'none', contain: 'none', contentVisibility: 'visible' as const } : null),
+      }}
       className={cn(
         index < 18 && 'cozy-row',
-        'track-row group grid h-14 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] outline-none',
+        'track-row group relative grid h-14 pointer-coarse:touch-pan-y pointer-coarse:select-none items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] outline-none',
         selected && 'bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]',
         showAlbum || showPlays ? 'grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(0,4fr)_minmax(0,3fr)_auto]' : 'grid-cols-[2rem_minmax(0,1fr)_auto]',
       )}
     >
+      {/* What letting go will do, uncovered beside the row as it moves. */}
+      {swipe.dx !== 0 && (
+        <span
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full',
+            swipe.dx > 0 ? 'right-full mr-3' : 'left-full ml-3',
+            target ? 'bg-[var(--accent)] text-[var(--bg)]' : 'bg-[var(--surface-hover)] text-[var(--fg-muted)]',
+          )}
+        >
+          {swipe.dx > 0 ? <ListEnd className="h-5 w-5" /> : <ListPlus className="h-5 w-5" />}
+        </span>
+      )}
       <button
         aria-label={playing ? t('common.pause') : t('common.play')}
         onClick={(e) => { e.stopPropagation(); if (isCurrent) togglePlay(); else onPlay(); }}

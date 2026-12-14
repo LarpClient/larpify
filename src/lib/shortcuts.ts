@@ -4,7 +4,11 @@ import { useUi } from '@/stores/ui';
 
 /** Global keyboard shortcuts (ignored while typing in inputs). */
 export function registerShortcuts(): () => void {
+  // Whether focus was moved with the keyboard, not left behind by a click.
+  let byKeyboard = false;
+  const onPointer = () => { byKeyboard = false; };
   const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Tab' || e.key.startsWith('Arrow')) byKeyboard = true;
     // Ctrl/Cmd+K toggles the modal Command Palette everywhere, even while typing.
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
@@ -44,7 +48,11 @@ export function registerShortcuts(): () => void {
         useUi.getState().setShortcutsOpen(true);
         break;
       case ' ':
-        if (el?.tagName === 'BUTTON') return;
+        // A button reached with Tab keeps Space; one that was only clicked does not.
+        if (el?.tagName === 'BUTTON') {
+          if (byKeyboard) return;
+          el.blur();
+        }
         e.preventDefault();
         p.togglePlay();
         break;
@@ -76,7 +84,11 @@ export function registerShortcuts(): () => void {
     }
   };
   window.addEventListener('keydown', onKey);
-  return () => window.removeEventListener('keydown', onKey);
+  window.addEventListener('pointerdown', onPointer, true);
+  return () => {
+    window.removeEventListener('keydown', onKey);
+    window.removeEventListener('pointerdown', onPointer, true);
+  };
 }
 
 function letterShortcut(k: string) {

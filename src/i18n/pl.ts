@@ -589,6 +589,7 @@ export const pl: Record<MessageKey, string> = {
   'settings.normalization': 'Wyrównywanie głośności (Normalization)',
   'settings.normalizationHint': 'Wyrównuje poziom głośności między Spotify, YouTube, SoundCloud, Bandcamp i plikami lokalnymi.',
   'track.addedNext': 'Następny w kolejce: {title}',
+  'track.addedQueue': 'Dodano do kolejki: {title}',
   'sidebar.newFolder': 'Nowy folder playlist',
   'sidebar.folderPlaceholder': 'Nazwa folderu (np. Rap, Siłownia)…',
   'sidebar.moveToFolder': 'Przenieś do folderu: {name}',

@@ -99,7 +99,20 @@ export class SpotifyEngine implements PlaybackEngine {
           volume: this.muted ? 0 : this.volume / 100,
         });
 
+        // Without this a player that never connects leaves the song loading for good.
+        const giveUp = () => {
+          if (this.player) return;
+          window.clearTimeout(timer);
+          this.initPromise = null;
+          this.pending = null;
+          player.disconnect?.();
+          this.events?.onError({ code: 'unknown' });
+          reject(new Error('Spotify player did not connect'));
+        };
+        const timer = window.setTimeout(giveUp, 20_000);
+
         player.addListener('ready', ({ device_id }: { device_id: string }) => {
+          window.clearTimeout(timer);
           const reconnected = this.player !== null;
           this.player = player;
           this.deviceId = device_id;
@@ -130,18 +143,21 @@ export class SpotifyEngine implements PlaybackEngine {
         player.addListener('autoplay_failed', () => this.events?.onState('paused'));
 
         player.addListener('account_error', () => {
+          window.clearTimeout(timer);
           this.initPromise = null;
           this.events?.onError({ code: 'embed_blocked' });
           reject(new Error('Spotify Premium required'));
         });
 
         player.addListener('authentication_error', () => {
+          window.clearTimeout(timer);
           this.initPromise = null;
           this.events?.onError({ code: 'unknown' });
           reject(new Error('Spotify authentication error'));
         });
 
         player.addListener('initialization_error', () => {
+          window.clearTimeout(timer);
           this.initPromise = null;
           this.events?.onError({ code: 'html5' });
           reject(new Error('Spotify DRM/EME initialization error'));
@@ -149,7 +165,7 @@ export class SpotifyEngine implements PlaybackEngine {
 
         player.addListener('player_state_changed', (state: any) => this.handleState(state));
 
-        void player.connect();
+        void Promise.resolve(player.connect()).then((ok) => { if (ok === false) giveUp(); });
       });
     })();
     return this.initPromise;

@@ -382,6 +382,71 @@ export class RelayJamTransport implements JamTransport {
   }
 }
 
+/** Both relay servers at once, so two devices meet as long as they share either one. */
+export class DualRelayTransport implements JamTransport {
+  readonly mode = 'relay' as const;
+  private links = RELAY_ENDPOINTS.map((url) => new RelayJamTransport('larpify/jam/v1', [url]));
+  private up = new Set<RelayJamTransport>();
+  private seen = new Set<string>();
+  private retries: number[] = [];
+  private closed = false;
+
+  connect(
+    roomCode: string,
+    peerId: string,
+    onMessage: (env: JamWireEnvelope) => void,
+    onStatus: (status: JamTransportStatus) => void,
+  ): Promise<void> {
+    this.closed = false;
+    onStatus('connecting');
+    // Each message arrives once per server both ends share.
+    const receive = (env: JamWireEnvelope) => {
+      const key = JSON.stringify(env);
+      if (this.seen.has(key)) return;
+      this.seen.add(key);
+      if (this.seen.size > 500) this.seen.delete(this.seen.values().next().value!);
+      onMessage(env);
+    };
+    return new Promise((resolve, reject) => {
+      let failed = 0;
+      const open = (link: RelayJamTransport, first: boolean) => {
+        void link
+          .connect(roomCode, peerId, receive, (status) => {
+            if (status === 'connected') {
+              const wasDown = !this.up.size;
+              this.up.add(link);
+              if (wasDown) onStatus('connected');
+            } else if (status === 'reconnecting') {
+              this.up.delete(link);
+              if (!this.up.size) onStatus(status);
+            }
+          })
+          .then(resolve, (err) => {
+            if (first && ++failed === this.links.length) {
+              onStatus('error');
+              reject(err);
+            } else if (!this.closed) {
+              this.retries.push(window.setTimeout(() => open(link, false), 15_000));
+            }
+          });
+      };
+      this.links.forEach((link) => open(link, true));
+    });
+  }
+
+  send(env: JamWireEnvelope): void {
+    this.links.forEach((link) => link.send(env));
+  }
+
+  disconnect(): void {
+    this.closed = true;
+    this.retries.forEach((t) => window.clearTimeout(t));
+    this.retries = [];
+    this.up.clear();
+    this.links.forEach((link) => link.disconnect());
+  }
+}
+
 export function createJamTransport(): JamTransport {
-  return supabaseConfigured() ? new SupabaseJamTransport() : new RelayJamTransport();
+  return supabaseConfigured() ? new SupabaseJamTransport() : new DualRelayTransport();
 }

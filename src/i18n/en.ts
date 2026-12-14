@@ -587,6 +587,7 @@ export const en = {
   'settings.normalization': 'Volume normalization',
   'settings.normalizationHint': 'Levels playback volume across Spotify, YouTube, SoundCloud, Bandcamp and local FLAC tracks.',
   'track.addedNext': 'Playing next: {title}',
+  'track.addedQueue': 'Added to queue: {title}',
   'sidebar.newFolder': 'New playlist folder',
   'sidebar.folderPlaceholder': 'Folder name (e.g. Rap, Gym)…',
   'sidebar.moveToFolder': 'Move to folder: {name}',

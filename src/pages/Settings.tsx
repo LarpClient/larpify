@@ -452,7 +452,7 @@ export default function SettingsPage() {
             <Toggle checked={soundCloudOnly(s)} onChange={(v) => {
               s.set({ soundcloudBackground: v });
               const player = usePlayer.getState();
-              if (v && player.current() && (player.status === 'playing' || player.status === 'buffering')) player.jumpTo(player.index);
+              if (player.current() && (player.status === 'playing' || player.status === 'buffering')) player.reloadCurrent();
             }} label={t('settings.scBackground')} />
           </Row>
         )}

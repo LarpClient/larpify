@@ -141,7 +141,8 @@ function PlayerBarInner() {
         <ProgressBar className="max-w-2xl" />
       </div>
       <div ref={popRef} className="player-sec-tools relative flex items-center justify-end gap-0.5">
-        {showPlayerSpeed && (
+        {/* Spotify's player has no speed control. */}
+        {showPlayerSpeed && track?.source.kind !== 'spotify' && (
           <button
             type="button"
             aria-label={t('player.speed')}

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { originalTrack } from '@/lib/originalTrack';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Album, Artist, HistoryEntry, Playlist, Track } from '@/core/types';
 import { uid } from '@/lib/utils';
@@ -136,7 +137,8 @@ export const useLibrary = create<LibraryState>()(
         outbox: [],
 
         isLiked: (trackId) => !!get().likedIds[trackId],
-        toggleLike: (track) => {
+        toggleLike: (given) => {
+          const track = originalTrack(given);
           if (get().isLiked(track.id)) {
             const nextLiked = get().liked.filter((l) => l.track.id !== track.id);
             const nextIds = { ...get().likedIds };
@@ -149,7 +151,8 @@ export const useLibrary = create<LibraryState>()(
           op({ kind: 'like', track, at: now() });
           return true;
         },
-        setLikedMany: (tracks, liked) => {
+        setLikedMany: (given, liked) => {
+          const tracks = given.map(originalTrack);
           const ids = get().likedIds;
           const at = now();
           if (liked) {
@@ -201,7 +204,7 @@ export const useLibrary = create<LibraryState>()(
           return dupIndices.length;
         },
         createPlaylist: (name, tracks = [], extra = {}) => {
-          const p: Playlist = { id: uid(), name: name.trim() || 'Playlist', tracks, createdAt: now(), updatedAt: now(), ...extra };
+          const p: Playlist = { id: uid(), name: name.trim() || 'Playlist', tracks: tracks.map(originalTrack), createdAt: now(), updatedAt: now(), ...extra };
           set({ playlists: [p, ...get().playlists] });
           op({ kind: 'playlist_upsert', playlistId: p.id, at: now() });
           return p;
@@ -282,7 +285,7 @@ export const useLibrary = create<LibraryState>()(
           let added = 0;
           touch(id, (p) => {
             const existing = new Set(p.tracks.map((t) => t.id));
-            const fresh = tracks.filter((t) => !existing.has(t.id));
+            const fresh = tracks.map(originalTrack).filter((t) => !existing.has(t.id));
             added = fresh.length;
             return { ...p, tracks: [...p.tracks, ...fresh] };
           });
@@ -292,7 +295,7 @@ export const useLibrary = create<LibraryState>()(
           touch(id, (p) => {
             const t = p.tracks.slice();
             const pos = Math.max(0, Math.min(index, t.length));
-            t.splice(pos, 0, track);
+            t.splice(pos, 0, originalTrack(track));
             return { ...p, tracks: t };
           }),
         removeFromPlaylist: (id, index) => touch(id, (p) => ({ ...p, tracks: p.tracks.filter((_, i) => i !== index) })),
@@ -328,7 +331,8 @@ export const useLibrary = create<LibraryState>()(
           op({ kind: 'artist_follow', artist, at: now() });
           return true;
         },
-        addHistory: (track, msPlayed) => {
+        addHistory: (given, msPlayed) => {
+          const track = originalTrack(given);
           const entry: HistoryEntry = { id: uid(), track, playedAt: now(), msPlayed: Math.round(msPlayed) };
           set({ history: [entry, ...get().history].slice(0, HISTORY_LIMIT) });
           op({ kind: 'history', entry });
