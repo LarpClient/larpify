@@ -94,7 +94,13 @@ export class YouTubeEngine implements PlaybackEngine {
     for (const delay of [150, 500, 1200]) {
       const id = window.setTimeout(() => {
         if (gen !== this.generation || !this.ready || !this.wantsPlay || !document.hidden) return;
-        try { this.player?.playVideo?.(); } catch { /* ignore */ }
+        try {
+          if (!this.muted) {
+            this.player?.unMute?.();
+            this.player?.setVolume?.(this.volume);
+          }
+          this.player?.playVideo?.();
+        } catch { /* ignore */ }
       }, delay);
       this.bgTimers.push(id);
     }

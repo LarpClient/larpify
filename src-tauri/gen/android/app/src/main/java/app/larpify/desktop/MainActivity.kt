@@ -130,21 +130,35 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  private fun keepWebViewActive() {
+    val wv = webView ?: return
+    wv.onResume()
+    wv.resumeTimers()
+    // Keep Chromium WebView in VISIBLE window state so YouTube <video> audio is not muted/suspended in background.
+    wv.dispatchWindowVisibilityChanged(View.VISIBLE)
+    wv.post {
+      if (keepPlaying) {
+        wv.onResume()
+        wv.resumeTimers()
+        wv.dispatchWindowVisibilityChanged(View.VISIBLE)
+      }
+    }
+  }
+
   override fun onPause() {
     super.onPause()
     // Same idea as "close to tray" on desktop: keep audio going in the background for all sources.
-    if (keepPlaying) {
-      webView?.onResume()
-      webView?.resumeTimers()
-    }
+    if (keepPlaying) keepWebViewActive()
   }
 
   override fun onStop() {
     super.onStop()
-    if (keepPlaying) {
-      webView?.onResume()
-      webView?.resumeTimers()
-    }
+    if (keepPlaying) keepWebViewActive()
+  }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (!hasFocus && keepPlaying) keepWebViewActive()
   }
 
   override fun onDestroy() {

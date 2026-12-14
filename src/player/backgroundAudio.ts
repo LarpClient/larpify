@@ -1,4 +1,4 @@
-import { isIos, isMobileApp } from '@/lib/platform';
+import { isIos } from '@/lib/platform';
 
 /**
  * Tiny valid 1-sample silent PCM WAV (44 bytes).
@@ -36,11 +36,13 @@ function activateNativeSession(): void {
 }
 
 /**
- * Keeps the mobile WebView and native audio session alive while playback is active
+ * Keeps the iOS WKWebView and native AVAudioSession alive while playback is active
  * (including `loading` / `buffering` between tracks) for every music source.
+ * Android uses MediaService (foreground service + WakeLock) natively and does not
+ * need a second silent `<audio>` element that could contend for WebView audio focus.
  */
 export function syncBackgroundAudio(active: boolean): void {
-  if (!isMobileApp()) return;
+  if (!isIos()) return;
   if (active) {
     if (stopTimer !== null) {
       window.clearTimeout(stopTimer);
