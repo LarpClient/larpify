@@ -75,9 +75,27 @@ export class SpotifyEngine implements PlaybackEngine {
   /** Where the song was when the connection to Spotify dropped. */
   private droppedAtMs = 0;
   private recoveredAt = -Infinity;
+  private visListening = false;
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
     this.events = events;
+    if (!this.visListening && typeof document !== 'undefined') {
+      this.visListening = true;
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden || !this.wantsPlay || !this.ready || !this.player) return;
+        // Mobile WebViews may briefly pause EME audio when backgrounding; resume if still wanted.
+        window.setTimeout(async () => {
+          if (!document.hidden || !this.wantsPlay || !this.ready || !this.player) return;
+          try {
+            const st = await this.player.getCurrentState?.();
+            if (st?.paused && this.wantsPlay) {
+              await this.player.activateElement?.();
+              await this.player.resume?.();
+            }
+          } catch { /* ignore */ }
+        }, 300);
+      });
+    }
   }
 
   private ensureInit(): Promise<void> {
@@ -507,6 +525,7 @@ export class SpotifyEngine implements PlaybackEngine {
       return;
     }
     this.wantsPlay = true;
+    void this.player?.activateElement?.();
     if (this.lastTrackUri && this.paused && (this.lastPosMs === 0 || this.detached)) {
       void this.startUri(this.lastTrackUri, true, this.lastPosMs / 1000);
     } else {

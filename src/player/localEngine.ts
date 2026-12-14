@@ -138,6 +138,7 @@ export class LocalAudioEngine implements PlaybackEngine {
   private pendingStartSec = 0;
   private loadSeq = 0;
   private blobUrl: string | null = null;
+  private wantsPlay = false;
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
     this.events = events;
@@ -147,9 +148,19 @@ export class LocalAudioEngine implements PlaybackEngine {
     }
     const audio = new Audio();
     audio.preload = 'metadata';
+    audio.setAttribute('playsinline', '');
+    audio.setAttribute('webkit-playsinline', '');
     audio.volume = Math.max(0, Math.min(1, this.volume / 100));
     audio.muted = this.muted;
     audio.playbackRate = this.rate;
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.wantsPlay && this.audio && this.audio.paused && !this.audio.ended && this.audio.src) {
+          void this.audio.play().catch(() => {});
+        }
+      });
+    }
 
     audio.addEventListener('loadedmetadata', () => {
       if (this.pendingStartSec > 0 && Number.isFinite(audio.duration) && this.pendingStartSec < audio.duration) {
@@ -164,7 +175,10 @@ export class LocalAudioEngine implements PlaybackEngine {
       if (!audio.ended) this.events?.onState('paused');
     });
     audio.addEventListener('waiting', () => this.events?.onState('buffering'));
-    audio.addEventListener('ended', () => this.events?.onState('ended'));
+    audio.addEventListener('ended', () => {
+      this.wantsPlay = false;
+      this.events?.onState('ended');
+    });
     audio.addEventListener('error', () => {
       this.events?.onError({ code: 'html5', raw: audio.error?.code });
     });
@@ -176,6 +190,7 @@ export class LocalAudioEngine implements PlaybackEngine {
   load(source: PlaybackSource, opts: { autoplay: boolean; startSec?: number }): void {
     if (source.kind !== 'local') return;
     if (!this.audio) return;
+    this.wantsPlay = opts.autoplay;
     const seq = ++this.loadSeq;
     const startLoad = (url: string) => {
       if (!this.audio || seq !== this.loadSeq) return;
@@ -233,18 +248,21 @@ export class LocalAudioEngine implements PlaybackEngine {
 
   play(): void {
     if (!this.audio) return;
+    this.wantsPlay = true;
     void this.audio.play().catch(() => {
       this.events?.onState('paused');
     });
   }
 
   pause(): void {
+    this.wantsPlay = false;
     this.audio?.pause();
   }
 
   /** Releases the decoded audio buffer when switching away to another engine. */
   release(): void {
     this.loadSeq += 1;
+    this.wantsPlay = false;
     if (!this.audio) return;
     this.audio.pause();
     this.audio.removeAttribute('src');

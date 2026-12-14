@@ -83,31 +83,24 @@ describe('phone set to SoundCloud only', () => {
   });
 });
 
-describe('SoundCloud only until the switch is touched', () => {
+describe('SoundCloud only is opt-in (all sources play in background)', () => {
   beforeEach(() => {
     localStorage.clear();
     useSettings.setState({ soundcloudBackground: null, youtubePremium: false, provider: 'ytmusic' });
   });
-  const signIn = () => localStorage.setItem('larpify.spotify.sdk.auth', JSON.stringify({ accessToken: 't', exp: Date.now() + 3_600_000, clientId: 'c' }));
 
-  it('is on without any Premium and off with YouTube Premium', () => {
-    expect(soundCloudOnly()).toBe(true);
+  it('is off by default regardless of Premium status so every source plays directly in the background', () => {
+    expect(soundCloudOnly()).toBe(false);
     useSettings.setState({ youtubePremium: true });
     expect(soundCloudOnly()).toBe(false);
-  });
-
-  it('is off while playing from Spotify, until Spotify asks for Premium', () => {
-    signIn();
-    useSettings.setState({ provider: 'spotify' });
-    expect(soundCloudOnly()).toBe(false);
     rememberNoSpotifyPremium();
-    expect(soundCloudOnly()).toBe(true);
+    expect(soundCloudOnly()).toBe(false);
   });
 
-  it('keeps the choice once made', () => {
+  it('respects explicit user toggle', () => {
+    useSettings.setState({ soundcloudBackground: true });
+    expect(soundCloudOnly()).toBe(true);
     useSettings.setState({ soundcloudBackground: false });
     expect(soundCloudOnly()).toBe(false);
-    useSettings.setState({ soundcloudBackground: true, youtubePremium: true });
-    expect(soundCloudOnly()).toBe(true);
   });
 });

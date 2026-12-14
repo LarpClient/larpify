@@ -112,6 +112,8 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     this.webView = webView
+    // Allow background track transitions and resume across all engines without a foreground tap.
+    webView.settings.mediaPlaybackRequiresUserGesture = false
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
     WebViewCompat.addWebMessageListener(
       webView, "LarpifyNative", setOf("http://tauri.localhost", "https://tauri.localhost")
@@ -130,9 +132,19 @@ class MainActivity : TauriActivity() {
 
   override fun onPause() {
     super.onPause()
-    // Same idea as "close to tray" on desktop: keep audio going in the background.
-    // YouTube is excluded, its embedded player must stay visible.
-    if (keepPlaying) webView?.onResume()
+    // Same idea as "close to tray" on desktop: keep audio going in the background for all sources.
+    if (keepPlaying) {
+      webView?.onResume()
+      webView?.resumeTimers()
+    }
+  }
+
+  override fun onStop() {
+    super.onStop()
+    if (keepPlaying) {
+      webView?.onResume()
+      webView?.resumeTimers()
+    }
   }
 
   override fun onDestroy() {
@@ -220,7 +232,7 @@ class MainActivity : TauriActivity() {
 
   private fun updateMedia(args: JSONObject) {
     val status = args.optString("status", "stopped")
-    keepPlaying = status == "playing" && args.optString("kind") != "youtube"
+    keepPlaying = status == "playing"
     val intent = Intent(this, MediaService::class.java)
     if (status == "stopped") {
       stopService(intent)

@@ -20,11 +20,26 @@
     const send = (type, data) => parent.postMessage({ larpify: type, data }, '*');
     const COMMANDS = ['playVideo', 'pauseVideo', 'seekTo', 'loadVideoById', 'cueVideoById', 'setVolume', 'mute', 'unMute', 'setPlaybackRate'];
     let player = null;
+    let wantsPlay = false;
+    let bgRetries = 0;
 
     addEventListener('message', (e) => {
       const m = e.data;
       if (e.source !== parent || !player || !m || m.larpify !== 'cmd' || !COMMANDS.includes(m.name)) return;
+      if (m.name === 'playVideo' || m.name === 'loadVideoById') { wantsPlay = true; bgRetries = 0; }
+      else if (m.name === 'pauseVideo' || m.name === 'cueVideoById') { wantsPlay = false; }
       player[m.name](...(m.args || []));
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden || !wantsPlay || !player) { bgRetries = 0; return; }
+      for (const delay of [150, 500, 1200]) {
+        setTimeout(() => {
+          if (document.hidden && wantsPlay && player) {
+            try { player.playVideo(); } catch {}
+          }
+        }, delay);
+      }
     });
 
     window.onYouTubeIframeAPIReady = () => {
@@ -39,7 +54,16 @@
             send('ready');
             setInterval(() => send('time', { time: player.getCurrentTime() || 0, duration: player.getDuration() || 0 }), 500);
           },
-          onStateChange: (e) => send('state', e.data),
+          onStateChange: (e) => {
+            if (e.data === 1) bgRetries = 0;
+            else if (e.data === 0) wantsPlay = false;
+            else if (e.data === 2 && document.hidden && wantsPlay && bgRetries < 4) {
+              bgRetries++;
+              setTimeout(() => { if (document.hidden && wantsPlay && player) { try { player.playVideo(); } catch {} } }, 120);
+              return;
+            }
+            send('state', e.data);
+          },
           onError: (e) => send('error', e.data),
         },
       });

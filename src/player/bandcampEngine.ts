@@ -17,6 +17,9 @@ export class BandcampEngine implements PlaybackEngine {
   private rate = 1;
   private pendingStartSec = 0;
   private loadSeq = 0;
+  private wantsPlay = false;
+  private lastSource: { pageUrl: string; trackId?: string } | null = null;
+  private recoveredAt = -Infinity;
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
     this.events = events;
@@ -26,9 +29,19 @@ export class BandcampEngine implements PlaybackEngine {
     }
     const audio = new Audio();
     audio.preload = 'metadata';
+    audio.setAttribute('playsinline', '');
+    audio.setAttribute('webkit-playsinline', '');
     audio.volume = Math.max(0, Math.min(1, this.volume / 100));
     audio.muted = this.muted;
     audio.playbackRate = this.rate;
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.wantsPlay && this.audio && this.audio.paused && !this.audio.ended && this.audio.src) {
+          void this.audio.play().catch(() => {});
+        }
+      });
+    }
 
     audio.addEventListener('loadedmetadata', () => {
       if (this.pendingStartSec > 0 && Number.isFinite(audio.duration) && this.pendingStartSec < audio.duration) {
@@ -43,9 +56,17 @@ export class BandcampEngine implements PlaybackEngine {
       if (!audio.ended) this.events?.onState('paused');
     });
     audio.addEventListener('waiting', () => this.events?.onState('buffering'));
-    audio.addEventListener('ended', () => this.events?.onState('ended'));
+    audio.addEventListener('ended', () => {
+      this.wantsPlay = false;
+      this.events?.onState('ended');
+    });
     audio.addEventListener('error', () => {
       if (!audio.src) return;
+      if (this.lastSource && performance.now() - this.recoveredAt > 30_000) {
+        this.recoveredAt = performance.now();
+        this.load({ kind: 'bandcamp', ...this.lastSource }, { autoplay: this.wantsPlay, startSec: this.currentTime() });
+        return;
+      }
       this.events?.onError({ code: 'html5', raw: audio.error?.code });
     });
 
@@ -55,6 +76,8 @@ export class BandcampEngine implements PlaybackEngine {
 
   release(): void {
     this.loadSeq++;
+    this.wantsPlay = false;
+    this.lastSource = null;
     if (this.audio) {
       this.audio.pause();
       this.audio.removeAttribute('src');
@@ -71,6 +94,8 @@ export class BandcampEngine implements PlaybackEngine {
     }
 
     const seq = ++this.loadSeq;
+    this.wantsPlay = opts.autoplay;
+    this.lastSource = { pageUrl: source.pageUrl, trackId: source.trackId };
     this.audio.pause();
     this.pendingStartSec = Math.max(0, opts.startSec ?? 0);
     this.events?.onState(opts.autoplay ? 'loading' : 'paused');
@@ -98,10 +123,12 @@ export class BandcampEngine implements PlaybackEngine {
 
   play(): void {
     if (!this.audio) return;
+    this.wantsPlay = true;
     void this.audio.play().catch(() => this.events?.onState('paused'));
   }
 
   pause(): void {
+    this.wantsPlay = false;
     this.audio?.pause();
   }
 

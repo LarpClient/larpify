@@ -32,9 +32,19 @@ export class SoundCloudEngine implements PlaybackEngine {
     }
     const audio = new Audio();
     audio.preload = 'metadata';
+    audio.setAttribute('playsinline', '');
+    audio.setAttribute('webkit-playsinline', '');
     audio.volume = Math.max(0, Math.min(1, this.volume / 100));
     audio.muted = this.muted;
     audio.playbackRate = this.rate;
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.wantsPlay && this.audio && this.audio.paused && !this.audio.ended && this.audio.src) {
+          void this.audio.play().catch(() => {});
+        }
+      });
+    }
 
     audio.addEventListener('loadedmetadata', () => {
       if (this.pendingStartSec > 0 && Number.isFinite(audio.duration) && this.pendingStartSec < audio.duration) {

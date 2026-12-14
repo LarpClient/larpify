@@ -13,6 +13,7 @@ import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
 import { findOnSoundCloud } from './soundcloudBackground';
 import { originalTrack } from '@/lib/originalTrack';
 import { rememberNoSpotifyPremium, soundCloudOnly } from './soundcloudOnly';
+import { syncBackgroundAudio } from './backgroundAudio';
 import { isMobileApp } from '@/lib/platform';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { getProvider } from '@/providers/registry';
@@ -529,7 +530,11 @@ export const usePlayer = create<PlayerState>()(
         },
         _onEngineState: (status) => {
           set({ status });
-          if ('mediaSession' in navigator) navigator.mediaSession.playbackState = status === 'playing' ? 'playing' : 'paused';
+          const activeOnMobile = isMobileApp() && (status === 'playing' || status === 'loading' || status === 'buffering');
+          syncBackgroundAudio(activeOnMobile);
+          if ('mediaSession' in navigator) {
+            navigator.mediaSession.playbackState = status === 'playing' || activeOnMobile ? 'playing' : 'paused';
+          }
           if (status === 'playing') {
             consecutiveErrors = 0;
             clearAutoSkip();
@@ -805,6 +810,9 @@ export function startClock(): () => void {
 
   const unsub = usePlayer.subscribe((s, prev) => {
     if (s.status !== prev.status || s.sleepTimer !== prev.sleepTimer) {
+      if (s.status !== prev.status) {
+        syncBackgroundAudio(s.status === 'playing' || s.status === 'loading' || s.status === 'buffering');
+      }
       if (s.status === 'playing' && prev.status !== 'playing') {
         lastMediaSync = 0;
         lastTick = performance.now();

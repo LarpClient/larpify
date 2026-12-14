@@ -904,7 +904,7 @@ fn allow_background_audio() {
         static AVAudioSessionCategoryPlayback: &'static NSString;
     }
 
-    // SAFETY: documented AVAudioSession calls, made once from the main thread.
+    // SAFETY: documented AVAudioSession calls, made on the main thread.
     unsafe {
         let session: *mut AnyObject = msg_send![class!(AVAudioSession), sharedInstance];
         let ok: bool = msg_send![session, setCategory: AVAudioSessionCategoryPlayback, error: std::ptr::null_mut::<*mut AnyObject>()];
@@ -912,6 +912,20 @@ fn allow_background_audio() {
             log::warn!("could not set the playback audio session category");
         }
         let _: bool = msg_send![session, setActive: true, error: std::ptr::null_mut::<*mut AnyObject>()];
+    }
+}
+
+/// Re-activates the iOS playback audio session when playback starts or resumes
+/// (for example after a phone call, Siri, or another app interrupted audio).
+#[tauri::command]
+fn activate_background_audio(app: AppHandle) {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = app.run_on_main_thread(allow_background_audio);
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = app;
     }
 }
 
@@ -934,6 +948,7 @@ pub fn run() {
             set_global_hotkey,
             set_multitap_hotkey,
             brand_audio_session,
+            activate_background_audio,
             set_smtc_state,
             get_autostart,
             set_autostart,
