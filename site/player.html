@@ -21,24 +21,36 @@
     const COMMANDS = ['playVideo', 'pauseVideo', 'seekTo', 'loadVideoById', 'cueVideoById', 'setVolume', 'mute', 'unMute', 'setPlaybackRate'];
     let player = null;
     let wantsPlay = false;
+    let wantsMuted = false;
+    let lastVolume = 80;
     let bgRetries = 0;
+
+    const resumeInBackground = () => {
+      if (!document.hidden || !wantsPlay || !player) return;
+      try {
+        if (!wantsMuted) {
+          player.unMute();
+          player.setVolume(lastVolume);
+        }
+        player.playVideo();
+      } catch {}
+    };
 
     addEventListener('message', (e) => {
       const m = e.data;
       if (e.source !== parent || !player || !m || m.larpify !== 'cmd' || !COMMANDS.includes(m.name)) return;
       if (m.name === 'playVideo' || m.name === 'loadVideoById') { wantsPlay = true; bgRetries = 0; }
       else if (m.name === 'pauseVideo' || m.name === 'cueVideoById') { wantsPlay = false; }
+      else if (m.name === 'mute') { wantsMuted = true; }
+      else if (m.name === 'unMute') { wantsMuted = false; }
+      else if (m.name === 'setVolume' && m.args && m.args.length) { lastVolume = Number(m.args[0]) || 80; }
       player[m.name](...(m.args || []));
     });
 
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden || !wantsPlay || !player) { bgRetries = 0; return; }
       for (const delay of [150, 500, 1200]) {
-        setTimeout(() => {
-          if (document.hidden && wantsPlay && player) {
-            try { player.playVideo(); } catch {}
-          }
-        }, delay);
+        setTimeout(resumeInBackground, delay);
       }
     });
 
@@ -59,7 +71,7 @@
             else if (e.data === 0) wantsPlay = false;
             else if (e.data === 2 && document.hidden && wantsPlay && bgRetries < 4) {
               bgRetries++;
-              setTimeout(() => { if (document.hidden && wantsPlay && player) { try { player.playVideo(); } catch {} } }, 120);
+              setTimeout(resumeInBackground, 120);
               return;
             }
             send('state', e.data);
