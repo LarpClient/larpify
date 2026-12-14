@@ -174,6 +174,135 @@ async fn yt_fetch(req: YtRequest) -> Result<YtResponse, String> {
     Ok(YtResponse { status, headers, body })
 }
 
+#[tauri::command]
+async fn yt_audio_stream(video_id: String) -> Result<String, String> {
+    if video_id.len() < 6
+        || video_id.len() > 20
+        || !video_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err("invalid video id".into());
+    }
+
+    let clients: [(&str, serde_json::Value); 2] = [
+        (
+            "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            serde_json::json!({
+                "clientName": "IOS",
+                "clientVersion": "20.10.4",
+                "deviceMake": "Apple",
+                "deviceModel": "iPhone16,2",
+                "osName": "iPhone",
+                "osVersion": "18.3.2.22D82",
+                "hl": "en",
+                "gl": "US"
+            }),
+        ),
+        (
+            "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            serde_json::json!({
+                "clientName": "ANDROID_VR",
+                "clientVersion": "1.60.19",
+                "deviceMake": "Oculus",
+                "deviceModel": "Quest 3",
+                "osName": "Android",
+                "osVersion": "12L",
+                "androidSdkVersion": 32,
+                "hl": "en",
+                "gl": "US"
+            }),
+        ),
+    ];
+
+    let mut last_err = String::from("no audio stream available");
+    for (ua, client_ctx) in clients {
+        let body = serde_json::json!({
+            "videoId": video_id,
+            "context": { "client": client_ctx },
+            "contentCheckOk": true,
+            "racyCheckOk": true,
+        });
+        let res = match CLIENT
+            .post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+            .header("User-Agent", ua)
+            .header("Content-Type", "application/json")
+            .body(body.to_string())
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                last_err = format!("player request failed: {e}");
+                continue;
+            }
+        };
+        let text = match res.text().await {
+            Ok(t) => t,
+            Err(e) => {
+                last_err = format!("player read failed: {e}");
+                continue;
+            }
+        };
+        let json: serde_json::Value = match serde_json::from_str(&text) {
+            Ok(v) => v,
+            Err(e) => {
+                last_err = format!("invalid player json: {e}");
+                continue;
+            }
+        };
+
+        let formats = json
+            .pointer("/streamingData/adaptiveFormats")
+            .and_then(|v| v.as_array());
+
+        if let Some(arr) = formats {
+            // Prefer AAC audio/mp4 (plays natively in both iOS WKWebView and Android WebView `<audio>`).
+            let best_mp4 = arr
+                .iter()
+                .filter(|f| {
+                    f.get("mimeType")
+                        .and_then(|m| m.as_str())
+                        .is_some_and(|m| m.starts_with("audio/mp4"))
+                        && f.get("url").and_then(|u| u.as_str()).is_some()
+                })
+                .max_by_key(|f| f.get("bitrate").and_then(|b| b.as_u64()).unwrap_or(0));
+
+            if let Some(url) = best_mp4.and_then(|f| f.get("url")).and_then(|u| u.as_str()) {
+                return Ok(url.to_string());
+            }
+
+            let best_any = arr
+                .iter()
+                .filter(|f| {
+                    f.get("mimeType")
+                        .and_then(|m| m.as_str())
+                        .is_some_and(|m| m.starts_with("audio/"))
+                        && f.get("url").and_then(|u| u.as_str()).is_some()
+                })
+                .max_by_key(|f| f.get("bitrate").and_then(|b| b.as_u64()).unwrap_or(0));
+
+            if let Some(url) = best_any.and_then(|f| f.get("url")).and_then(|u| u.as_str()) {
+                return Ok(url.to_string());
+            }
+        }
+
+        if let Some(hls) = json
+            .pointer("/streamingData/hlsManifestUrl")
+            .and_then(|u| u.as_str())
+        {
+            return Ok(hls.to_string());
+        }
+
+        if let Some(reason) = json
+            .pointer("/playabilityStatus/reason")
+            .and_then(|r| r.as_str())
+        {
+            last_err = reason.to_string();
+        }
+    }
+
+    Err(last_err)
+}
+
 /// When true, closing the main window hides it to the tray instead of quitting.
 static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(false);
 
@@ -942,6 +1071,7 @@ pub fn run() {
     let builder = builder
         .invoke_handler(tauri::generate_handler![
             yt_fetch,
+            yt_audio_stream,
             set_close_to_tray,
             set_tray_tooltip,
             set_global_shortcuts,

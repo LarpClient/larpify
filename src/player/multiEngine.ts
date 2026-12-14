@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { PlaybackSource } from '@/core/types';
+import { isMobileApp } from '@/lib/platform';
 import type { EngineEvents, PlaybackEngine } from './engine';
 import { YouTubeEngine } from './youtubeEngine';
 import { SpotifyEngine } from './spotifyEngine';
@@ -129,9 +130,10 @@ export class MultiEngine implements PlaybackEngine {
       this.bc.setPlaybackRate(this.rate);
       this.bc.load(source, opts);
     } else {
-      if (!this.ytMounted && this.container && this.events) {
+      const ytTarget = this.container ?? (isMobileApp() ? document.body : null);
+      if (!this.ytMounted && ytTarget && this.events) {
         this.ytMounted = true;
-        void this.yt.mount(this.container, this.wrapEvents('youtube'));
+        void this.yt.mount(ytTarget, this.wrapEvents('youtube'));
       }
       this.yt.setVolume(this.volume);
       this.yt.setMuted(this.muted);

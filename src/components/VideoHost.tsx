@@ -7,7 +7,7 @@ import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { useSettings } from '@/stores/settings';
 import { useT } from '@/i18n';
 import { cn, uid } from '@/lib/utils';
-import { isDesktop } from '@/lib/platform';
+import { isDesktop, isMobileApp } from '@/lib/platform';
 
 /**
  * The YouTube iframe must never be destroyed while music plays (that would
@@ -53,10 +53,11 @@ export function VideoHost() {
   const isIdle = usePlayer((s) => s.status === 'idle');
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
   const loadedKind = useLoadedEngine((s) => s.kind);
-  // Don't spawn YouTube iframe on idle startup if the user switched their provider to Spotify.
-  const shouldMountYt = hasTrack && !(isSpotifyProvider && isIdle && !isPinnedYt);
+  // On mobile (iOS & Android), YouTube plays through native HTML5 <audio> for true background playback,
+  // so no YouTube video iframe needs to be mounted or shown.
+  const shouldMountYt = !isMobileApp() && hasTrack && !(isSpotifyProvider && isIdle && !isPinnedYt);
   // Only show the card while the YouTube engine is the one actually playing.
-  const ytVisible = hasTrack && (loadedKind ? loadedKind === 'youtube' : (isPinnedYt || !(isSpotifyProvider && isSpotifySignedIn())));
+  const ytVisible = !isMobileApp() && hasTrack && (loadedKind ? loadedKind === 'youtube' : (isPinnedYt || !(isSpotifyProvider && isSpotifySignedIn())));
   const [floating, setFloating] = useState(true);
   // Floating card position (free drag). null = default spot above the player bar.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {

@@ -1,15 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { invoke } from '@tauri-apps/api/core';
 import type { PlaybackSource } from '@/core/types';
-import { isIos, isLinux } from '@/lib/platform';
+import { isIos, isLinux, isMobileApp } from '@/lib/platform';
 import { ProxyPlayer } from './youtubeProxy';
 import { useSettings } from '@/stores/settings';
 import type { EngineEvents, EngineError, PlaybackEngine } from './engine';
 
 /**
- * Official YouTube IFrame Player API engine.
- * - The player stays visible (≥200×200 px, YouTube Developer Policies).
- * - Ads, branding and YouTube's own controls are never removed or blocked.
- * - No access to the raw audio — playback happens inside YouTube's iframe.
+ * YouTube playback engine:
+ * - On desktop: Official YouTube IFrame Player API (visible ≥200×200 px).
+ * - On mobile (iOS & Android): Native HTML5 `<audio>` streaming direct AAC (`audio/mp4`)
+ *   resolved on-device via Rust (`yt_audio_stream`), because iOS WKWebView forcibly
+ *   pauses/mutes `<video>` iframes as soon as the app enters the background.
  */
 declare global {
   interface Window {
@@ -43,6 +45,9 @@ function loadApi(): Promise<any> {
 export class YouTubeEngine implements PlaybackEngine {
   readonly kind = 'youtube' as const;
   private player: any = null;
+  private audio: HTMLAudioElement | null = null;
+  private audioMode = false;
+  private events: EngineEvents | null = null;
   private ready = false;
   private pending: { source: PlaybackSource; autoplay: boolean; startSec?: number } | null = null;
   private volume = 80;
@@ -52,6 +57,10 @@ export class YouTubeEngine implements PlaybackEngine {
   private container: HTMLElement | null = null;
   /** Bumped by destroy(), so a player still being created knows it is obsolete. */
   private generation = 0;
+  private loadSeq = 0;
+  private pendingStartSec = 0;
+  private currentVideoId = '';
+  private recoveredAt = -Infinity;
   /** Whether playback should stay running if the OS/WebView auto-pauses on backgrounding. */
   private wantsPlay = false;
   private bgResumeAttempts = 0;
@@ -61,22 +70,31 @@ export class YouTubeEngine implements PlaybackEngine {
   /** Idempotent: React StrictMode may call this twice. */
   mount(container: HTMLElement, events: EngineEvents): Promise<void> {
     this.container = container;
+    this.events = events;
     if (!this.mountPromise) this.mountPromise = this.doMount(container, events);
     return this.mountPromise;
   }
 
-  /** Tears down the YouTube iframe completely so its WebView2 subframe process exits. */
+  /** Tears down the YouTube iframe or releases the mobile audio element. */
   destroy(): void {
     this.generation++;
+    this.loadSeq++;
     this.wantsPlay = false;
     this.clearBgTimers();
     if (this.visHandler) {
       document.removeEventListener('visibilitychange', this.visHandler);
       this.visHandler = null;
     }
+    if (this.audio) {
+      this.audio.pause();
+      this.audio.removeAttribute('src');
+      this.audio.load();
+      this.audio = null;
+    }
     try { this.player?.destroy?.(); } catch { /* ignore */ }
-    if (this.container) this.container.innerHTML = '';
+    if (this.container && !this.audioMode) this.container.innerHTML = '';
     this.player = null;
+    this.audioMode = false;
     this.ready = false;
     this.mountPromise = null;
     this.pending = null;
@@ -94,6 +112,12 @@ export class YouTubeEngine implements PlaybackEngine {
     for (const delay of [150, 500, 1200]) {
       const id = window.setTimeout(() => {
         if (gen !== this.generation || !this.ready || !this.wantsPlay || !document.hidden) return;
+        if (this.audioMode && this.audio) {
+          if (this.audio.paused && !this.audio.ended && this.audio.src) {
+            void this.audio.play().catch(() => {});
+          }
+          return;
+        }
         try {
           if (!this.muted) {
             this.player?.unMute?.();
@@ -109,6 +133,71 @@ export class YouTubeEngine implements PlaybackEngine {
   private async doMount(container: HTMLElement, events: EngineEvents): Promise<void> {
     const generation = this.generation;
     const stale = () => generation !== this.generation;
+
+    if (isMobileApp()) {
+      this.audioMode = true;
+      const audio = new Audio();
+      audio.preload = 'metadata';
+      audio.setAttribute('playsinline', '');
+      audio.setAttribute('webkit-playsinline', '');
+      audio.volume = Math.max(0, Math.min(1, this.volume / 100));
+      audio.muted = this.muted;
+      audio.playbackRate = this.playbackRate;
+
+      audio.addEventListener('loadedmetadata', () => {
+        if (this.pendingStartSec > 0 && Number.isFinite(audio.duration) && this.pendingStartSec < audio.duration) {
+          try { audio.currentTime = this.pendingStartSec; } catch { /* ignore */ }
+        }
+        this.pendingStartSec = 0;
+      });
+      audio.addEventListener('playing', () => {
+        if (!stale()) events.onState('playing');
+      });
+      audio.addEventListener('pause', () => {
+        if (!stale() && !audio.ended) events.onState('paused');
+      });
+      audio.addEventListener('waiting', () => {
+        if (!stale()) events.onState('buffering');
+      });
+      audio.addEventListener('ended', () => {
+        if (stale()) return;
+        this.wantsPlay = false;
+        events.onState('ended');
+      });
+      audio.addEventListener('error', () => {
+        if (stale() || !audio.src) return;
+        // Signed googlevideo URLs expire after long pauses: refresh once before reporting error.
+        if (this.currentVideoId && performance.now() - this.recoveredAt > 30_000) {
+          this.recoveredAt = performance.now();
+          this.load(
+            { kind: 'youtube', videoId: this.currentVideoId },
+            { autoplay: this.wantsPlay, startSec: this.currentTime() },
+          );
+          return;
+        }
+        events.onError({ code: 'html5', raw: audio.error?.code });
+      });
+
+      if (!this.visHandler && typeof document !== 'undefined') {
+        this.visHandler = () => {
+          if (document.hidden && this.wantsPlay && this.audio && this.audio.paused && !this.audio.ended && this.audio.src) {
+            void this.audio.play().catch(() => {});
+          }
+        };
+        document.addEventListener('visibilitychange', this.visHandler);
+      }
+
+      this.audio = audio;
+      this.ready = true;
+      events.onReady();
+      if (this.pending) {
+        const p = this.pending;
+        this.pending = null;
+        this.load(p.source, p);
+      }
+      return;
+    }
+
     // YouTube rejects embeds from tauri://localhost (iOS and Linux), so those use the hosted player.
     const YT = isIos() || isLinux() ? { Player: ProxyPlayer } : await loadApi();
     if (stale()) return;
@@ -206,6 +295,38 @@ export class YouTubeEngine implements PlaybackEngine {
       this.pending = { source, ...opts };
       return;
     }
+
+    if (this.audioMode && this.audio) {
+      const seq = ++this.loadSeq;
+      this.currentVideoId = source.videoId;
+      this.pendingStartSec = Math.max(0, opts.startSec ?? 0);
+      this.audio.pause();
+      this.events?.onState(opts.autoplay ? 'loading' : 'paused');
+
+      void invoke<string>('yt_audio_stream', { videoId: source.videoId })
+        .then((url) => {
+          if (!this.audio || seq !== this.loadSeq) return;
+          const audio = this.audio;
+          audio.src = url;
+          audio.volume = Math.max(0, Math.min(1, this.volume / 100));
+          audio.muted = this.muted;
+          audio.playbackRate = this.playbackRate;
+          audio.load();
+          if (opts.autoplay) {
+            void audio.play().catch(() => {
+              if (seq === this.loadSeq) this.events?.onState('paused');
+            });
+          } else {
+            this.events?.onState('paused');
+          }
+        })
+        .catch(() => {
+          if (seq !== this.loadSeq) return;
+          this.events?.onError({ code: 'not_found' });
+        });
+      return;
+    }
+
     const args = { videoId: source.videoId, startSeconds: opts.startSec ?? 0 };
     if (opts.autoplay) this.player.loadVideoById(args);
     else this.player.cueVideoById(args);
@@ -214,32 +335,77 @@ export class YouTubeEngine implements PlaybackEngine {
   play(): void {
     this.wantsPlay = true;
     this.bgResumeAttempts = 0;
-    if (this.ready) this.player.playVideo();
+    if (!this.ready) return;
+    if (this.audioMode && this.audio) {
+      void this.audio.play().catch(() => this.events?.onState('paused'));
+      return;
+    }
+    this.player.playVideo();
   }
+
   pause(): void {
     this.wantsPlay = false;
     this.clearBgTimers();
-    if (this.ready) this.player.pauseVideo();
+    if (!this.ready) return;
+    if (this.audioMode && this.audio) {
+      this.audio.pause();
+      return;
+    }
+    this.player.pauseVideo();
   }
-  seek(sec: number): void { this.ready && this.player.seekTo(sec, true); }
+
+  seek(sec: number): void {
+    if (!this.ready) return;
+    if (this.audioMode && this.audio) {
+      try { this.audio.currentTime = Math.max(0, sec); } catch { /* ignore before metadata */ }
+      return;
+    }
+    this.player.seekTo(sec, true);
+  }
 
   setVolume(v: number): void {
-    this.volume = v;
-    if (this.ready) this.player.setVolume(v);
+    this.volume = Math.max(0, Math.min(100, v));
+    if (!this.ready) return;
+    if (this.audioMode && this.audio) {
+      this.audio.volume = this.volume / 100;
+      return;
+    }
+    this.player.setVolume(this.volume);
   }
 
   setMuted(m: boolean): void {
     this.muted = m;
     if (!this.ready) return;
+    if (this.audioMode && this.audio) {
+      this.audio.muted = m;
+      return;
+    }
     if (m) this.player.mute();
     else this.player.unMute();
   }
 
   setPlaybackRate(rate: number): void {
-    this.playbackRate = rate;
-    if (this.ready) this.player.setPlaybackRate?.(rate);
+    this.playbackRate = Math.max(0.25, Math.min(2, rate));
+    if (!this.ready) return;
+    if (this.audioMode && this.audio) {
+      this.audio.playbackRate = this.playbackRate;
+      return;
+    }
+    this.player.setPlaybackRate?.(this.playbackRate);
   }
 
-  currentTime(): number { return this.ready ? Number(this.player.getCurrentTime?.() ?? 0) : 0; }
-  duration(): number { return this.ready ? Number(this.player.getDuration?.() ?? 0) : 0; }
+  currentTime(): number {
+    if (!this.ready) return 0;
+    if (this.audioMode && this.audio) return this.audio.currentTime ?? 0;
+    return Number(this.player.getCurrentTime?.() ?? 0);
+  }
+
+  duration(): number {
+    if (!this.ready) return 0;
+    if (this.audioMode && this.audio) {
+      const d = this.audio.duration ?? 0;
+      return Number.isFinite(d) ? d : 0;
+    }
+    return Number(this.player.getDuration?.() ?? 0);
+  }
 }
