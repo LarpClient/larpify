@@ -67,7 +67,10 @@ export function startDesktopIntegration(): () => void {
       const s = usePlayer.getState();
       const clock = useClock.getState();
       const tr = s.queue[s.index];
-      const status = !tr ? 'stopped' : s.status === 'playing' ? 'playing' : 'paused';
+      // Android stops the page on leaving the app unless it counts as playing, so the
+      // moment between two songs has to count too.
+      const starting = isAndroid() && (s.status === 'loading' || s.status === 'buffering');
+      const status = !tr ? 'stopped' : s.status === 'playing' || starting ? 'playing' : 'paused';
       const dur = clock.duration || tr?.durationSec || 0;
       const pos = Math.max(0, clock.position || 0);
       const art = tr ? artworkUrl(tr.artwork, 512) || null : null;

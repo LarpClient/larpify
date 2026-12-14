@@ -14,6 +14,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import org.json.JSONObject
 import java.net.URL
 import kotlin.concurrent.thread
@@ -29,6 +30,7 @@ class MediaService : Service() {
   }
 
   private lateinit var session: MediaSession
+  private lateinit var awake: PowerManager.WakeLock
   private var coverUrl = ""
   private var cover: Bitmap? = null
 
@@ -49,6 +51,9 @@ class MediaService : Service() {
       override fun onSeekTo(pos: Long) = emit("seek", pos / 1000.0)
     })
     session.isActive = true
+    awake = getSystemService(PowerManager::class.java)
+      .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "larpify:playback")
+      .apply { setReferenceCounted(false) }
     instance = this
   }
 
@@ -66,6 +71,7 @@ class MediaService : Service() {
 
   override fun onDestroy() {
     instance = null
+    if (awake.isHeld) awake.release()
     session.release()
     super.onDestroy()
   }
@@ -102,6 +108,9 @@ class MediaService : Service() {
 
   private fun build(): Notification {
     val playing = state.optString("status") == "playing"
+    // Without this the phone may doze in the gap between two songs. After a pause
+    // hold on for a minute, so a short one does not matter.
+    if (playing) awake.acquire() else if (awake.isHeld) awake.acquire(60_000)
     session.setMetadata(
       MediaMetadata.Builder()
         .putString(MediaMetadata.METADATA_KEY_TITLE, text("title"))

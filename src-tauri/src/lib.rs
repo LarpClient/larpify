@@ -595,11 +595,78 @@ mod single_instance {
     pub fn watch(_ev: isize, _app: AppHandle) {}
 }
 
+/// Login pages shown inside the app on iPhone. Sending the user to Safari would
+/// suspend Larpify, and Spotify's answer would have nowhere to arrive.
+#[cfg(target_os = "ios")]
+mod ios_browser {
+    use objc2::rc::{Allocated, Retained};
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    use objc2_foundation::NSString;
+    use std::ffi::c_void;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use tauri::{AppHandle, Manager};
+
+    #[link(name = "SafariServices", kind = "framework")]
+    extern "C" {}
+
+    /// The page on screen: a pointer we own one reference to, or 0.
+    static SHOWN: AtomicUsize = AtomicUsize::new(0);
+    static CLOSED_BY_USER: AtomicBool = AtomicBool::new(false);
+
+    // The functions below touch UIKit, so they only ever run on the main thread.
+    unsafe fn on_screen(page: &AnyObject) -> bool {
+        let parent: Option<Retained<AnyObject>> = msg_send![page, presentingViewController];
+        parent.is_some()
+    }
+
+    unsafe fn dismiss() {
+        let Some(page) = Retained::from_raw(SHOWN.swap(0, Ordering::SeqCst) as *mut AnyObject) else { return };
+        if on_screen(&page) {
+            let _: () = msg_send![&*page, dismissViewControllerAnimated: true, completion: std::ptr::null::<c_void>()];
+        }
+    }
+
+    pub fn open(app: &AppHandle, url: String) -> Result<(), String> {
+        let window = app.get_webview_window("main").ok_or("no window")?;
+        CLOSED_BY_USER.store(false, Ordering::SeqCst);
+        window
+            .with_webview(move |webview| unsafe {
+                dismiss();
+                let host = webview.view_controller() as *mut AnyObject;
+                let text = NSString::from_str(&url);
+                let target: Option<Retained<AnyObject>> = msg_send![class!(NSURL), URLWithString: &*text];
+                let Some(target) = target else { return };
+                let allocated: Allocated<AnyObject> = msg_send![class!(SFSafariViewController), alloc];
+                let page: Option<Retained<AnyObject>> = msg_send![allocated, initWithURL: &*target];
+                let Some(page) = page else { return };
+                let _: () = msg_send![host, presentViewController: &*page, animated: true, completion: std::ptr::null::<c_void>()];
+                SHOWN.store(Retained::into_raw(page) as usize, Ordering::SeqCst);
+            })
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn close(app: &AppHandle) {
+        let _ = app.run_on_main_thread(|| unsafe { dismiss() });
+    }
+
+    /// Whether the user tapped "Done". The answer lags one call behind.
+    pub fn closed_by_user(app: &AppHandle) -> bool {
+        let _ = app.run_on_main_thread(|| unsafe {
+            let page = SHOWN.load(Ordering::SeqCst) as *const AnyObject;
+            if page.as_ref().is_some_and(|page| !on_screen(page)) {
+                CLOSED_BY_USER.store(true, Ordering::SeqCst);
+            }
+        });
+        CLOSED_BY_USER.load(Ordering::SeqCst)
+    }
+}
+
 /// Generation counter so a new Spotify OAuth attempt cancels any lingering listener on port 43821.
 static OAUTH_GEN: AtomicU64 = AtomicU64::new(0);
 
 #[tauri::command]
-async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
+async fn spotify_oauth_listen(app: AppHandle, auth_url: String) -> Result<String, String> {
     let parsed = reqwest::Url::parse(&auth_url).map_err(|e| format!("invalid url: {e}"))?;
     if parsed.scheme() != "https" || parsed.host_str() != Some("accounts.spotify.com") {
         return Err("invalid spotify auth url".into());
@@ -643,8 +710,13 @@ async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
         let _ = std::process::Command::new("xdg-open").arg(&auth_url).spawn();
     }
 
+    #[cfg(target_os = "ios")]
+    ios_browser::open(&app, auth_url.clone())?;
+    let waiting = app.clone();
+
     // Wait for the single OAuth callback with a 3-minute timeout and cooperative cancellation.
-    tokio::task::spawn_blocking(move || -> Result<String, String> {
+    let answer = tokio::task::spawn_blocking(move || -> Result<String, String> {
+        let _ = &waiting;
         use std::io::{ErrorKind, Read, Write};
         let deadline = Instant::now() + Duration::from_secs(180);
         let mut stream = loop {
@@ -657,6 +729,10 @@ async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
             match listener.accept() {
                 Ok((s, _)) => break s,
                 Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                    #[cfg(target_os = "ios")]
+                    if ios_browser::closed_by_user(&waiting) {
+                        return Err("Spotify login cancelled".into());
+                    }
                     std::thread::sleep(Duration::from_millis(50));
                 }
                 Err(e) => return Err(format!("accept failed: {e}")),
@@ -693,8 +769,10 @@ async fn spotify_oauth_listen(auth_url: String) -> Result<String, String> {
             Err(err.unwrap_or_else(|| "missing authorization code".into()))
         }
     })
-    .await
-    .map_err(|e| format!("oauth task failed: {e}"))?
+    .await;
+    #[cfg(target_os = "ios")]
+    ios_browser::close(&app);
+    answer.map_err(|e| format!("oauth task failed: {e}"))?
 }
 
 /// Receives a picked file piece by piece (iOS can only hand files to the web view)

@@ -17,6 +17,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe('phone set to SoundCloud only', () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     vi.spyOn(engine, 'load').mockImplementation(sc.load);
     vi.spyOn(engine, 'pause').mockImplementation(() => {});
     useSettings.setState({ soundcloudBackground: true, autoplay: false });
@@ -35,7 +36,18 @@ describe('phone set to SoundCloud only', () => {
     }
   });
 
-  it('skips a song SoundCloud does not have', async () => {
+  const inBackground = () => vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+
+  it('plays a missing song from its own source while the app is on screen', async () => {
+    sc.find.mockResolvedValue(null);
+    usePlayer.getState().playTracks([yt('a'), yt('b')]);
+    await flush();
+    expect(usePlayer.getState().index).toBe(0);
+    expect(sc.load.mock.calls.map((c) => c[0])).toEqual([{ kind: 'youtube', videoId: 'a' }]);
+  });
+
+  it('skips a song SoundCloud does not have in the background', async () => {
+    inBackground();
     sc.find.mockImplementation(async (t: Track) => (t.id === 'missing' ? null : { kind: 'soundcloud', trackId: t.id }));
     usePlayer.getState().playTracks([yt('missing'), yt('there')]);
     await flush();
@@ -45,6 +57,7 @@ describe('phone set to SoundCloud only', () => {
   });
 
   it('gives up after five missing songs in a row', async () => {
+    inBackground();
     sc.find.mockResolvedValue(null);
     usePlayer.getState().playTracks(Array.from({ length: 12 }, (_, i) => yt(`m${i}`)));
     for (let i = 0; i < 12; i++) await flush();
@@ -53,7 +66,8 @@ describe('phone set to SoundCloud only', () => {
     expect(sc.load).not.toHaveBeenCalled();
   });
 
-  it('stays on the song when SoundCloud cannot be reached', async () => {
+  it('stays on the song when SoundCloud cannot be reached in the background', async () => {
+    inBackground();
     sc.find.mockResolvedValue(undefined);
     usePlayer.getState().playTracks([yt('a'), yt('b')]);
     await flush();

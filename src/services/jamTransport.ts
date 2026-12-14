@@ -216,14 +216,14 @@ class SupabaseJamTransport implements JamTransport {
 /* 2. Zero-config MQTT-over-WSS Relay transport (no server / no API keys)     */
 /* -------------------------------------------------------------------------- */
 
-const RELAY_ENDPOINTS = [
+export const RELAY_ENDPOINTS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
 ];
 
 export class RelayJamTransport implements JamTransport {
   readonly mode = 'relay' as const;
-  constructor(private readonly prefix = 'larpify/jam/v1') {}
+  constructor(private readonly prefix = 'larpify/jam/v1', private readonly endpoints = RELAY_ENDPOINTS) {}
   private ws: WebSocket | null = null;
   private topic = '';
   private peerId = '';
@@ -254,7 +254,8 @@ export class RelayJamTransport implements JamTransport {
   private openSocket(initial: boolean): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       if (this.closed) return resolve();
-      const url = RELAY_ENDPOINTS[this.endpointIdx % RELAY_ENDPOINTS.length];
+      const url = this.endpoints[this.endpointIdx % this.endpoints.length];
+      let subscribed = false;
       let settled = false;
       let ws: WebSocket;
       try {
@@ -295,6 +296,7 @@ export class RelayJamTransport implements JamTransport {
             ws.send(encodeMqttSubscribe(1, this.topic));
           } else if (pkt.type === 9) {
             // SUBACK → ready!
+            subscribed = true;
             window.clearTimeout(failTimer);
             if (!settled) {
               settled = true;
@@ -321,7 +323,7 @@ export class RelayJamTransport implements JamTransport {
         window.clearTimeout(failTimer);
         this.stopPing();
         if (this.closed) return;
-        if (!settled && initial && this.endpointIdx + 1 < RELAY_ENDPOINTS.length) {
+        if (!settled && initial && this.endpointIdx + 1 < this.endpoints.length) {
           this.endpointIdx++;
           void this.openSocket(true).then(resolve, reject);
           return;
@@ -333,7 +335,8 @@ export class RelayJamTransport implements JamTransport {
           return;
         }
         this.onStatus?.('reconnecting');
-        this.endpointIdx = (this.endpointIdx + 1) % RELAY_ENDPOINTS.length;
+        // Stay on a server that worked, or the two ends drift apart and stop hearing each other.
+        if (!subscribed) this.endpointIdx = (this.endpointIdx + 1) % this.endpoints.length;
         this.reconnectTimer = window.setTimeout(() => {
           this.reconnectTimer = null;
           void this.openSocket(false);

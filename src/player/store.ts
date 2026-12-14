@@ -88,7 +88,8 @@ interface PlayerState extends Q.QueueState {
   jumpTo: (index: number) => void;
   togglePlay: () => void;
   next: (userInitiated?: boolean) => void;
-  prev: () => void;
+  /** `skipRestart` goes to the previous song even part way into this one. */
+  prev: (skipRestart?: boolean) => void;
   seek: (sec: number) => void;
   setVolume: (v: number) => void;
   toggleMute: () => void;
@@ -146,6 +147,8 @@ let loadGeneration = 0;
 let consecutiveErrors = 0;
 /** Songs in a row that SoundCloud did not have. */
 let soundCloudMisses = 0;
+/** A song SoundCloud lacks that is playing from its own source instead. */
+let playingOriginal = '';
 let autoSkipTimer: number | null = null;
 const clearAutoSkip = () => {
   if (autoSkipTimer !== null) {
@@ -168,6 +171,7 @@ export const usePlayer = create<PlayerState>()(
         const track = get().queue[index];
         if (!track) return;
         const generation = ++loadGeneration;
+        playingOriginal = '';
         const nextQueueState = Q.selectIndex(get(), index);
         writeSavedPos(startSec);
         set({ ...nextQueueState, status: 'loading' });
@@ -184,6 +188,14 @@ export const usePlayer = create<PlayerState>()(
         engine.pause();
         void findOnSoundCloud(track).then((source) => {
           if (generation !== loadGeneration) return;
+          if (!source && !document.hidden) {
+            // With the app on screen the song can still play from where it came from.
+            playingOriginal = track.id;
+            soundCloudMisses = 0;
+            useUi.getState().toast(translate(useSettings.getState().language, 'player.scFallback', { title: track.title }), 'info');
+            route(track, get().index, autoplay, startSec);
+            return;
+          }
           if (!source) {
             skipWithoutSoundCloud(track, autoplay, source === null);
             return;
@@ -351,7 +363,7 @@ export const usePlayer = create<PlayerState>()(
           if (!s.current()) return;
           if (s.status === 'playing' || s.status === 'buffering') engine.pause();
           // A song still waiting for its SoundCloud upload is not in any engine yet.
-          else if (s.status === 'idle' || s.status === 'ended' || prefersSoundCloud(s.current()!)) {
+          else if (s.status === 'idle' || s.status === 'ended' || (prefersSoundCloud(s.current()!) && s.current()!.id !== playingOriginal)) {
             soundCloudMisses = 0;
             loadIndex(s.index, true, s.status === 'ended' ? 0 : readSavedPos());
           }
@@ -387,9 +399,9 @@ export const usePlayer = create<PlayerState>()(
           }
           loadIndex(i);
         },
-        prev: () => {
+        prev: (skipRestart = false) => {
           if (jamInterceptor?.onPrev?.()) return;
-          const r = Q.prevIndex(get(), useClock.getState().position);
+          const r = Q.prevIndex(get(), skipRestart ? 0 : useClock.getState().position);
           if (r === 'restart') engine.seek(0);
           else loadIndex(r);
         },

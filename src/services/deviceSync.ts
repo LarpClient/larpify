@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand';
 import { itemKeys, mergeSync, type SyncData } from '@/lib/syncMerge';
-import { RelayJamTransport, type JamWireEnvelope } from '@/services/jamTransport';
+import { RELAY_ENDPOINTS, RelayJamTransport, type JamWireEnvelope } from '@/services/jamTransport';
 import { useLibrary } from '@/stores/library';
 import { useSettings } from '@/stores/settings';
 
@@ -124,28 +124,33 @@ interface Chunk { id: string; i: number; n: number; d: string }
 interface Message { data: SyncData; wantsReply: boolean; spotifyClientId?: string }
 
 const peerId = Math.random().toString(36).slice(2, 12);
-let transport: RelayJamTransport | null = null;
+/* One connection per relay server: a device that can only reach one of them
+ * still meets the other device there. */
+let transports: RelayJamTransport[] = [];
+/** Messages already applied; each arrives once per server both devices share. */
+const handled = new Set<string>();
 let key: CryptoKey | null = null;
 let generation = 0;
 let sendTimer: ReturnType<typeof setTimeout> | null = null;
 const incoming = new Map<string, string[]>();
 
 async function send(wantsReply: boolean): Promise<void> {
-  const t = transport;
-  if (!t || !key) return;
+  const links = transports;
+  if (!links.length || !key) return;
   const data = snapshot();
   const sealed = await seal(key, { data: { ...data, history: data.history.slice(0, 500) }, wantsReply, spotifyClientId: useSettings.getState().spotifyClientId } satisfies Message);
   const id = Math.random().toString(36).slice(2, 10);
   const n = Math.ceil(sealed.length / CHUNK);
   for (let i = 0; i < n; i++) {
-    t.send({ senderId: peerId, sentAt: Date.now(), payload: { id, i, n, d: sealed.slice(i * CHUNK, (i + 1) * CHUNK) } satisfies Chunk });
+    const envelope = { senderId: peerId, sentAt: Date.now(), payload: { id, i, n, d: sealed.slice(i * CHUNK, (i + 1) * CHUNK) } satisfies Chunk };
+    for (const link of links) link.send(envelope);
     // Public brokers drop clients that burst.
     if (n > 1) await new Promise((r) => setTimeout(r, 120));
   }
 }
 
 function scheduleSend(): void {
-  if (!transport) return;
+  if (!transports.length) return;
   if (sendTimer) clearTimeout(sendTimer);
   sendTimer = setTimeout(() => void send(true).catch(() => {}), 2500);
 }
@@ -154,11 +159,14 @@ async function receive(env: JamWireEnvelope): Promise<void> {
   const c = env.payload as Chunk;
   if (!key || !c || typeof c.d !== 'string' || !(c.n > 0 && c.n <= 400)) return;
   const slot = `${env.senderId}:${c.id}`;
+  if (handled.has(slot)) return;
   const parts = incoming.get(slot) ?? new Array<string>(c.n);
   parts[c.i] = c.d;
   incoming.set(slot, parts);
   if (parts.filter(Boolean).length < c.n) return;
   incoming.delete(slot);
+  handled.add(slot);
+  if (handled.size > 200) handled.delete(handled.values().next().value!);
   const msg = await open<Message>(key, parts.join(''));
   apply(msg.data);
   // So Spotify import works on the other device without typing the ID again.
@@ -172,8 +180,8 @@ async function receive(env: JamWireEnvelope): Promise<void> {
 
 function disconnect(): void {
   generation++;
-  transport?.disconnect();
-  transport = null;
+  transports.forEach((t) => t.disconnect());
+  transports = [];
   incoming.clear();
 }
 
@@ -186,24 +194,32 @@ async function connect(): Promise<void> {
   const derived = await derive(code);
   if (mine !== generation) return;
   key = derived.key;
-  const t = new RelayJamTransport('larpify/link/v1');
-  transport = t;
-  try {
-    await t.connect(
-      derived.room,
-      peerId,
-      (env) => void receive(env).catch((e) => console.warn('[larpify] sync message rejected', e)),
-      (status) => {
-        if (mine !== generation) return;
-        if (status !== 'connected') return useDeviceSync.setState({ status: 'offline' });
-        useDeviceSync.setState({ status: 'waiting' });
-        void send(true).catch(() => {});
-      },
-    );
-  } catch {
-    // The first connection failed outright; try again later.
-    if (mine === generation) setTimeout(() => { if (mine === generation) void connect(); }, 15_000);
-  }
+  transports = RELAY_ENDPOINTS.map((url) => new RelayJamTransport('larpify/link/v1', [url]));
+  const up = new Set<RelayJamTransport>();
+  const open = async (t: RelayJamTransport): Promise<void> => {
+    try {
+      await t.connect(
+        derived.room,
+        peerId,
+        (env) => void receive(env).catch((e) => console.warn('[larpify] sync message rejected', e)),
+        (status) => {
+          if (mine !== generation) return;
+          if (status !== 'connected') {
+            up.delete(t);
+            if (!up.size) useDeviceSync.setState({ status: 'offline' });
+            return;
+          }
+          up.add(t);
+          if (useDeviceSync.getState().status !== 'synced') useDeviceSync.setState({ status: 'waiting' });
+          void send(true).catch(() => {});
+        },
+      );
+    } catch {
+      // The first connection failed outright; try again later.
+      if (mine === generation) setTimeout(() => { if (mine === generation) void open(t); }, 15_000);
+    }
+  };
+  await Promise.all(transports.map(open));
 }
 
 export function createLinkCode(): void {

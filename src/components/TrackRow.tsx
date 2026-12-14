@@ -25,7 +25,8 @@ export function bandcampAlbumHref(track: Track): string | null {
   return `/search?q=${encodeURIComponent(track.source.pageUrl)}`;
 }
 
-export function ArtistLinks({ track, className }: { track: Track; className?: string }) {
+/** `searchMissing` links names the source gave no page for to a search for them. */
+export function ArtistLinks({ track, className, searchMissing = false }: { track: Track; className?: string; searchMissing?: boolean }) {
   const bcHref = bandcampAlbumHref(track);
   return (
     <span className={cn('truncate', className)}>
@@ -38,6 +39,10 @@ export function ArtistLinks({ track, className }: { track: Track; className?: st
             </Link>
           ) : bcHref ? (
             <Link to={bcHref} state={{ pasted: Date.now() }} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">
+              {a.name}
+            </Link>
+          ) : searchMissing ? (
+            <Link to={`/search?q=${encodeURIComponent(a.name)}`} state={{ pasted: Date.now() }} draggable={false} onClick={(e) => e.stopPropagation()} className="hover:text-[var(--fg)] hover:underline">
               {a.name}
             </Link>
           ) : (

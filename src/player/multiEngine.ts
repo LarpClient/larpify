@@ -42,7 +42,7 @@ export class MultiEngine implements PlaybackEngine {
 
   async mount(container: HTMLElement, events: EngineEvents): Promise<void> {
     this.container = container;
-    this.events = events;
+    this.events = { ...this.events, ...events }; // keep handlers the video host does not pass
     // Mount YouTube lazily only when requested by VideoHost.
     if (!this.ytMounted) {
       this.ytMounted = true;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Repeat1, Volume2, Volume1, VolumeX, Loader2 } from 'lucide-react';
 import { usePlayer, useClock } from '@/player/store';
 import { useSettings } from '@/stores/settings';
+import { isIos } from '@/lib/platform';
 import { useT } from '@/i18n';
 import { cn, formatTime } from '@/lib/utils';
 
@@ -26,7 +27,7 @@ export function TransportControls({ size = 'md' }: { size?: 'md' | 'lg' }) {
         <Shuffle className={big ? 'h-6 w-6' : 'h-4 w-4'} />
         {shuffle && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent)]" />}
       </button>
-      <button aria-label={t('common.previous')} onClick={prev} className="btn-ghost p-2 text-[var(--fg)]">
+      <button aria-label={t('common.previous')} onClick={() => prev()} className="btn-ghost p-2 text-[var(--fg)]">
         <SkipBack className={big ? 'h-8 w-8' : 'h-5 w-5'} fill="currentColor" />
       </button>
       <button
@@ -159,6 +160,8 @@ export function VolumeControl({ className }: { className?: string }) {
   const toggleMute = usePlayer((s) => s.toggleMute);
   const v = muted ? 0 : volume;
   const Icon = v === 0 ? VolumeX : v < 50 ? Volume1 : Volume2;
+  // iPhone ignores any volume an app sets; only the side buttons change it.
+  if (isIos()) return null;
   return (
     <div
       className={cn('flex items-center gap-2', className)}

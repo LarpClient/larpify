@@ -104,7 +104,11 @@ export class SpotifyEngine implements PlaybackEngine {
           this.player = player;
           this.deviceId = device_id;
           this.ready = true;
-          if (!reconnected) this.events?.onReady();
+          if (!reconnected) {
+            // iPhone only lets the player make sound once it has been activated by a touch.
+            document.addEventListener('touchend', () => void player.activateElement?.(), { once: true });
+            this.events?.onReady();
+          }
           if (this.pending) {
             const p = this.pending;
             this.pending = null;

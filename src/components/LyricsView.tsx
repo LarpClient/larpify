@@ -100,7 +100,7 @@ const LyricLineRow = memo(function LyricLineRow({
         compact ? 'mb-2.5' : 'mb-4',
         textSize,
         isActive ? 'text-[var(--fg)] scale-[1.02]' : past ? 'text-[var(--fg-subtle)] opacity-70' : 'text-[var(--fg-muted)] opacity-50 hover:opacity-80',
-        !isActive && large && 'blur-[0.5px]',
+        !isActive && large && 'lg:blur-[0.5px]',
       )}
     >
       {isActive && line.words ? <ActiveWordLine words={line.words} offset={offset} /> : (line.text || '♪')}
