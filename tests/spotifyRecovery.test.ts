@@ -58,6 +58,20 @@ describe('Spotify stopping by itself', () => {
     expect(onElsewhere).not.toHaveBeenCalled();
     expect(states.at(-1)).toBe('playing');
   });
+
+  it('recovers when Spotify returns 204 OK but SDK misses player_state_changed or stays paused', async () => {
+    const { e, states, resume } = setup(() => ({ ...playing, paused: true }));
+    Object.assign(e as unknown as Record<string, unknown>, { loadSeq: 1, paused: true });
+    await (e as unknown as { verify: (seq: number, isFinal?: boolean) => Promise<void> }).verify(1, false);
+    expect(resume).toHaveBeenCalledTimes(1);
+
+    // If SDK is actually playing but never emitted player_state_changed, verify syncs playing state.
+    Object.assign(e as unknown as Record<string, unknown>, {
+      player: { getCurrentState: vi.fn(async () => playing), resume, pause: vi.fn() },
+    });
+    await (e as unknown as { verify: (seq: number, isFinal?: boolean) => Promise<void> }).verify(1, false);
+    expect(states.at(-1)).toBe('playing');
+  });
 });
 
 describe('Spotify token refresh', () => {

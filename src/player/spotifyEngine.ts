@@ -76,6 +76,12 @@ export class SpotifyEngine implements PlaybackEngine {
   private droppedAtMs = 0;
   private recoveredAt = -Infinity;
   private visListening = false;
+  private verifyTimers: number[] = [];
+
+  private clearVerifyTimers(): void {
+    for (const id of this.verifyTimers) window.clearTimeout(id);
+    this.verifyTimers = [];
+  }
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
     this.events = events;
@@ -378,6 +384,7 @@ export class SpotifyEngine implements PlaybackEngine {
       return;
     }
     this.clearEndCheck();
+    this.clearVerifyTimers();
     this.detached = false;
     this.endedUri = '';
     this.lastTrackUri = uri;
@@ -459,7 +466,10 @@ export class SpotifyEngine implements PlaybackEngine {
       if (res.ok) {
         this.requestedAt = performance.now();
         const seq = this.loadSeq;
-        for (const delay of [1200, 3500]) window.setTimeout(() => void this.verify(seq), delay);
+        this.clearVerifyTimers();
+        for (const [delay, isFinal] of [[1500, false], [4000, false], [7500, true]] as const) {
+          this.verifyTimers.push(window.setTimeout(() => void this.verify(seq, isFinal), delay));
+        }
       } else {
         let reason = '';
         let message = '';
@@ -483,23 +493,76 @@ export class SpotifyEngine implements PlaybackEngine {
     }
   }
 
-  /** Asks the player what it is actually playing; the change event is not always sent. */
-  private async verify(seq: number): Promise<void> {
+  /**
+   * Asks the player what it is actually playing; Spotify's Web Playback SDK sometimes
+   * returns HTTP 204 for `/me/player/play` without firing `player_state_changed` or
+   * leaves the track stuck at 0:00 in `loading`. Re-sync, resume, or fail cleanly so
+   * the spinner never spins forever.
+   */
+  private async verify(seq: number, isFinal = false): Promise<void> {
     if (seq !== this.loadSeq || !this.wantsPlay) return;
     let state: any = null;
     try { state = await this.player?.getCurrentState?.(); } catch { return; }
+    if (seq !== this.loadSeq || !this.wantsPlay) return;
+
     const current = state?.track_window?.current_track;
-    if (seq === this.loadSeq && current && !this.matchesCurrentTrack(current)) this.resync();
+    if (!state || !current) {
+      if (this.resyncs < 3) {
+        this.resync(true);
+      } else if (isFinal) {
+        this.events?.onError({ code: 'unknown' });
+      }
+      return;
+    }
+
+    if (!this.matchesCurrentTrack(current)) {
+      if (this.resyncs < 3) this.resync();
+      else if (isFinal) this.events?.onError({ code: 'unknown' });
+      return;
+    }
+
+    if (state.paused) {
+      try {
+        await this.player?.activateElement?.();
+        await this.player?.resume?.();
+      } catch { /* ignore */ }
+      if (isFinal) {
+        // Give resume a brief moment; if still paused, re-request play or report error.
+        if (this.resyncs < 3) this.resync(true);
+        else this.events?.onError({ code: 'unknown' });
+      }
+      return;
+    }
+
+    // Track is actually playing in the SDK, but `player_state_changed` was missed.
+    if (this.paused) {
+      this.handleState(state);
+    }
   }
 
-  private resync(): void {
+  private resync(transferFirst = false): void {
     if (this.resyncs >= 3 || performance.now() - this.resyncedAt < 900) return;
     this.resyncs++;
     this.resyncedAt = performance.now();
     const seq = this.loadSeq;
     const uri = this.lastTrackUri;
     this.requests = this.requests
-      .then(() => (seq === this.loadSeq && this.wantsPlay ? this.requestPlay(uri, true, 0) : undefined))
+      .then(async () => {
+        if (seq !== this.loadSeq || !this.wantsPlay) return;
+        if (transferFirst && this.deviceId) {
+          const tok = await getSpotifyAccessToken();
+          if (tok && seq === this.loadSeq && this.wantsPlay) {
+            try {
+              await fetch('https://api.spotify.com/v1/me/player', {
+                method: 'PUT',
+                headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ device_ids: [this.deviceId], play: false }),
+              });
+            } catch { /* ignore */ }
+          }
+        }
+        if (seq === this.loadSeq && this.wantsPlay) await this.requestPlay(uri, true, 0);
+      })
       .catch(() => {});
   }
 
@@ -535,6 +598,7 @@ export class SpotifyEngine implements PlaybackEngine {
 
   pause(): void {
     this.clearEndCheck();
+    this.clearVerifyTimers();
     this.wantsPlay = false;
     this.pausedAt = performance.now();
     if (this.pending) this.pending.autoplay = false;
