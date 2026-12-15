@@ -77,6 +77,14 @@ export class SpotifyEngine implements PlaybackEngine {
   private recoveredAt = -Infinity;
   private visListening = false;
   private verifyTimers: number[] = [];
+  /** Track URI we last enforced volume/activation for, so SDK reconnects or Connect remotes never leave it silent. */
+  private volumeSyncedUri = '';
+
+  private applyVolume(): void {
+    if (!this.ready || !this.player) return;
+    const target = this.muted ? 0 : Math.max(0, Math.min(1, this.volume / 100));
+    void this.player.setVolume?.(target);
+  }
 
   private clearVerifyTimers(): void {
     for (const id of this.verifyTimers) window.clearTimeout(id);
@@ -141,6 +149,8 @@ export class SpotifyEngine implements PlaybackEngine {
           this.player = player;
           this.deviceId = device_id;
           this.ready = true;
+          this.volumeSyncedUri = '';
+          this.applyVolume();
           if (!reconnected) {
             // iPhone only lets the player make sound once it has been activated by a touch.
             document.addEventListener('touchend', () => void player.activateElement?.(), { once: true });
@@ -282,6 +292,11 @@ export class SpotifyEngine implements PlaybackEngine {
       if (curTrack.uri === this.lastTrackUri || curTrack.linked_from?.uri === this.lastTrackUri) {
         this.actualTrackUri = curTrack.uri;
       }
+      if (this.volumeSyncedUri !== this.lastTrackUri) {
+        this.volumeSyncedUri = this.lastTrackUri;
+        void this.player?.activateElement?.();
+        this.applyVolume();
+      }
     }
 
     if (this.isEndState(state, estPrevPos, prevDur)) {
@@ -389,6 +404,7 @@ export class SpotifyEngine implements PlaybackEngine {
     this.endedUri = '';
     this.lastTrackUri = uri;
     this.actualTrackUri = '';
+    this.volumeSyncedUri = '';
     this.lastWatchdogPosMs = -1;
     this.lastPosMs = (startSec ?? 0) * 1000;
     this.lastUpdateAt = performance.now();
@@ -589,6 +605,7 @@ export class SpotifyEngine implements PlaybackEngine {
     }
     this.wantsPlay = true;
     void this.player?.activateElement?.();
+    this.applyVolume();
     if (this.lastTrackUri && this.paused && (this.lastPosMs === 0 || this.detached)) {
       void this.startUri(this.lastTrackUri, true, this.lastPosMs / 1000);
     } else {
