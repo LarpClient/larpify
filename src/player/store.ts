@@ -578,8 +578,9 @@ export const usePlayer = create<PlayerState>()(
             }, 450);
           };
 
-          if (code === 'embed_blocked' && track.source.kind === 'youtube') void tryAlternative(track);
-          else if (code === 'embed_blocked' && track.source.kind === 'spotify') {
+          if (track.source.kind === 'youtube' && (code === 'embed_blocked' || (isMobileApp() && (code === 'not_found' || code === 'html5')))) {
+            void tryYoutubeMobileOrAlt(track);
+          } else if (code === 'embed_blocked' && track.source.kind === 'spotify') {
             clearAutoSkip();
             rememberNoSpotifyPremium();
             if (prefersSoundCloud(track)) {
@@ -617,6 +618,29 @@ export const usePlayer = create<PlayerState>()(
               toast(translate(lang, 'player.skipped', { title: t.title }), 'error');
               scheduleSkip(t.id);
             }
+          }
+
+          async function tryYoutubeMobileOrAlt(t: Track) {
+            if (t.source.kind !== 'youtube') return;
+            const generation = loadGeneration;
+            const tried = triedSources.get(t.id) ?? new Set([t.source.videoId]);
+            // On mobile, if a YouTube track is age-restricted or unplayable, try SoundCloud first
+            // (native background <audio>, no YouTube age-gate), then fall back to alternative YT uploads.
+            if (isMobileApp() && !tried.has('__sc__')) {
+              tried.add('__sc__');
+              setBounded(triedSources, t.id, tried, 100);
+              try {
+                const scSource = await findOnSoundCloud(t);
+                if (generation !== loadGeneration) return;
+                if (scSource) {
+                  engine.load(scSource, { autoplay: true });
+                  engine.setVolume(toEngineVolume(get().volume, scSource.kind, useSettings.getState().volumeNormalization));
+                  engine.setPlaybackRate(get().playbackRate);
+                  return;
+                }
+              } catch { /* fall through to YouTube alternatives */ }
+            }
+            await tryAlternative(t);
           }
 
           async function tryAlternative(t: Track) {

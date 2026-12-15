@@ -175,13 +175,14 @@ async fn yt_fetch(req: YtRequest) -> Result<YtResponse, String> {
 }
 
 #[tauri::command]
-async fn yt_audio_stream(video_id: String) -> Result<String, String> {
+async fn yt_audio_stream(video_id: String, prefer_hls: Option<bool>) -> Result<String, String> {
     if video_id.len() < 6
         || video_id.len() > 20
         || !video_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
     {
         return Err("invalid video id".into());
     }
+    let want_hls = prefer_hls.unwrap_or(false);
 
     let clients: [(&str, serde_json::Value); 2] = [
         (
@@ -249,6 +250,33 @@ async fn yt_audio_stream(video_id: String) -> Result<String, String> {
                 continue;
             }
         };
+
+        // On iOS, AVPlayer natively plays YouTube's HLS manifest (used by the official iOS app),
+        // whereas raw DASH adaptiveFormats can be rejected by WKWebView/AVFoundation.
+        if want_hls {
+            if let Some(hls) = json
+                .pointer("/streamingData/hlsManifestUrl")
+                .and_then(|u| u.as_str())
+            {
+                return Ok(hls.to_string());
+            }
+            if let Some(prog) = json
+                .pointer("/streamingData/formats")
+                .and_then(|v| v.as_array())
+                .and_then(|arr| {
+                    arr.iter().find(|f| {
+                        f.get("mimeType")
+                            .and_then(|m| m.as_str())
+                            .is_some_and(|m| m.starts_with("video/mp4") || m.starts_with("audio/mp4"))
+                            && f.get("url").and_then(|u| u.as_str()).is_some()
+                    })
+                })
+                .and_then(|f| f.get("url"))
+                .and_then(|u| u.as_str())
+            {
+                return Ok(prog.to_string());
+            }
+        }
 
         let formats = json
             .pointer("/streamingData/adaptiveFormats")

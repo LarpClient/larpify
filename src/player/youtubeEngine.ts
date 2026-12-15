@@ -303,7 +303,7 @@ export class YouTubeEngine implements PlaybackEngine {
       this.audio.pause();
       this.events?.onState(opts.autoplay ? 'loading' : 'paused');
 
-      void invoke<string>('yt_audio_stream', { videoId: source.videoId })
+      void invoke<string>('yt_audio_stream', { videoId: source.videoId, preferHls: isIos() })
         .then((url) => {
           if (!this.audio || seq !== this.loadSeq) return;
           const audio = this.audio;
