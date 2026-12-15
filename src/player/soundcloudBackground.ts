@@ -9,7 +9,7 @@ import { artistNames, normalizeText } from '@/lib/utils';
 
 /** Uploads that are not the song itself, unless the wanted title asks for them. */
 const VARIANTS = ['remix', 'rmx', 'sped', 'slowed', 'reverb', 'nightcore', 'cover', 'live', 'karaoke', 'instrumental', 'acapella', 'mashup', 'blend', 'snippet', 'snipet', 'pitched', 'hour', 'edit', 'bootleg', 'zywo'];
-const FILLER = new Set(['feat', 'ft', 'prod', 'by', 'x', 'and', 'i', 'official', 'audio', 'video', 'full', 'version', 'the', 'music']);
+const FILLER = new Set(['feat', 'ft', 'prod', 'by', 'x', 'and', 'i', 'official', 'audio', 'video', 'full', 'version', 'the', 'music', 'lyrics', 'lyric', 'hq', 'hd', 'explicit', 'clean']);
 
 const words = (text: string) => normalizeText(text).replace(/ł/g, 'l').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const bare = (title: string) => title.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ');

@@ -647,22 +647,28 @@ export const usePlayer = create<PlayerState>()(
             if (t.source.kind !== 'youtube') return;
             const generation = loadGeneration;
             const provider = currentProvider();
+            const ytProvider = provider instanceof YtMusicProvider ? provider : ytFallbackProvider;
             const tried = triedSources.get(t.id) ?? new Set([t.source.videoId]);
             tried.add(t.source.videoId);
             setBounded(triedSources, t.id, tried, 100);
-            if (provider instanceof YtMusicProvider && tried.size <= 3) {
-              toast(translate(lang, 'player.embedBlocked'));
+            const ytTries = [...tried].filter((x) => x !== '__sc__').length;
+            if (ytTries <= 4) {
+              if (!isMobileApp() && ytTries === 1) toast(translate(lang, 'player.embedBlocked'));
               try {
-                const q = `${artistNames(t.artists)} ${t.title}`;
-                const alts = await provider.searchVideos(q);
-                const alt = alts.find((a) => a.source.kind === 'youtube' && !tried.has(a.source.videoId));
-                if (generation !== loadGeneration) return;
-                if (alt) {
-                  const queue = get().queue.slice();
-                  queue[get().index] = { ...t, source: alt.source };
-                  set({ queue });
-                  engine.load(alt.source, { autoplay: true });
-                  return;
+                const base = `${artistNames(t.artists)} ${t.title}`.trim();
+                // On mobile (or after the first retry), prefer lyric/audio uploads which are rarely 18+ age-gated.
+                const queries = isMobileApp() || ytTries >= 2 ? [`${base} lyrics`, `${base} audio`, base] : [base, `${base} lyrics`];
+                for (const q of queries) {
+                  const alts = await ytProvider.searchVideos(q);
+                  const alt = alts.find((a) => a.source.kind === 'youtube' && !tried.has(a.source.videoId));
+                  if (generation !== loadGeneration) return;
+                  if (alt) {
+                    const queue = get().queue.slice();
+                    queue[get().index] = { ...t, source: alt.source };
+                    set({ queue });
+                    engine.load(alt.source, { autoplay: true });
+                    return;
+                  }
                 }
               } catch { /* fall through to skip */ }
             }
