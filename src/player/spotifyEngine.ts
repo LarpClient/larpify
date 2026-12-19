@@ -79,6 +79,12 @@ export class SpotifyEngine implements PlaybackEngine {
   private verifyTimers: number[] = [];
   /** Track URI we last enforced volume/activation for, so SDK reconnects or Connect remotes never leave it silent. */
   private volumeSyncedUri = '';
+  /** Heartbeat that notices a song which stopped or froze without the user asking for it. */
+  private heartbeat: number | null = null;
+  private stallPos = -1;
+  private reviveTries = 0;
+  private revivedAt = -Infinity;
+  private ticking = false;
 
   private applyVolume(): void {
     if (!this.ready || !this.player) return;
@@ -93,6 +99,9 @@ export class SpotifyEngine implements PlaybackEngine {
 
   async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
     this.events = events;
+    if (this.heartbeat === null && typeof window !== 'undefined') {
+      this.heartbeat = window.setInterval(() => void this.tick(), 4000);
+    }
     if (!this.visListening && typeof document !== 'undefined') {
       this.visListening = true;
       document.addEventListener('visibilitychange', () => {
@@ -184,6 +193,16 @@ export class SpotifyEngine implements PlaybackEngine {
         });
 
         player.addListener('authentication_error', () => {
+          if (this.player) {
+            // Token went stale after the player was already running: reconnect with a fresh one.
+            this.ready = false;
+            this.droppedAtMs = this.estimatePosMs();
+            void this.freshToken().then(() => {
+              try { player.disconnect?.(); } catch { /* ignore */ }
+              window.setTimeout(() => void player.connect?.(), 500);
+            });
+            return;
+          }
           window.clearTimeout(timer);
           this.initPromise = null;
           this.events?.onError({ code: 'unknown' });
@@ -251,6 +270,86 @@ export class SpotifyEngine implements PlaybackEngine {
     this.detached = true;
     this.events?.onState('paused');
     this.events?.onElsewhere?.();
+  }
+
+  /**
+   * Runs every few seconds while we want music. The SDK sometimes stops by itself after a
+   * long session (EME hiccup, expired token, dropped stream): either it reports a pause
+   * nobody asked for, or it says "playing" while the position no longer moves.
+   * @internal exposed for tests
+   */
+  async tick(): Promise<void> {
+    if (this.ticking) return;
+    if (!this.wantsPlay || !this.ready || !this.player || this.detached || !this.lastTrackUri) {
+      this.stallPos = -1;
+      return;
+    }
+    if (performance.now() - this.requestedAt < 10_000) return;
+    this.ticking = true;
+    const uri = this.lastTrackUri;
+    try {
+      let state: any = null;
+      try { state = await this.player.getCurrentState?.(); } catch { return; }
+      if (uri !== this.lastTrackUri || !this.wantsPlay || this.endedUri === uri) return;
+      if (!state) {
+        this.stallPos = -1;
+        if (!this.paused) void this.checkTakenOver();
+        return;
+      }
+      const pos = Number(state.position ?? 0);
+      const dur = Number(state.duration ?? this.lastDurMs);
+      const nearEnd = dur > 0 && pos >= dur - 3000;
+      if (state.paused) {
+        this.stallPos = -1;
+        // A pause at the very start or end is a song change, which the end logic handles.
+        if (pos === 0 || nearEnd) return;
+        await this.revive(uri, pos);
+        return;
+      }
+      if (this.stallPos >= 0 && Math.abs(pos - this.stallPos) < 200 && !nearEnd) {
+        this.stallPos = -1;
+        await this.revive(uri, pos);
+        return;
+      }
+      if (this.stallPos >= 0 && Math.abs(pos - this.stallPos) >= 200) this.reviveTries = 0;
+      this.stallPos = pos;
+      this.paused = false;
+      this.lastPosMs = pos;
+      this.lastDurMs = dur || this.lastDurMs;
+      this.lastUpdateAt = performance.now();
+    } finally {
+      this.ticking = false;
+    }
+  }
+
+  /** First nudge the player, and if that does not help start the song again where it stopped. */
+  private async revive(uri: string, posMs: number): Promise<void> {
+    if (this.reviveTries >= 4) return;
+    this.reviveTries++;
+    try {
+      await this.player?.activateElement?.();
+      this.applyVolume();
+      if (this.reviveTries === 1) {
+        await this.player?.resume?.();
+        this.events?.onState('loading');
+        return;
+      }
+    } catch { /* fall through to a full restart */ }
+    if (performance.now() - this.revivedAt < 15_000 || uri !== this.lastTrackUri || !this.wantsPlay) return;
+    this.revivedAt = performance.now();
+    void this.startUri(uri, true, posMs / 1000);
+  }
+
+  /** After a play press: if the player is still silent a moment later, start the song again. */
+  private async confirmPlaying(): Promise<void> {
+    const uri = this.lastTrackUri;
+    await new Promise((r) => window.setTimeout(r, 1800));
+    if (!this.wantsPlay || !this.ready || uri !== this.lastTrackUri || this.endedUri === uri) return;
+    let state: any = null;
+    try { state = await this.player?.getCurrentState?.(); } catch { /* treat as silent */ }
+    if (!this.wantsPlay || uri !== this.lastTrackUri) return;
+    if (state && !state.paused) return;
+    void this.startUri(uri, true, this.estimatePosMs() / 1000);
   }
 
   /** @internal exposed for tests */
@@ -590,6 +689,8 @@ export class SpotifyEngine implements PlaybackEngine {
       else void this.ensureInit().catch(() => {});
       return;
     }
+    this.reviveTries = 0;
+    this.stallPos = -1;
     void this.startUri(source.uri, opts.autoplay, opts.startSec);
   }
 
@@ -610,6 +711,7 @@ export class SpotifyEngine implements PlaybackEngine {
       void this.startUri(this.lastTrackUri, true, this.lastPosMs / 1000);
     } else {
       void this.player?.resume?.();
+      void this.confirmPlaying();
     }
   }
 
@@ -617,6 +719,7 @@ export class SpotifyEngine implements PlaybackEngine {
     this.clearEndCheck();
     this.clearVerifyTimers();
     this.wantsPlay = false;
+    this.stallPos = -1;
     this.pausedAt = performance.now();
     if (this.pending) this.pending.autoplay = false;
     void this.player?.pause?.();

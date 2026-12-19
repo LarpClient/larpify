@@ -84,3 +84,51 @@ describe('Spotify token refresh', () => {
     localStorage.clear();
   });
 });
+
+describe('Spotify stopping mid-song without being asked', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] }));
+  afterEach(() => vi.useRealTimers());
+
+  it('nudges a song that paused by itself, then restarts it where it stopped', async () => {
+    const stopped = { ...playing, paused: true, position: 90_000 };
+    const { e, startUri, resume } = setup(() => stopped);
+    vi.advanceTimersByTime(20_000);
+    await e.tick();
+    expect(resume).toHaveBeenCalledTimes(1);
+    expect(startUri).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(20_000);
+    await e.tick();
+    expect(startUri).toHaveBeenCalledWith(URI, true, 90);
+  });
+
+  it('restarts a song that says playing but no longer moves', async () => {
+    const frozen = { ...playing, position: 70_000 };
+    const { e, startUri } = setup(() => frozen);
+    vi.advanceTimersByTime(20_000);
+    for (let i = 0; i < 5; i++) await e.tick();
+    expect(startUri).toHaveBeenCalledWith(URI, true, 70);
+  });
+
+  it('leaves a song that is moving, one paused by the user, and a normal end alone', async () => {
+    let pos = 10_000;
+    const { e, startUri, resume } = setup(() => ({ ...playing, position: (pos += 4_000) }));
+    vi.advanceTimersByTime(20_000);
+    await e.tick();
+    await e.tick();
+    await e.tick();
+    expect(resume).not.toHaveBeenCalled();
+    expect(startUri).not.toHaveBeenCalled();
+    e.pause();
+    await e.tick();
+    expect(resume).not.toHaveBeenCalled();
+  });
+
+  it('does not touch a song that finished at its end', async () => {
+    const end = { ...playing, paused: true, position: 0 };
+    const { e, startUri, resume } = setup(() => end);
+    vi.advanceTimersByTime(20_000);
+    await e.tick();
+    expect(resume).not.toHaveBeenCalled();
+    expect(startUri).not.toHaveBeenCalled();
+  });
+});
