@@ -2,998 +2,165 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>larpify. — Your music. Your rules.</title>
-  <meta name="description" content="Larpify — lekki odtwarzacz muzyki na Windows zbudowany w Rust (Tauri) i React. Spotify, YouTube, SoundCloud, Bandcamp i pliki FLAC w jednej playliście, synchronizowane teksty, 21 motywów, edytor GUI/HUD na żywo, foldery playlist, paleta Ctrl+K, Discord RPC, statystyki i Larpify Wrapped." />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>larpify. — Twoja muzyka. Twoje zasady.</title>
+  <meta name="description" content="Darmowy odtwarzacz muzyki na Windows, Androida, iPhone'a i Linuxa. Spotify, YouTube, SoundCloud, Bandcamp i własne pliki w jednej kolejce." />
   <meta name="theme-color" content="#07080a" />
-  <meta property="og:title" content="larpify. — Your music. Your rules." />
-  <meta property="og:description" content="Lekki odtwarzacz muzyki na Windows. Spotify, YouTube, SoundCloud, Bandcamp i FLAC w jednym miejscu. Rust + Tauri, instalator ~3.5 MB." />
-  <meta property="og:image" content="media/poster.jpg" />
+  <meta property="og:title" content="larpify. — Twoja muzyka. Twoje zasady." />
+  <meta property="og:description" content="Pięć źródeł muzyki w jednej kolejce. Darmowy i open source." />
+  <meta property="og:image" content="https://larpclient.github.io/larpify/media/poster.jpg" />
   <link rel="icon" type="image/svg+xml" href="larpify-icon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #050607;
-      --surface: #0e1013;
-      --surface-2: #15181c;
-      --border: rgba(255,255,255,.08);
-      --border-strong: rgba(255,255,255,.16);
-      --fg: #f3f5f0;
-      --muted: #a1a8a0;
-      --subtle: #6b726b;
-      --accent: #b5ff65;
-      --accent-2: #7b3fe4;
-      --accent-fg: #0a0b0d;
-      --radius: 22px;
-      --ease: cubic-bezier(.16,1,.3,1);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body { background: var(--bg); color: var(--fg); font-family: Inter, system-ui, sans-serif; line-height: 1.6; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
-    a { color: inherit; text-decoration: none; }
-    img, video { display: block; max-width: 100%; }
-    ::selection { background: var(--accent); color: var(--accent-fg); }
-    h1, h2, h3, .display { font-family: 'Space Grotesk', Inter, sans-serif; letter-spacing: -.035em; line-height: 1.02; }
-    .wrap { position: relative; z-index: 2; max-width: 1220px; margin: 0 auto; padding: 0 24px; }
-    .accent { color: var(--accent); transition: color .6s var(--ease); }
-
-    /* ── Ambient background ─────────────────────────── */
-    .aurora { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-    .aurora i { position: absolute; border-radius: 50%; filter: blur(110px); opacity: .35; mix-blend-mode: screen; transition: background 1s var(--ease); }
-    .aurora i:nth-child(1) { width: 60vmax; height: 60vmax; left: -20vmax; top: -25vmax; background: var(--accent); opacity: .16; animation: drift1 24s ease-in-out infinite; }
-    .aurora i:nth-child(2) { width: 55vmax; height: 55vmax; right: -20vmax; top: 10vmax; background: var(--accent-2); animation: drift2 28s ease-in-out infinite; }
-    .aurora i:nth-child(3) { width: 40vmax; height: 40vmax; left: 30vw; top: 70vh; background: #00d4ff; opacity: .1; animation: drift1 32s ease-in-out infinite reverse; }
-    @keyframes drift1 { 0%,100% { transform: translate(0,0) scale(1); } 33% { transform: translate(14vw,8vh) scale(1.15); } 66% { transform: translate(-6vw,16vh) scale(.9); } }
-    @keyframes drift2 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-16vw,12vh) scale(1.2); } }
-    .grain { position: fixed; inset: -50%; z-index: 1; pointer-events: none; opacity: .07; mix-blend-mode: overlay; animation: grain .7s steps(4) infinite;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-    @keyframes grain { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-5%,4%); } 50% { transform: translate(4%,-6%); } 75% { transform: translate(-3%,-2%); } }
-    .cursor-glow { position: fixed; z-index: 1; pointer-events: none; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%;
-      background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 65%); left: var(--mx, 50%); top: var(--my, 30%); transition: background .6s; }
-
-    /* ── Nav ─────────────────────────────────────────── */
-    nav { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 50; width: min(1180px, calc(100% - 28px)); }
-    .nav-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 62px; padding: 0 10px 0 18px; border-radius: 999px;
-      background: rgba(12,13,16,.62); border: 1px solid var(--border); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
-      transition: background .3s, box-shadow .3s; }
-    nav.scrolled .nav-in { background: rgba(10,11,13,.85); box-shadow: 0 20px 50px -20px rgba(0,0,0,.8); }
-    .brand { display: flex; align-items: center; gap: 10px; font: 700 1.3rem 'Space Grotesk', sans-serif; letter-spacing: -.03em; }
-    .brand svg { width: 30px; height: 30px; }
-    .brand b { color: var(--accent); transition: color .6s; }
-    .links { display: flex; gap: 4px; }
-    .links a { padding: 8px 14px; border-radius: 999px; color: var(--muted); font-size: .92rem; font-weight: 500; transition: color .2s, background .2s; }
-    .links a:hover { color: var(--fg); background: rgba(255,255,255,.06); }
-    .nav-r { display: flex; align-items: center; gap: 8px; }
-
-    /* ── Buttons ─────────────────────────────────────── */
-    .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 46px; padding: 0 22px; border-radius: 999px;
-      font: 700 .95rem Inter, sans-serif; border: 1px solid transparent; cursor: pointer; white-space: nowrap; transition: transform .25s var(--ease), background .25s, border-color .25s, box-shadow .25s; }
-    .btn svg { width: 18px; height: 18px; }
-    .btn-accent { background: var(--accent); color: var(--accent-fg); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent), 0 12px 40px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
-    .btn-accent:hover { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent), 0 18px 50px -10px color-mix(in srgb, var(--accent) 80%, transparent); }
-    .btn-ghost { background: rgba(255,255,255,.05); border-color: var(--border-strong); color: var(--fg); }
-    .btn-ghost:hover { background: rgba(255,255,255,.1); }
-    .btn-sm { height: 40px; padding: 0 16px; font-size: .88rem; }
-    .btn-lg { height: 58px; padding: 0 30px; font-size: 1.05rem; }
-    .btn .shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
-    .btn .shine:after { content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-20deg); animation: shine 3.8s ease-in-out infinite; }
-    @keyframes shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
-
-    /* ── Hero ────────────────────────────────────────── */
-    .hero { position: relative; padding: 170px 0 40px; text-align: center; }
-    .pill { display: inline-flex; align-items: center; gap: 10px; padding: 7px 16px 7px 8px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid var(--border-strong);
-      font-size: .88rem; color: var(--muted); backdrop-filter: blur(10px); transition: border-color .3s, transform .3s var(--ease); }
-    .pill:hover { border-color: var(--accent); transform: translateY(-2px); }
-    .pill .tag { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-weight: 800; font-size: .75rem; letter-spacing: .04em; transition: background .6s; }
-    .pill .arr { transition: transform .3s; } .pill:hover .arr { transform: translateX(3px); }
-    .hero h1 { font-size: clamp(3.2rem, 9.5vw, 8.4rem); font-weight: 700; margin: 28px auto 0; letter-spacing: -.055em; line-height: .92; }
-    .hero h1 .line { display: block; overflow: hidden; padding: .04em 0 .08em; }
-    .hero h1 .ch { display: inline-block; transform: translateY(105%) rotate(8deg); opacity: 0; animation: rise .9s var(--ease) forwards; animation-delay: calc(var(--i) * 32ms + 150ms); }
-    .hero h1 .line2 .ch { background: linear-gradient(100deg, var(--accent) 0%, #fff 45%, var(--accent) 60%, color-mix(in srgb, var(--accent) 60%, var(--accent-2)) 100%); background-size: 250% 100%;
-      -webkit-background-clip: text; background-clip: text; color: transparent; animation: rise .9s var(--ease) forwards, sheen 6s linear 1.6s infinite; animation-delay: calc(var(--i) * 32ms + 420ms), 1.6s; }
-    @keyframes rise { to { transform: none; opacity: 1; } }
-    @keyframes sheen { from { background-position: 100% 0; } to { background-position: -150% 0; } }
-    .hero p.sub { max-width: 690px; margin: 28px auto 0; font-size: clamp(1.05rem, 1.6vw, 1.22rem); color: var(--muted); opacity: 0; animation: fadeUp .9s var(--ease) .9s forwards; }
-    .hero .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 36px; opacity: 0; animation: fadeUp .9s var(--ease) 1.05s forwards; }
-    .hero .meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin-top: 26px; color: var(--subtle); font-size: .88rem; opacity: 0; animation: fadeUp .9s var(--ease) 1.2s forwards; }
-    .hero .meta span { display: inline-flex; align-items: center; gap: 8px; }
-    .hero .meta span:before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-    @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-
-    /* hero logo orbit */
-    .orb { position: relative; width: 96px; height: 96px; margin: 0 auto 26px; opacity: 0; animation: pop 1s var(--ease) .05s forwards; }
-    .orb svg.logo { position: relative; z-index: 2; width: 96px; height: 96px; filter: drop-shadow(0 10px 30px color-mix(in srgb, var(--accent) 45%, transparent)); }
-    .orb:before { content: ''; position: absolute; inset: -18px; border-radius: 50%; background: conic-gradient(from 0deg, var(--accent), transparent 30%, var(--accent-2) 60%, transparent 80%, var(--accent)); animation: spin 6s linear infinite; filter: blur(14px); opacity: .55; }
-    .orb:after { content: ''; position: absolute; inset: -4px; border-radius: 28px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); animation: ping 2.4s var(--ease) infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    @keyframes ping { 0% { transform: scale(.9); opacity: .9; } 100% { transform: scale(1.55); opacity: 0; } }
-    @keyframes pop { from { opacity: 0; transform: scale(.4) rotate(-40deg); } to { opacity: 1; transform: none; } }
-
-    /* app window with video */
-    .stage { position: relative; margin: 70px auto 0; max-width: 1180px; perspective: 1800px; }
-    .window { position: relative; border-radius: 20px; overflow: hidden; background: #0b0c0f; border: 1px solid var(--border-strong);
-      box-shadow: 0 80px 160px -40px rgba(0,0,0,.95), 0 0 0 1px rgba(0,0,0,.5), 0 0 120px -30px color-mix(in srgb, var(--accent) 40%, transparent);
-      transform: rotateX(calc((1 - var(--p, 0)) * 22deg)) scale(calc(.9 + var(--p, 0) * .1)) translateY(calc((1 - var(--p, 0)) * 40px)); transform-origin: 50% 0; will-change: transform; transition: box-shadow .6s; }
-    .window .bar { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; background: #0d0f12; border-bottom: 1px solid var(--border); font: 600 .84rem 'Space Grotesk', sans-serif; color: var(--muted); position: relative; }
-    .window .bar .dots { position: absolute; left: 16px; display: flex; gap: 7px; }
-    .window .bar .dots i { width: 12px; height: 12px; border-radius: 50%; }
-    .window .bar .ver { position: absolute; right: 16px; font-size: .78rem; color: var(--subtle); }
-    .window video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
-    .stage .glow { position: absolute; left: 10%; right: 10%; bottom: -80px; height: 200px; background: var(--accent); filter: blur(100px); opacity: .22; border-radius: 50%; z-index: -1; transition: background .6s; }
-    .sound { position: absolute; right: 18px; bottom: 18px; z-index: 3; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px;
-      background: rgba(10,11,13,.7); border: 1px solid var(--border-strong); backdrop-filter: blur(10px); font-size: .82rem; font-weight: 600; cursor: pointer; color: var(--fg); }
-    .float { position: absolute; z-index: 3; padding: 12px 16px; border-radius: 16px; background: rgba(14,16,19,.78); border: 1px solid var(--border-strong); backdrop-filter: blur(14px);
-      box-shadow: 0 30px 60px -20px rgba(0,0,0,.8); font-size: .85rem; display: flex; align-items: center; gap: 12px; text-align: left; animation: bob 6s ease-in-out infinite; }
-    .float b { display: block; font: 700 1.05rem 'Space Grotesk', sans-serif; }
-    .float small { color: var(--muted); }
-    .float .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: 1.1rem; }
-    .float.f1 { left: -46px; top: 22%; }
-    .float.f2 { right: -40px; top: 46%; animation-delay: -2s; }
-    .float.f3 { left: 8%; bottom: -30px; animation-delay: -4s; }
-    @keyframes bob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-14px) rotate(1deg); } }
-
-    /* ── Marquee ─────────────────────────────────────── */
-    .marquee { position: relative; z-index: 2; margin: 120px 0 0; padding: 22px 0; border-block: 1px solid var(--border); overflow: hidden; background: rgba(255,255,255,.015);
-      mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
-    .marquee .track { display: flex; width: max-content; gap: 48px; animation: marq 38s linear infinite; }
-    .marquee span { font: 600 1.5rem 'Space Grotesk', sans-serif; letter-spacing: -.02em; color: var(--muted); display: inline-flex; align-items: center; gap: 48px; white-space: nowrap; }
-    .marquee span:after { content: '✦'; color: var(--accent); font-size: 1rem; transition: color .6s; }
-    @keyframes marq { to { transform: translateX(-50%); } }
-
-    /* ── Sections ────────────────────────────────────── */
-    section { position: relative; z-index: 2; padding: 130px 0 0; }
-    .head { max-width: 760px; margin: 0 auto 56px; text-align: center; }
-    .eyebrow { display: inline-flex; align-items: center; gap: 10px; font: 700 .78rem 'Space Grotesk', sans-serif; letter-spacing: .28em; text-transform: uppercase; color: var(--accent); transition: color .6s; }
-    .eyebrow:before, .eyebrow:after { content: ''; width: 22px; height: 1px; background: currentColor; opacity: .6; }
-    .head h2 { font-size: clamp(2.3rem, 5vw, 4rem); margin-top: 16px; }
-    .head p { color: var(--muted); margin-top: 18px; font-size: 1.08rem; }
-    .reveal { opacity: 0; transform: translateY(40px); filter: blur(8px); transition: opacity 1s var(--ease), transform 1s var(--ease), filter 1s var(--ease); transition-delay: var(--d, 0ms); }
-    .reveal.in { opacity: 1; transform: none; filter: none; }
-
-    /* stats */
-    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 90px; }
-    .stat { padding: 26px 22px; border-radius: var(--radius); background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.015)); border: 1px solid var(--border); text-align: left; }
-    .stat .n { font: 700 clamp(2rem, 3.6vw, 2.9rem) 'Space Grotesk', sans-serif; letter-spacing: -.04em; line-height: 1; }
-    .stat .n small { font-size: .5em; color: var(--accent); margin-left: 2px; transition: color .6s; }
-    .stat .l { color: var(--muted); font-size: .9rem; margin-top: 10px; }
-
-    /* bento */
-    .bento { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: minmax(250px, auto); gap: 16px; }
-    .card { position: relative; grid-column: span 2; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); padding: 28px; overflow: hidden; isolation: isolate;
-      transition: transform .5s var(--ease), border-color .3s; }
-    .card:hover { transform: translateY(-4px); }
-    .card:before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity .4s;
-      background: radial-gradient(420px circle at var(--x, 50%) var(--y, 50%), color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%); }
-    .card:after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0; transition: opacity .4s;
-      background: radial-gradient(300px circle at var(--x, 50%) var(--y, 50%), var(--accent), transparent 60%);
-      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-    .card:hover:before, .card:hover:after { opacity: 1; }
-    .card.w3 { grid-column: span 3; } .card.w4 { grid-column: span 4; } .card.tall { grid-row: span 2; }
-    .card h3 { font-size: 1.45rem; margin-top: 18px; }
-    .card p { color: var(--muted); margin-top: 8px; font-size: .96rem; max-width: 46ch; }
-    .card .ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); transition: color .6s, background .6s; }
-    .card .ico svg { width: 22px; height: 22px; }
-    .badge-new { position: absolute; top: 22px; right: 22px; font: 800 .7rem Inter; letter-spacing: .12em; padding: 5px 10px; border-radius: 999px; background: #ff2d95; color: #fff; box-shadow: 0 0 20px rgba(255,45,149,.6); }
-
-    /* mini demo: lyrics */
-    .lyr { position: relative; height: 252px; margin-top: 26px; overflow: hidden; mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); }
-    .lyr .roll { animation: lyr 12s steps(6) infinite; }
-    .lyr div div { font: 700 1.6rem/1 'Space Grotesk', sans-serif; height: 42px; display: flex; align-items: center; color: rgba(255,255,255,.22); transition: color .3s; animation: lyrHi 12s steps(1) infinite; }
-    @keyframes lyr { to { transform: translateY(-252px); } }
-    .lyr div div:nth-child(3) { animation-name: hi0; } .lyr div div:nth-child(4) { animation-name: hi1; } .lyr div div:nth-child(5) { animation-name: hi2; }
-    .lyr div div:nth-child(6) { animation-name: hi3; } .lyr div div:nth-child(7) { animation-name: hi4; } .lyr div div:nth-child(8) { animation-name: hi5; }
-    @keyframes hi0 { 0%, 16.6% { color: #fff; text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 60%, transparent); } 16.7%, 100% { color: rgba(255,255,255,.22); } }
-    @keyframes hi1 { 0%, 16.6% { color: rgba(255,255,255,.22); } 16.7%, 33.2% { color: #fff; } 33.3%, 100% { color: rgba(255,255,255,.22); } }
-    @keyframes hi2 { 0%, 33.2% { color: rgba(255,255,255,.22); } 33.3%, 49.9% { color: #fff; } 50%, 100% { color: rgba(255,255,255,.22); } }
-    @keyframes hi3 { 0%, 49.9% { color: rgba(255,255,255,.22); } 50%, 66.6% { color: #fff; } 66.7%, 100% { color: rgba(255,255,255,.22); } }
-    @keyframes hi4 { 0%, 66.6% { color: rgba(255,255,255,.22); } 66.7%, 83.2% { color: #fff; } 83.3%, 100% { color: rgba(255,255,255,.22); } }
-    @keyframes hi5 { 0%, 83.2% { color: rgba(255,255,255,.22); } 83.3%, 100% { color: #fff; } }
-
-    /* mini demo: palette */
-    .pal { margin-top: 24px; border-radius: 16px; background: #0a0b0d; border: 1px solid var(--border-strong); overflow: hidden; box-shadow: 0 20px 50px -20px rgba(0,0,0,.9); }
-    .pal .q { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); font-weight: 600; }
-    .pal .q kbd { margin-left: auto; font: 600 .72rem Inter; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--muted); }
-    .pal .typed { display: inline-block; overflow: hidden; white-space: nowrap; border-right: 2px solid var(--accent); width: 0; animation: type 6s steps(9) infinite, caret .7s step-end infinite; }
-    @keyframes type { 0% { width: 0; } 30%, 85% { width: 9ch; } 100% { width: 0; } }
-    @keyframes caret { 50% { border-color: transparent; } }
-    .pal .r { display: flex; align-items: center; gap: 12px; padding: 10px 16px; font-size: .9rem; opacity: 0; animation: rows 6s infinite; }
-    .pal .r:nth-child(3) { animation-delay: .12s; } .pal .r:nth-child(4) { animation-delay: .24s; }
-    .pal .r i { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg, #2b2f36, #14171b); flex: none; }
-    .pal .r small { color: var(--muted); display: block; font-size: .78rem; }
-    .pal .r.on { background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
-    @keyframes rows { 0%, 30% { opacity: 0; transform: translateY(6px); } 36%, 85% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; } }
-
-    /* mini: eq */
-    .eq { display: flex; align-items: flex-end; gap: 6px; height: 90px; margin-top: 28px; }
-    .eq i { flex: 1; border-radius: 6px 6px 3px 3px; background: linear-gradient(to top, color-mix(in srgb, var(--accent) 50%, transparent), var(--accent)); transform-origin: bottom; animation: eq 1.1s ease-in-out infinite alternate; }
-    .eq i:nth-child(odd) { animation-duration: .8s; } .eq i:nth-child(3n) { animation-duration: 1.4s; } .eq i:nth-child(4n) { animation-delay: -.5s; }
-    @keyframes eq { 0% { transform: scaleY(.15); } 100% { transform: scaleY(1); } }
-
-    /* mini: discord */
-    .rpc { margin-top: 24px; display: flex; gap: 14px; padding: 16px; border-radius: 16px; background: #1e1f22; border: 1px solid rgba(255,255,255,.06); align-items: center; }
-    .rpc .art { width: 64px; height: 64px; border-radius: 10px; background: linear-gradient(135deg, #ff6b2c, #7b3fe4); position: relative; flex: none; }
-    .rpc .art:after { content: ''; position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; background: #0a0b0d url("larpify-icon.svg") center/18px no-repeat; border: 3px solid #1e1f22; }
-    .rpc small { color: #b5bac1; font-size: .78rem; display: block; }
-    .rpc .bar2 { height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); margin-top: 8px; overflow: hidden; width: 170px; }
-    .rpc .bar2 i { display: block; height: 100%; background: #fff; animation: prog 8s linear infinite; }
-    @keyframes prog { from { width: 8%; } to { width: 100%; } }
-
-    /* mini: chart */
-    .chart { display: flex; align-items: flex-end; gap: 8px; height: 120px; margin-top: 26px; }
-    .chart i { flex: 1; border-radius: 8px 8px 4px 4px; background: rgba(255,255,255,.1); height: var(--h); transform-origin: bottom; transform: scaleY(0); transition: transform 1.1s var(--ease); transition-delay: calc(var(--k) * 70ms); }
-    .chart i.hi { background: var(--accent); box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 50%, transparent); }
-    .in .chart i { transform: scaleY(1); }
-
-    /* mini: flac */
-    .flac { display: inline-flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
-    .flac span { font: 700 .78rem Inter; letter-spacing: .06em; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.04); }
-    .flac span.hi { border-color: var(--accent); color: var(--accent); }
-
-    /* ── What's new ──────────────────────────────────── */
-    .card .new-tag { position: absolute; top: 24px; right: 24px; font: 700 .68rem 'Space Grotesk', sans-serif; letter-spacing: .14em; padding: 5px 10px; border-radius: 999px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-    /* mini: HUD editor */
-    .hud { margin-top: 24px; display: grid; grid-template-columns: 1fr 210px; gap: 16px; align-items: stretch; }
-    .hud .app { position: relative; border-radius: 16px; background: #0a0b0d; border: 1px solid var(--border-strong); min-height: 190px; overflow: hidden; }
-    .hud .app .sb { position: absolute; left: 10px; top: 10px; bottom: 10px; width: 22%; border-radius: 8px; background: rgba(255,255,255,.07); animation: hudSb 8s var(--ease) infinite; }
-    .hud .app .mn { position: absolute; top: 10px; right: 10px; bottom: 62px; left: calc(22% + 20px); border-radius: 8px; background: rgba(255,255,255,.04); animation: hudMn 8s var(--ease) infinite; }
-    .hud .app .pl { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 42px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 22%, #15181c); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); display: flex; align-items: center; gap: 8px; padding: 0 10px; animation: hudPl 8s var(--ease) infinite; }
-    .hud .app .pl i { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, #ff6b2c, #7b3fe4); flex: none; }
-    .hud .app .pl b { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.15); position: relative; overflow: hidden; }
-    .hud .app .pl b:after { content: ''; position: absolute; inset: 0 40% 0 0; background: var(--accent); }
-    @keyframes hudSb { 0%, 20% { width: 22%; } 30%, 55% { width: 14%; } 65%, 100% { width: 22%; } }
-    @keyframes hudMn { 0%, 20% { left: calc(22% + 20px); bottom: 62px; } 30%, 55% { left: calc(14% + 20px); bottom: 62px; } 65%, 100% { left: calc(22% + 20px); bottom: 74px; } }
-    @keyframes hudPl { 0%, 20% { left: 10px; right: 10px; bottom: 10px; border-radius: 8px; } 30%, 55% { left: 10px; right: 10px; bottom: 10px; border-radius: 8px; } 65%, 100% { left: 18%; right: 18%; bottom: 16px; border-radius: 999px; } }
-    .hud .ctl { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.03); border: 1px solid var(--border); font-size: .76rem; color: var(--muted); }
-    .hud .sl2 { display: flex; flex-direction: column; gap: 6px; }
-    .hud .sl2 span { display: block; height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); position: relative; }
-    .hud .sl2 span:after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--v, 50%); border-radius: inherit; background: var(--accent); animation: slv 8s var(--ease) infinite; animation-delay: var(--dl, 0s); }
-    @keyframes slv { 0%, 20% { width: var(--v); } 30%, 55% { width: calc(var(--v) - 22%); } 65%, 100% { width: var(--v); } }
-    .hud .code { font: 600 .7rem ui-monospace, Consolas, monospace; color: var(--accent); background: #0a0b0d; border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 8px; padding: 7px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-    .chips span { font: 600 .76rem Inter; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.04); color: var(--fg); }
-    /* mini: sources */
-    .src { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
-    .src .row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--border); font-size: .86rem; opacity: 0; transform: translateX(-10px); transition: opacity .7s var(--ease), transform .7s var(--ease); transition-delay: calc(var(--k) * 90ms + 200ms); }
-    .in .src .row { opacity: 1; transform: none; }
-    .src .row i { width: 26px; height: 26px; border-radius: 6px; background: var(--c); flex: none; opacity: .85; }
-    .src .row b { font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .badge { font: 800 .62rem Inter; letter-spacing: .08em; padding: 3px 7px; border-radius: 6px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
-    /* mini: backdrop */
-    .bd { position: relative; height: 130px; margin-top: 22px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border-strong); background: linear-gradient(120deg, #ff6b2c, #7b3fe4, #00d4ff, #ff2d95); background-size: 300% 300%; animation: bdMove 10s ease-in-out infinite alternate; }
-    .bd:after { content: ''; position: absolute; inset: 0; background: rgba(5,6,7,.35); backdrop-filter: blur(6px); }
-    .bd span { position: absolute; z-index: 2; left: 12px; bottom: 10px; font: 700 .72rem Inter; letter-spacing: .08em; padding: 4px 9px; border-radius: 999px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.18); }
-    @keyframes bdMove { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
-    /* mini: pip */
-    .pip { position: relative; height: 130px; margin-top: 22px; border-radius: 14px; border: 1px solid var(--border); background: repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 12px, transparent 12px 24px), #0a0b0d; overflow: hidden; }
-    .pip .w { position: absolute; right: 12px; bottom: 12px; width: 150px; padding: 10px; border-radius: 12px; display: flex; gap: 10px; align-items: center; background: rgba(30,32,36,.92); border: 1px solid var(--border-strong); box-shadow: 0 14px 40px -10px rgba(0,0,0,.9); font-size: .72rem; animation: pipOp 5s ease-in-out infinite; }
-    .pip .w i { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg, #00d4ff, #1b2a6b); flex: none; }
-    .pip .pin { position: absolute; top: 10px; left: 12px; font: 700 .68rem Inter; color: var(--accent); }
-    @keyframes pipOp { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-    /* mini: folders */
-    .fold { margin-top: 20px; display: flex; flex-direction: column; gap: 4px; font-size: .86rem; }
-    .fold div { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 9px; }
-    .fold .f { font-weight: 700; background: rgba(255,255,255,.04); }
-    .fold .p { margin-left: 22px; color: var(--muted); }
-    .fold .p.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-    /* mini: multi-tap */
-    .taps { display: grid; gap: 8px; margin-top: 20px; font-size: .84rem; }
-    .taps div { display: flex; align-items: center; gap: 10px; }
-    .taps kbd { font: 700 .72rem Inter; min-width: 46px; text-align: center; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.05); color: var(--accent); }
-    /* mini: normalization */
-    .norm { display: flex; align-items: center; gap: 6px; height: 80px; margin-top: 24px; position: relative; }
-    .norm i { flex: 1; border-radius: 6px; background: rgba(255,255,255,.12); height: var(--h); transition: height 1.2s var(--ease); transition-delay: calc(var(--k) * 60ms + 300ms); }
-    .in .norm i { height: 62%; background: color-mix(in srgb, var(--accent) 55%, transparent); }
-    .norm:after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
-    /* changelog */
-    .log { margin-top: 56px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); overflow: hidden; }
-    .log .lh { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--border); font: 600 .9rem 'Space Grotesk', sans-serif; }
-    .log .lh a { color: var(--muted); font: 500 .84rem Inter; } .log .lh a:hover { color: var(--fg); }
-    .log ol { list-style: none; }
-    .log li { display: grid; grid-template-columns: 86px 1fr; gap: 16px; padding: 13px 22px; border-bottom: 1px solid var(--border); font-size: .92rem; align-items: baseline; }
-    .log li:last-child { border-bottom: 0; }
-    .log li code { font: 700 .8rem ui-monospace, Consolas, monospace; color: var(--accent); }
-    .log li span { color: var(--muted); }
-    .log li span b { color: var(--fg); font-weight: 600; }
-    .themes .grp { width: 100%; text-align: center; color: var(--subtle); font: 700 .72rem 'Space Grotesk', sans-serif; letter-spacing: .22em; text-transform: uppercase; margin: 14px 0 2px; }
-
-    /* ── Showcase ────────────────────────────────────── */
-    .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 28px; }
-    .tab { position: relative; overflow: hidden; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.04); color: var(--muted); font: 600 .9rem Inter; cursor: pointer; transition: color .2s, border-color .2s; }
-    .tab.on { color: var(--fg); border-color: var(--accent); }
-    .tab .pg { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--accent); }
-    .tab.on .pg { animation: pg 5s linear forwards; }
-    .shows.paused .tab.on .pg { animation-play-state: paused; }
-    @keyframes pg { to { width: 100%; } }
-    .screen { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid var(--border-strong); background: #0b0c0f; aspect-ratio: 16 / 10;
-      box-shadow: 0 60px 140px -40px rgba(0,0,0,.9); }
-    .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.06); filter: blur(10px); transition: opacity .8s var(--ease), transform 1.2s var(--ease), filter .8s; cursor: zoom-in; }
-    .screen img.on { opacity: 1; transform: none; filter: none; }
-    .caption { text-align: center; margin-top: 22px; min-height: 56px; }
-    .caption b { font: 700 1.2rem 'Space Grotesk', sans-serif; display: block; }
-    .caption span { color: var(--muted); font-size: .95rem; }
-
-    /* ── Wrapped ─────────────────────────────────────── */
-    .wrapped { position: relative; border-radius: 34px; overflow: hidden; padding: 70px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 50px; align-items: center;
-      background: radial-gradient(80% 90% at 0% 0%, rgba(255,45,149,.35), transparent 60%), radial-gradient(80% 90% at 100% 100%, rgba(123,63,228,.45), transparent 60%), #0c0710; border: 1px solid rgba(255,255,255,.12); }
-    .wrapped:before { content: 'WRAPPED WRAPPED WRAPPED WRAPPED WRAPPED WRAPPED'; position: absolute; left: -5%; top: 50%; white-space: nowrap; font: 700 180px/1 'Space Grotesk'; letter-spacing: -.05em;
-      color: transparent; -webkit-text-stroke: 1.5px rgba(255,255,255,.06); transform: translateY(-50%) rotate(-8deg); animation: marq 40s linear infinite; pointer-events: none; }
-    .wrapped h2 { font-size: clamp(2.6rem, 5.5vw, 4.6rem); }
-    .wrapped h2 em { font-style: normal; background: linear-gradient(90deg, #ff2d95, #ffb547, #ff2d95); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 4s linear infinite; }
-    .wrapped p { color: #d8cfe0; margin-top: 18px; font-size: 1.08rem; max-width: 46ch; }
-    .wrapped ul { list-style: none; margin-top: 26px; display: grid; gap: 10px; }
-    .wrapped li { display: flex; gap: 12px; align-items: center; color: #e9e2ef; }
-    .wrapped li:before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ff2d95; box-shadow: 0 0 12px #ff2d95; flex: none; }
-    .story { position: relative; width: 300px; height: 520px; margin: 0 auto; border-radius: 30px; overflow: hidden; border: 1px solid rgba(255,255,255,.18);
-      box-shadow: 0 50px 100px -30px rgba(0,0,0,.9), 0 0 80px -20px rgba(255,45,149,.6); transform: rotate(4deg); animation: storyBg 16s infinite; }
-    @keyframes storyBg { 0%, 24% { background: radial-gradient(120% 80% at 20% 0%, #ff3d71, #14040a 70%); } 25%, 49% { background: radial-gradient(120% 80% at 80% 0%, #8b5cff, #05041a 70%); }
-      50%, 74% { background: radial-gradient(120% 80% at 20% 100%, #ff6b2c, #160606 70%); } 75%, 100% { background: radial-gradient(120% 80% at 50% 0%, #ffd23f, #170d02 70%); } }
-    .story .bars { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; gap: 5px; z-index: 3; }
-    .story .bars i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; position: relative; }
-    .story .bars i:after { content: ''; position: absolute; inset: 0; background: #fff; transform-origin: left; transform: scaleX(0); animation: sbar 16s linear infinite; animation-delay: calc(var(--k) * 4s); }
-    @keyframes sbar { 0% { transform: scaleX(0); } 25% { transform: scaleX(1); } 25.01%, 100% { transform: scaleX(0); } }
-    .story .sl { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; opacity: 0; animation: slide 16s infinite; animation-delay: calc(var(--k) * 4s); }
-    @keyframes slide { 0% { opacity: 0; transform: scale(.9); filter: blur(10px); } 3%, 22% { opacity: 1; transform: none; filter: none; } 25%, 100% { opacity: 0; transform: scale(1.08); filter: blur(10px); } }
-    .story .k { font: 700 .66rem Inter; letter-spacing: .24em; text-transform: uppercase; color: rgba(255,255,255,.75); }
-    .story .big { font: 700 4.4rem/1 'Space Grotesk'; letter-spacing: -.05em; margin-top: 12px; text-shadow: 0 0 40px rgba(255,61,113,.8); }
-    .story .art { width: 150px; height: 150px; border-radius: 50%; margin: 18px auto 14px; background: conic-gradient(from 0deg, #8b5cff, #00e1ff, #8b5cff); box-shadow: 0 0 0 4px #8b5cff, 0 0 60px #8b5cff; animation: spin 8s linear infinite; }
-    .story .vinyl { width: 170px; height: 170px; border-radius: 50%; margin: 10px auto 18px; background: radial-gradient(circle, #ff6b2c 0 28%, #111 28.5% 30%, transparent 30%), repeating-radial-gradient(circle, #0c0c0e 0 2px, #1d1d21 2px 4px); animation: spin 3s linear infinite; box-shadow: 0 20px 40px rgba(0,0,0,.6); }
-    .story h4 { font: 700 1.8rem/1.05 'Space Grotesk'; letter-spacing: -.03em; }
-    .story .holo { padding: 22px; border-radius: 20px; border: 1px solid rgba(255,210,63,.6); background: linear-gradient(140deg, rgba(255,210,63,.25), rgba(0,0,0,.45), rgba(255,61,113,.3)); margin-top: 16px; position: relative; overflow: hidden; }
-    .story .holo:after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.35) 45%, transparent 60%); background-size: 200% 100%; animation: sheen 2.5s linear infinite; mix-blend-mode: overlay; }
-
-    /* ── Themes ──────────────────────────────────────── */
-    .themes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-    .theme { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 999px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.04); font-weight: 600; font-size: .92rem; cursor: pointer; color: var(--fg); transition: transform .3s var(--ease), border-color .3s, background .3s; }
-    .theme i { width: 26px; height: 26px; border-radius: 50%; background: var(--c); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 70%, transparent); }
-    .theme:hover { transform: translateY(-3px); }
-    .theme.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
-    .theme-note { text-align: center; color: var(--subtle); font-size: .88rem; margin-top: 18px; }
-    .layouts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 56px; }
-    .lay { border-radius: 18px; border: 1px solid var(--border); background: var(--surface); padding: 14px; text-align: center; font-size: .86rem; color: var(--muted); }
-    .lay .m { height: 92px; border-radius: 10px; background: #0a0b0d; border: 1px solid var(--border); position: relative; overflow: hidden; margin-bottom: 10px; }
-    .lay .m i { position: absolute; border-radius: 4px; background: rgba(255,255,255,.1); }
-    .lay .m i.a { background: color-mix(in srgb, var(--accent) 55%, transparent); transition: background .6s; }
-
-    /* ── Download ────────────────────────────────────── */
-    .dl { position: relative; border-radius: 36px; padding: 90px 40px; text-align: center; overflow: hidden; border: 1px solid var(--border-strong);
-      background: radial-gradient(70% 100% at 50% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), var(--surface); }
-    .dl h2 { font-size: clamp(2.6rem, 6vw, 5rem); }
-    .dl p { color: var(--muted); max-width: 620px; margin: 20px auto 0; font-size: 1.08rem; }
-    .dl .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 36px; }
-    .dl .small { margin-top: 20px; color: var(--subtle); font-size: .88rem; }
-    .dl .rings { position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px 0 0 -450px; pointer-events: none; }
-    .dl .rings i { position: absolute; inset: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); animation: ring 6s linear infinite; }
-    .dl .rings i:nth-child(2) { animation-delay: -2s; } .dl .rings i:nth-child(3) { animation-delay: -4s; }
-    @keyframes ring { from { transform: scale(.2); opacity: 1; } to { transform: scale(1); opacity: 0; } }
-
-    footer { position: relative; z-index: 2; padding: 90px 0 50px; color: var(--subtle); font-size: .88rem; }
-    footer .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; align-items: center; border-top: 1px solid var(--border); padding-top: 30px; }
-    footer a:hover { color: var(--fg); }
-    footer .fl { display: flex; gap: 20px; }
-
-    /* lightbox */
-    .lb { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center; padding: 30px; background: rgba(0,0,0,.88); backdrop-filter: blur(10px); cursor: zoom-out; }
-    .lb.on { display: flex; animation: fadeUp .4s var(--ease); }
-    .lb img { max-height: 92vh; border-radius: 16px; border: 1px solid var(--border-strong); }
-
-    @media (max-width: 980px) {
-      .links { display: none; }
-      .bento { grid-template-columns: 1fr 1fr; }
-      .card, .card.w3, .card.w4 { grid-column: span 2; }
-      .card.tall { grid-row: auto; }
-      .stats { grid-template-columns: repeat(2, 1fr); }
-      .stat:last-child { grid-column: span 2; }
-      .wrapped { grid-template-columns: 1fr; padding: 40px 26px; }
-      .layouts { grid-template-columns: repeat(2, 1fr); }
-      .float { display: none; }
-      .hud { grid-template-columns: 1fr; }
-      .log li { grid-template-columns: 1fr; gap: 2px; }
-    }
-    @media (max-width: 560px) { .nav-r .gh { display: none; } .hero { padding-top: 130px; } }
-    @media (prefers-reduced-motion: reduce) {
-      *, *:before, *:after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
-      .hero h1 .ch, .hero p.sub, .hero .cta, .hero .meta, .orb { opacity: 1; transform: none; }
-    }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="site.css" />
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }</script>
 </head>
 <body>
-  <div class="aurora"><i></i><i></i><i></i></div>
-  <div class="grain"></div>
-  <div class="cursor-glow"></div>
-
-  <nav id="nav">
-    <div class="nav-in">
-      <a class="brand" href="#top" aria-label="Larpify">
-        <svg viewBox="0 0 512 512" aria-hidden="true"><use href="#mark" /></svg>
-        <span>larpify<b>.</b></span>
-      </a>
-      <div class="links">
-        <a href="#demo" data-i18n="nav.demo">Demo</a>
-        <a href="#features" data-i18n="nav.features">Funkcje</a>
-        <a href="#new" data-i18n="nav.new">Nowości</a>
-        <a href="#wrapped">Wrapped</a>
-        <a href="#themes" data-i18n="nav.themes">Motywy</a>
-        <a href="#download" data-i18n="nav.download">Pobierz</a>
-      </div>
-      <div class="nav-r">
-        <button id="langToggle" class="btn btn-ghost btn-sm" type="button">EN</button>
-        <a class="btn btn-ghost btn-sm gh" href="https://github.com/LarpClient/larpify" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
-          <span id="stars">GitHub</span>
-        </a>
-        <a class="btn btn-accent btn-sm" href="#download"><span data-i18n="nav.get">Pobierz</span></a>
-      </div>
+  <header class="nav">
+    <a class="brand" href="#top"><img src="larpify-icon.svg" alt="" width="30" height="30" />larpify<b>.</b></a>
+    <nav>
+      <a href="#sources" data-en="Sources">Źródła</a>
+      <a href="#demo" data-en="Demo">Demo</a>
+      <a href="#features" data-en="Features">Funkcje</a>
+      <a href="#themes" data-en="Themes">Motywy</a>
+      <a href="#new" data-en="Changelog">Nowości</a>
+    </nav>
+    <div class="nav-r">
+      <button class="chip" id="paletteBtn" type="button" title="Ctrl+K">Ctrl K</button>
+      <button class="chip" id="lang" type="button">EN</button>
+      <a class="chip" href="https://github.com/LarpClient/larpify" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn small" href="#download" data-en="Download">Pobierz</a>
     </div>
-  </nav>
-
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <linearGradient id="lime" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#8FE33A" /><stop offset="1" stop-color="#C9FF8A" /></linearGradient>
-      <symbol id="mark" viewBox="0 0 512 512">
-        <g transform="translate(256 268) rotate(-16)">
-          <path d="M -168 6 A 168 58 0 0 1 168 -6" fill="none" stroke="#B5FF65" stroke-opacity=".35" stroke-width="16" stroke-linecap="round" />
-          <rect x="-96" y="-34" width="50" height="104" rx="18" fill="url(#lime)" />
-          <rect x="-30" y="-84" width="50" height="154" rx="18" fill="url(#lime)" />
-          <rect x="36" y="-138" width="62" height="208" rx="20" fill="url(#lime)" />
-          <path d="M 56 -86 L 84 -68 L 56 -50 Z" fill="#0A0B0D" stroke="#0A0B0D" stroke-width="6" stroke-linejoin="round" />
-          <path d="M 168 -6 A 168 58 0 0 1 -168 6" fill="none" stroke="#B5FF65" stroke-width="18" stroke-linecap="round" />
-        </g>
-        <path d="M 392 96 C 396 128 404 136 436 140 C 404 144 396 152 392 184 C 388 152 380 144 348 140 C 380 136 388 128 392 96 Z" fill="#B5FF65" />
-      </symbol>
-    </defs>
-  </svg>
+  </header>
 
   <main id="top">
-    <!-- HERO -->
-    <header class="hero">
-      <div class="wrap">
-        <div class="orb"><img class="logo" src="larpify-icon.svg" alt="" width="96" height="96" style="position:relative;z-index:2;border-radius:24px" /></div>
-        <a class="pill" href="#new"><span class="tag" id="verTag">v1.6.1</span><span data-i18n="hero.pill">Nowość: edytor HUD, foldery playlist i SoundCloud + Bandcamp</span><span class="arr">→</span></a>
-        <h1 id="heroTitle" data-pl="Twoja muzyka.|Twoje zasady." data-en="Your music.|Your rules."></h1>
-        <p class="sub" data-i18n="hero.sub">Błyskawiczny odtwarzacz muzyki zbudowany w Rust + Tauri. Spotify, YouTube, SoundCloud, Bandcamp i pliki FLAC w jednej playliście, teksty na żywo, 21 motywów, edytor GUI na żywo, paleta Ctrl+K, Discord RPC i prywatne statystyki — bez Electrona i bez zakładania konta.</p>
+    <section class="hero">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="hero-copy">
+        <h1><span data-en="Your music.">Twoja muzyka.</span><br /><em data-en="Your rules.">Twoje zasady.</em></h1>
+        <p data-en="Spotify, YouTube, SoundCloud, Bandcamp and your own files in one queue. Free, open source, no Larpify account.">Spotify, YouTube, SoundCloud, Bandcamp i własne pliki w jednej kolejce. Za darmo, open source, bez konta Larpify.</p>
         <div class="cta">
-          <a class="btn btn-accent btn-lg magnetic" href="#download">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>
-            <span data-i18n="hero.dl">Pobierz na Windows</span><span class="shine"></span>
-          </a>
-          <a class="btn btn-ghost btn-lg" href="#demo"><span data-i18n="hero.watch">▶ Zobacz demo</span></a>
+          <a class="btn" id="heroDownload" href="#download" data-en="Download">Pobierz</a>
+          <button class="btn ghost" id="beat" type="button" aria-pressed="false">
+            <span id="beatIcon" aria-hidden="true">▶</span> <span id="beatText">Puść beat</span>
+          </button>
         </div>
-        <div class="meta">
-          <span id="sizeMeta" data-i18n="hero.m1">Instalator ~3.5 MB</span>
-          <span data-i18n="hero.m2">Zero Electrona</span>
-          <span data-i18n="hero.m3">Bez konta i kluczy API</span>
-          <span data-i18n="hero.m4">Open Source</span>
-        </div>
+        <p class="meta"><span id="heroMeta">Windows · Android · iPhone · Linux</span></p>
+      </div>
+      <p class="hint" data-en="Drag to spin the record. The beat is generated in your browser.">Przeciągnij, żeby zakręcić płytą. Beat powstaje na żywo w Twojej przeglądarce.</p>
+    </section>
 
-        <div class="stage" id="demo">
-          <div class="glow"></div>
-          <div class="float f1"><div class="ic">♫</div><div><b data-i18n="fl.lyr">Teksty na żywo</b><small>LRCLIB · 60 FPS</small></div></div>
-          <div class="float f2"><div class="ic">⌘</div><div><b>Ctrl + K</b><small data-i18n="fl.pal">Wszystko w jednym oknie</small></div></div>
-          <div class="float f3"><div class="ic">✦</div><div><b>Larpify Wrapped</b><small data-i18n="fl.wr">Twój miesiąc w muzyce</small></div></div>
-          <div class="window" id="window">
-            <div class="bar"><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>larpify<b class="accent">.</b><span class="ver" id="verBar">v1.6.1</span></div>
-            <video id="vid" src="media/demo.mp4?v=0.2.5" poster="media/poster.jpg?v=0.2.5" autoplay muted loop playsinline preload="metadata"></video>
+    <section id="sources" class="wrap split">
+      <div>
+        <h2 data-en="Five sources, one queue">Pięć źródeł, jedna kolejka</h2>
+        <p data-en="Click a source. That is how it works in the app: tracks from different places sit next to each other and play in order.">Kliknij źródło. Tak to działa w aplikacji: utwory z różnych miejsc stoją obok siebie i grają po kolei.</p>
+        <div class="sources">
+          <button type="button" data-src="Spotify" style="--c:#1ed760">Spotify</button>
+          <button type="button" data-src="YouTube" style="--c:#ff4d4d">YouTube</button>
+          <button type="button" data-src="SoundCloud" style="--c:#ff8a33">SoundCloud</button>
+          <button type="button" data-src="Bandcamp" style="--c:#4fc3d9">Bandcamp</button>
+          <button type="button" data-src="FLAC" style="--c:#c9ff8a" data-en="Your files">Twoje pliki</button>
+        </div>
+        <p class="fine" data-en="Playing Spotify tracks needs Spotify Premium.">Do odtwarzania utworów ze Spotify potrzebne jest Spotify Premium.</p>
+      </div>
+      <div class="queue">
+        <div class="queue-head"><span data-en="Queue">Kolejka</span><button type="button" id="clearQueue" data-en="Clear">Wyczyść</button></div>
+        <ol id="queue"></ol>
+      </div>
+    </section>
+
+    <section id="demo" class="wrap">
+      <h2 data-en="See it">Zobacz</h2>
+      <div class="tabs" id="tabs">
+        <button type="button" data-img="video" aria-pressed="true" data-en="Video">Wideo</button>
+        <button type="button" data-img="home" aria-pressed="false" data-en="Home">Start</button>
+        <button type="button" data-img="lyrics" aria-pressed="false" data-en="Lyrics">Teksty</button>
+        <button type="button" data-img="command-palette" aria-pressed="false">Ctrl K</button>
+        <button type="button" data-img="stats" aria-pressed="false" data-en="Stats">Statystyki</button>
+        <button type="button" data-img="wrapped" aria-pressed="false">Wrapped</button>
+        <button type="button" data-img="artist" aria-pressed="false" data-en="Artist">Wykonawca</button>
+      </div>
+      <figure class="screen">
+        <video id="video" src="media/demo.mp4" poster="media/poster.jpg" controls muted loop playsinline preload="none"></video>
+        <img id="shot" alt="" hidden />
+      </figure>
+      <p class="fine" data-en="Recording and screenshots come from an earlier desktop version.">Nagranie i zrzuty pochodzą ze starszej wersji na PC.</p>
+    </section>
+
+    <section id="features" class="wrap">
+      <h2 data-en="What is inside">Co jest w środku</h2>
+      <dl class="features">
+        <div><dt data-en="Synced lyrics">Teksty na żywo</dt><dd data-en="Lyrics from LRCLIB follow the song. Click a line to jump there.">Teksty z LRCLIB płyną razem z utworem. Klikasz linijkę i przeskakujesz.</dd></div>
+        <div><dt data-en="Priority queue">Kolejka z priorytetem</dt><dd data-en="Songs you add by hand play before the rest of the playlist.">Ręcznie dodane utwory grają przed resztą playlisty.</dd></div>
+        <div><dt>Ctrl + K</dt><dd data-en="Library, search and commands in one box. It works on this page too.">Biblioteka, wyszukiwanie i komendy w jednym oknie. Na tej stronie też działa.</dd></div>
+        <div><dt data-en="Gestures on phones">Gesty na telefonie</dt><dd data-en="Swipe the cover to skip, pull down to close, swipe a track to queue it.">Przesuń okładkę, żeby zmienić utwór, pociągnij w dół, żeby zamknąć, przesuń utwór, żeby dodać do kolejki.</dd></div>
+        <div><dt data-en="Jam and Blend">Jam i Blend</dt><dd data-en="Listen together with friends and mix your tastes.">Słuchaj razem ze znajomymi i mieszaj gusta.</dd></div>
+        <div><dt data-en="Device sync">Synchronizacja urządzeń</dt><dd data-en="Move your library between PC and phone with a code.">Przenieś bibliotekę między PC a telefonem za pomocą kodu.</dd></div>
+        <div><dt data-en="Sleep timer">Wyłącznik czasowy</dt><dd data-en="Stop after a set time or at the end of the song.">Zatrzymaj muzykę po czasie albo po końcu utworu.</dd></div>
+        <div><dt data-en="Playlists and folders">Playlisty i foldery</dt><dd data-en="Folders, duplicate removal, custom covers, Spotify and CSV import.">Foldery, usuwanie duplikatów, własne okładki, import ze Spotify i CSV.</dd></div>
+        <div><dt data-en="Stats and Wrapped">Statystyki i Wrapped</dt><dd data-en="Counted on your device, with a monthly and yearly story.">Liczone na Twoim urządzeniu, z podsumowaniem miesiąca i roku.</dd></div>
+        <div><dt data-en="Discord and scrobbling">Discord i scrobbling</dt><dd data-en="Discord Rich Presence on desktop, Last.fm and ListenBrainz if you want.">Discord Rich Presence na komputerze, Last.fm i ListenBrainz, jeśli chcesz.</dd></div>
+      </dl>
+    </section>
+
+    <section id="themes" class="wrap">
+      <h2 data-en="23 themes">23 motywy</h2>
+      <p data-en="Pick one. This page changes with it, the record too.">Wybierz. Strona zmienia się razem z motywem, płyta też.</p>
+      <div class="swatches" id="swatches"></div>
+    </section>
+
+    <section id="download" class="wrap">
+      <h2 data-en="Download">Pobierz</h2>
+      <p id="version" class="fine"></p>
+      <div class="downloads">
+        <article data-os="windows">
+          <h3>Windows 10/11</h3>
+          <a class="btn" data-file="Larpify-Setup.exe">Larpify-Setup.exe</a>
+          <p data-en="Windows may warn about an unknown publisher: More info, then Run anyway.">Windows może ostrzec o nieznanym wydawcy: „Więcej informacji”, potem „Uruchom mimo to”.</p>
+        </article>
+        <article data-os="android">
+          <h3>Android 7+</h3>
+          <a class="btn" data-file="Larpify.apk">Larpify.apk</a>
+          <p data-en="Allow installing from your browser when the phone asks.">Gdy telefon zapyta, pozwól przeglądarce na instalację.</p>
+        </article>
+        <article data-os="ios">
+          <h3>iPhone</h3>
+          <div class="row">
+            <a class="btn" href="altstore://source?url=https://larpclient.github.io/larpify/altstore.json">AltStore</a>
+            <a class="btn ghost" href="sidestore://source?url=https://larpclient.github.io/larpify/altstore.json">SideStore</a>
           </div>
-        </div>
-
-        <div class="stats">
-          <div class="stat reveal"><div class="n"><span data-count="3.5" data-dec="1">0</span><small>MB</small></div><div class="l" data-i18n="st.size">instalator</div></div>
-          <div class="stat reveal" style="--d:80ms"><div class="n"><span data-count="21">0</span></div><div class="l" data-i18n="st.themes">motywów kolorystycznych</div></div>
-          <div class="stat reveal" style="--d:160ms"><div class="n"><span data-count="5">0</span></div><div class="l" data-i18n="st.sources">źródeł muzyki w jednej playliście</div></div>
-          <div class="stat reveal" style="--d:240ms"><div class="n"><span data-count="60">0</span><small>FPS</small></div><div class="l" data-i18n="st.fps">płynne teksty</div></div>
-          <div class="stat reveal" style="--d:320ms"><div class="n"><span data-count="0">0</span></div><div class="l" data-i18n="st.el">linijek Electrona</div></div>
-        </div>
-      </div>
-    </header>
-
-    <div class="marquee" aria-hidden="true"><div class="track" id="marq"></div></div>
-
-    <!-- FEATURES -->
-    <section id="features">
-      <div class="wrap">
-        <div class="head reveal">
-          <span class="eyebrow" data-i18n="f.eyebrow">Funkcje</span>
-          <h2 data-i18n="f.title">Wszystko, czego brakowało w innych apkach</h2>
-          <p data-i18n="f.sub">Moc power-usera w aplikacji, która waży mniej niż jedno zdjęcie z telefonu.</p>
-        </div>
-        <div class="bento">
-          <article class="card w4 reveal">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg></div>
-            <h3 data-i18n="c.lyr.t">Teksty zsynchronizowane w 60 FPS</h3>
-            <p data-i18n="c.lyr.p">Linia po linii i słowo po słowie z LRCLIB. Klikasz linijkę — przewijasz utwór. Przesunięcie czasu ±0.5 s zapisywane osobno dla każdego utworu.</p>
-            <div class="lyr"><div class="roll">
-              <div>&nbsp;</div><div>&nbsp;</div>
-              <div>I've been tryna call</div><div>I've been on my own for long enough</div><div>Maybe you can show me how to love</div>
-              <div>I'm going through withdrawals</div><div>You don't even have to do too much</div><div>You can turn me on with just a touch</div>
-              <div>&nbsp;</div><div>&nbsp;</div>
-            </div></div>
-          </article>
-          <article class="card w2 reveal" style="--d:80ms">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12h8M12 8v8"/></svg></div>
-            <h3>Ctrl + K</h3>
-            <p data-i18n="c.pal.p">Jedno okno do biblioteki, katalogu na żywo i komend.</p>
-            <div class="pal">
-              <div class="q">⌕ <span class="typed">daft punk</span><kbd>Esc</kbd></div>
-              <div class="r on"><i style="background:linear-gradient(135deg,#2a2a2a,#555)"></i><div>Get Lucky<small>Daft Punk · Pharrell</small></div></div>
-              <div class="r"><i style="background:linear-gradient(135deg,#ff6b2c,#7b3fe4)"></i><div>Instant Crush<small>Daft Punk · Julian Casablancas</small></div></div>
-              <div class="r"><i style="background:linear-gradient(135deg,#00d4ff,#1b2a6b)"></i><div>Random Access Memories<small>Album · 2013</small></div></div>
-            </div>
-          </article>
-          <article class="card w2 reveal" style="--d:120ms">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
-            <h3 data-i18n="c.light.t">Lekki jak piórko</h3>
-            <p data-i18n="c.light.p">Natywna powłoka Tauri w Rust, wirtualizacja list, IndexedDB i pauza animacji po zminimalizowaniu.</p>
-            <div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          </article>
-          <article class="card w2 reveal" style="--d:80ms">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.3 18.3 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.2 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.1 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.9-9.7-3.6-13.7ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg></div>
-            <h3 data-i18n="c.rpc.t">Discord Rich Presence</h3>
-            <p data-i18n="c.rpc.p">Okładka, artysta, pasek postępu i przyciski — znajomi widzą, czego słuchasz. Plus scrobbling do Last.fm i ListenBrainz.</p>
-            <div class="rpc"><div class="art"></div><div><small data-i18n="c.rpc.l">SŁUCHA LARPIFY</small><b>Blinding Lights</b><small>The Weeknd</small><div class="bar2"><i></i></div></div></div>
-          </article>
-          <article class="card w2 reveal" style="--d:160ms">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
-            <h3 data-i18n="c.stats.t">Prywatne statystyki</h3>
-            <p data-i18n="c.stats.p">Czas słuchania, top artyści i utwory, zapisane tygodnie — wszystko liczone lokalnie, nic nie wychodzi z Twojego komputera.</p>
-            <div class="chart"><i style="--h:40%;--k:0"></i><i style="--h:62%;--k:1"></i><i style="--h:48%;--k:2"></i><i style="--h:80%;--k:3"></i><i style="--h:55%;--k:4"></i><i class="hi" style="--h:100%;--k:5"></i><i style="--h:70%;--k:6"></i></div>
-          </article>
-          <article class="card w2 reveal">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></div>
-            <h3 data-i18n="c.flac.t">Lokalne pliki bez strat</h3>
-            <p data-i18n="c.flac.p">Własna kolekcja obok katalogu online — z pełnym odtwarzaniem lossless.</p>
-            <div class="flac"><span class="hi">FLAC 24-bit/96kHz</span><span>WAV</span><span>MP3</span><span>OGG</span></div>
-          </article>
-          <article class="card w2 reveal" style="--d:80ms">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h12"/></svg></div>
-            <h3 data-i18n="c.q.t">Priority Queue</h3>
-            <p data-i18n="c.q.p">Ręcznie dodane utwory grają przed resztą playlisty (FIFO). Historia kolejki, zapis jako playlista, autoodtwarzanie „radio”.</p>
-          </article>
-          <article class="card w2 reveal" style="--d:160ms">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg></div>
-            <h3 data-i18n="c.desk.t">Desktopowe supermoce</h3>
-            <p data-i18n="c.desk.p">Mini-player zawsze na wierzchu, globalne skróty, import ze Spotify i CSV, automatyczne aktualizacje.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- WHAT'S NEW -->
-    <section id="new">
-      <div class="wrap">
-        <div class="head reveal">
-          <span class="eyebrow" data-i18n="n.eyebrow">Co nowego · v1.0 → v1.6</span>
-          <h2 data-i18n="n.title">Larpify urósł. Instalator wciąż mały.</h2>
-          <p data-i18n="n.sub">Edytor HUD, nowe źródła muzyki, foldery playlist, własne tła i natywny instalator — wszystko, co weszło od ostatniej wersji strony.</p>
-        </div>
-        <div class="bento">
-          <article class="card w4 reveal">
-            <span class="new-tag">v1.5 – v1.6</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M9 15h12"/></svg></div>
-            <h3 data-i18n="n.hud.t">Edytor GUI i HUD na żywo</h3>
-            <p data-i18n="n.hud.p">Przesuwaj panele, zmieniaj szerokości, odstępy, zaokrąglenia i skalę całego interfejsu — z podglądem na żywo. Pasek odtwarzacza na dole lub na górze, pełnej szerokości albo pływający, z własną kolejnością sekcji i elementów.</p>
-            <div class="hud">
-              <div class="app"><div class="sb"></div><div class="mn"></div><div class="pl"><i></i><b></b></div></div>
-              <div class="ctl">
-                <div class="sl2"><small data-i18n="n.hud.s1">Szerokość paska bocznego</small><span style="--v:70%"></span></div>
-                <div class="sl2"><small data-i18n="n.hud.s2">Skala HUD</small><span style="--v:58%;--dl:-.4s"></span></div>
-                <div class="sl2"><small data-i18n="n.hud.s3">Rozmycie szkła</small><span style="--v:80%;--dl:-.8s"></span></div>
-                <div class="code">LARPHUD:eyJwbGF5ZXJGbG9h…</div>
-              </div>
-            </div>
-            <div class="chips"><span data-i18n="n.hud.c1">Presety: Domyślny · Pływający · Kompakt · Kinowy</span><span data-i18n="n.hud.c2">Kody HUD do udostępniania</span></div>
-          </article>
-          <article class="card w2 reveal" style="--d:80ms">
-            <span class="new-tag">v1.3 – v1.6.1</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 11 16M15.5 7.5 13 16"/></svg></div>
-            <h3 data-i18n="n.src.t">Pięć źródeł, jedna playlista</h3>
-            <p data-i18n="n.src.p">Remixy i leaki z SoundCloud, niszowe wydania z Bandcamp, Spotify, YouTube i Twoje FLAC-i — miksujesz je dowolnie. Kolorowe odznaki pokazują źródło.</p>
-            <div class="src">
-              <div class="row" style="--k:0;--c:#1ed760"><i></i><b>Blinding Lights</b><span class="badge">SPOTIFY</span></div>
-              <div class="row" style="--k:1;--c:#ff5500"><i></i><b>Midnight (VIP Edit)</b><span class="badge">SOUNDCLOUD</span></div>
-              <div class="row" style="--k:2;--c:#1da0c3"><i></i><b>Hollow Tapes</b><span class="badge">BANDCAMP</span></div>
-              <div class="row" style="--k:3;--c:#ff3b3b"><i></i><b>Live at Red Rocks</b><span class="badge">YOUTUBE</span></div>
-              <div class="row" style="--k:4;--c:#b5ff65"><i></i><b>Get Lucky</b><span class="badge">FLAC</span></div>
-            </div>
-          </article>
-          <article class="card w2 reveal">
-            <span class="new-tag">v1.6</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15" cy="9" r="1.5"/></svg></div>
-            <h3 data-i18n="n.bd.t">Własne tło w motywie Lucid</h3>
-            <p data-i18n="n.bd.p">Tapeta, GIF albo wideo MP4/WebM pod szkłem interfejsu — z regulacją rozmycia i przyciemnienia. Lucid to teraz domyślny motyw, który bierze kolory z okładki.</p>
-            <div class="bd"><span>MP4 · GIF · JPG</span></div>
-          </article>
-          <article class="card w2 reveal" style="--d:80ms">
-            <span class="new-tag">v1.6</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1"/></svg></div>
-            <h3 data-i18n="n.pip.t">Mini-player jak PiP</h3>
-            <p data-i18n="n.pip.p">Ustaw przezroczystość okienka i przypnij je „zawsze na wierzchu” — gra nad grą, przeglądarką albo edytorem.</p>
-            <div class="pip"><span class="pin" data-i18n="n.pip.pin">📌 Zawsze na wierzchu</span><div class="w"><i></i><div><b>Instant Crush</b><br /><small style="color:var(--muted)">Daft Punk</small></div></div></div>
-          </article>
-          <article class="card w2 reveal" style="--d:160ms">
-            <span class="new-tag">v1.0 – v1.6</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
-            <h3 data-i18n="n.fold.t">Foldery i narzędzia playlist</h3>
-            <p data-i18n="n.fold.p">Grupuj playlisty w foldery, duplikuj je, usuwaj duplikaty, eksportuj i wgrywaj własne okładki. Polubione: bez duplikatów i z ręczną kolejnością.</p>
-            <div class="fold">
-              <div class="f">📁 <span data-i18n="n.fold.f1">Siłownia</span></div>
-              <div class="p on">♪ Pre-workout 🔥</div>
-              <div class="p">♪ Cardio 160 BPM</div>
-              <div class="f">📁 Rap</div>
-            </div>
-          </article>
-          <article class="card w2 reveal">
-            <span class="new-tag">v1.2</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></div>
-            <h3 data-i18n="n.imp.t">Import ze Spotify jednym klikiem</h3>
-            <p data-i18n="n.imp.p">Połącz konto i przenieś wybrane albo wszystkie playlisty — z oryginalnymi okładkami — oraz Polubione utwory prosto do Larpify. Przerwany import zachowuje to, co już przeszło.</p>
-            <div class="chips"><span data-i18n="n.imp.c1">Zaznacz wszystkie</span><span data-i18n="n.imp.c2">Polubione → Polubione</span><span data-i18n="n.imp.c3">Okładki playlist</span></div>
-          </article>
-          <article class="card w2 reveal" style="--d:80ms">
-            <span class="new-tag">v0.2.9 – v1.6</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></div>
-            <h3 data-i18n="n.tap.t">Multi-tap i własne skróty</h3>
-            <p data-i18n="n.tap.p">Przypisz dowolny klawisz (np. przycisk multimedialny SteelSeries) i zmieniaj globalne skróty. Środkowy klik na utworze = zagraj jako następny.</p>
-            <div class="taps">
-              <div><kbd>1×</kbd><span data-i18n="n.tap.1">pauza / odtwórz</span></div>
-              <div><kbd>2×</kbd><span data-i18n="n.tap.2">następny utwór</span></div>
-              <div><kbd>3×</kbd><span data-i18n="n.tap.3">poprzedni utwór</span></div>
-            </div>
-          </article>
-          <article class="card w2 reveal" style="--d:160ms">
-            <span class="new-tag">v1.6</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></div>
-            <h3 data-i18n="n.norm.t">Wyrównywanie głośności</h3>
-            <p data-i18n="n.norm.p">Spotify, YouTube, SoundCloud, Bandcamp i pliki lokalne grają na jednym poziomie. Larpify ma też własną ikonę w mikserze Windows i EarTrumpet.</p>
-            <div class="norm"><i style="--h:30%;--k:0"></i><i style="--h:92%;--k:1"></i><i style="--h:48%;--k:2"></i><i style="--h:100%;--k:3"></i><i style="--h:22%;--k:4"></i><i style="--h:70%;--k:5"></i><i style="--h:40%;--k:6"></i><i style="--h:86%;--k:7"></i></div>
-          </article>
-          <article class="card w3 reveal">
-            <span class="new-tag">v1.6.1</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
-            <h3 data-i18n="n.inst.t">Nowy natywny instalator</h3>
-            <p data-i18n="n.inst.p">Własny, minimalistyczny Larpify-Setup.exe napisany w Rust: jedno okno, pasek postępu i gotowe w kilka sekund. Plus autostart z systemem i automatyczne skanowanie folderów lokalnych.</p>
-            <div class="flac"><span class="hi">Larpify-Setup.exe</span><span>Rust</span><span>~3.5 MB</span></div>
-          </article>
-          <article class="card w3 reveal" style="--d:80ms">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></div>
-            <h3 data-i18n="n.more.t">I sporo drobiazgów</h3>
-            <p data-i18n="n.more.p">Rzeczy, które sprawiają, że codzienne słuchanie jest przyjemniejsze.</p>
-            <div class="chips">
-              <span data-i18n="n.more.1">Pełne wyszukiwanie wideo YouTube</span>
-              <span data-i18n="n.more.2">Tekst w panelu „Teraz odtwarzane”</span>
-              <span data-i18n="n.more.3">Gradient z okładki</span>
-              <span data-i18n="n.more.4">Polub wiele utworów naraz</span>
-              <span data-i18n="n.more.5">Polubione utwory wykonawcy</span>
-              <span data-i18n="n.more.6">Przytulne animacje</span>
-              <span data-i18n="n.more.7">Niższe zużycie RAM/CPU</span>
-            </div>
-          </article>
-        </div>
-
-        <div class="log reveal">
-          <div class="lh"><span style="display:inline-flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--accent)"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-11.5 7.5"/></svg>main · CHANGELOG</span><a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener" data-i18n="n.log.all">Wszystkie wydania →</a></div>
-          <ol>
-            <li><code>v1.6.1</code><span data-i18n="n.log.161"><b>Zielone odznaki Spotify</b> z przełącznikiem w Ustawieniach · nowy natywny instalator</span></li>
-            <li><code>v1.6.0</code><span data-i18n="n.log.160"><b>Kody presetów HUD</b>, własne tło Lucid, Mini-player z przezroczystością i przypinaniem, foldery playlist, porządki w Polubionych, środkowy klik = następny, normalizacja głośności</span></li>
-            <li><code>v1.5.1</code><span data-i18n="n.log.151"><b>Zaawansowany edytor HUD</b>, pełne wyszukiwanie wideo YouTube, czystsze teksty w „Teraz odtwarzane”</span></li>
-            <li><code>v1.5.0</code><span data-i18n="n.log.150"><b>Lucid jako domyślny motyw</b>, zwijany wybór motywów, edytor GUI na żywo, optymalizacje RAM/CPU</span></li>
-            <li><code>v1.4.0</code><span data-i18n="n.log.140"><b>Bandcamp</b> — słuchanie i import albumów oraz utworów</span></li>
-            <li><code>v1.3.0</code><span data-i18n="n.log.130"><b>SoundCloud</b> — playlisty, profile, /likes i pojedyncze utwory</span></li>
-            <li><code>v1.2.0</code><span data-i18n="n.log.120"><b>Nowy import ze Spotify</b> — wybór playlist, okładki i Polubione</span></li>
-            <li><code>v1.1.0</code><span data-i18n="n.log.110"><b>Polubione u wykonawcy</b> i ikona w mikserze głośności Windows</span></li>
-            <li><code>v1.0.0</code><span data-i18n="n.log.100"><b>Pierwsze stabilne wydanie</b> — narzędzia playlist, konfigurowalne skróty, autostart, autoskan plików lokalnych</span></li>
-          </ol>
-        </div>
-      </div>
-    </section>
-
-    <!-- SHOWCASE -->
-    <section id="screens">
-      <div class="wrap">
-        <div class="head reveal">
-          <span class="eyebrow" data-i18n="s.eyebrow">Podgląd</span>
-          <h2 data-i18n="s.title">Zaprojektowany dla ludzi, którzy naprawdę słuchają</h2>
-        </div>
-        <div class="shows reveal" id="shows">
-          <div class="tabs" id="tabs"></div>
-          <div class="screen" id="screen"></div>
-          <div class="caption" id="caption"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- WRAPPED -->
-    <section id="wrapped">
-      <div class="wrap">
-        <div class="wrapped reveal">
-          <div style="position:relative">
-            <span class="eyebrow" style="color:#ff2d95" data-i18n="w.eyebrow">Twoje podsumowanie</span>
-            <h2 style="margin-top:16px">Larpify <em>Wrapped</em></h2>
-            <p data-i18n="w.p">Co miesiąc i co rok dostajesz pełnoekranowe story o swojej muzyce — z animacjami, które robią wrażenie.</p>
-            <ul>
-              <li data-i18n="w.l1">Licznik minut, top artysta i top utwór na winylu</li>
-              <li data-i18n="w.l2">Zegar słuchania 24h i Twój styl słuchania</li>
-              <li data-i18n="w.l3">Karta podsumowania z konfetti i zapisem playlisty</li>
-              <li data-i18n="w.l4">Klik = dalej, przytrzymanie = pauza — jak na Instagramie</li>
-            </ul>
+          <p data-en="Needs AltStore or SideStore and your Apple ID. A free signature lasts 7 days.">Potrzebujesz AltStore lub SideStore i swojego Apple ID. Darmowy podpis działa 7 dni.</p>
+          <p class="links"><button type="button" id="copySource" data-en="Copy source address">Kopiuj adres źródła</button> · <a data-file="Larpify.ipa">Larpify.ipa</a></p>
+        </article>
+        <article data-os="linux">
+          <h3>Linux x64</h3>
+          <div class="row">
+            <a class="btn" data-file="Larpify.AppImage">AppImage</a>
+            <a class="btn ghost" data-file="Larpify.deb">.deb</a>
           </div>
-          <div class="story" aria-hidden="true">
-            <div class="bars"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i></div>
-            <div class="sl" style="--k:0"><div class="k" data-i18n="w.s1">Minuty muzyki</div><div class="big">12 480</div><div class="k" style="margin-top:14px" data-i18n="w.s1b">to 208 godzin</div></div>
-            <div class="sl" style="--k:1"><div class="k" data-i18n="w.s2">Twój #1 wykonawca</div><div class="art"></div><h4>The Weeknd</h4></div>
-            <div class="sl" style="--k:2"><div class="k" data-i18n="w.s3">Twój #1 utwór</div><div class="vinyl"></div><h4>Blinding Lights</h4></div>
-            <div class="sl" style="--k:3"><div class="k" data-i18n="w.s4">Twój styl słuchania</div><div class="holo"><h4 data-i18n="w.s4b">Nocny Marek</h4><div class="k" style="margin-top:8px">LARPIFY ID</div></div></div>
-          </div>
-        </div>
+          <p data-en="AppImage: make the file executable and run it.">AppImage: nadaj plikowi prawo uruchamiania i odpal.</p>
+        </article>
       </div>
     </section>
 
-    <!-- THEMES -->
-    <section id="themes">
-      <div class="wrap">
-        <div class="head reveal">
-          <span class="eyebrow" data-i18n="t.eyebrow">Personalizacja</span>
-          <h2 data-i18n="t.title">21 motywów. 5 układów. Edytor GUI.</h2>
-          <p data-i18n="t.sub">11 motywów Larpify i 10 społecznościowych w stylu Spicetify — każdy zmienia kształty, odstępy i pasek, nie tylko kolory. Kliknij motyw — ta strona zmieni kolor razem z nim.</p>
-        </div>
-        <div class="themes reveal" id="themeList"></div>
-        <div class="layouts reveal" id="layoutList"></div>
-      </div>
-    </section>
-
-    <!-- DOWNLOAD -->
-    <section id="download">
-      <div class="wrap">
-        <div class="dl reveal">
-          <div class="rings"><i></i><i></i><i></i></div>
-          <div style="position:relative">
-            <span class="eyebrow" data-i18n="d.eyebrow">Gotowy do słuchania?</span>
-            <h2 style="margin-top:16px" data-i18n="d.title">Pobierz Larpify za darmo</h2>
-            <p data-i18n="d.p">Działa od razu — bez konta i bez kluczy API. Nowy natywny instalator kończy w kilka sekund, a aplikacja sama się aktualizuje. Opcjonalnie podłączysz Spotify albo Supabase do synchronizacji.</p>
-            <div class="cta">
-              <a class="btn btn-accent btn-lg dl-exe magnetic" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.exe">⬇ Pobierz Larpify-Setup.exe</span><span class="shine"></span></a>
-              <a class="btn btn-ghost btn-lg dl-apk" href="https://github.com/LarpClient/larpify/releases/latest/download/Larpify.apk"><span data-i18n="d.apk">⬇ Pobierz na Androida (.apk)</span></a>
-              <a class="btn btn-ghost btn-lg dl-ipa" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.ipa">⬇ Pobierz na iPhone'a (.ipa)</span></a>
-              <a class="btn btn-ghost btn-lg dl-appimage" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.appimage">⬇ Linux (.AppImage)</span></a>
-              <a class="btn btn-ghost btn-lg dl-deb" href="https://github.com/LarpClient/larpify/releases/latest"><span data-i18n="d.deb">⬇ Linux (.deb)</span></a>
-              <a class="btn btn-ghost btn-lg" href="#new"><span data-i18n="d.msi">Co nowego?</span></a>
-            </div>
-            <div class="small" style="margin-bottom:6px"><a href="altstore://source?url=https://larpclient.github.io/larpify/altstore.json" style="text-decoration:underline" data-i18n="d.altstore">Dodaj do AltStore</a> · <a href="sidestore://source?url=https://larpclient.github.io/larpify/altstore.json" style="text-decoration:underline" data-i18n="d.sidestore">Dodaj do SideStore</a><br><span data-i18n="d.altsrc">Albo wklej adres źródła ręcznie:</span> <code style="user-select:all">https://larpclient.github.io/larpify/altstore.json</code></div>
-            <div class="small" data-i18n="d.ipaNote" style="margin-bottom:6px">iPhone: zainstaluj plik .ipa przez AltStore lub SideStore, podpisując go własnym Apple ID. Darmowy podpis wygasa po 7 dniach i trzeba go odnowić.</div>
-            <div class="small"><span id="dlInfo">Windows 10/11 · x64</span> · Android 7+ · Linux x64 · <a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener" style="text-decoration:underline" data-i18n="d.all">Wszystkie wydania</a></div>
-          </div>
-        </div>
-      </div>
+    <section id="new" class="wrap">
+      <h2 data-en="Latest releases">Ostatnie wydania</h2>
+      <ul class="log" id="log"><li><a href="https://github.com/LarpClient/larpify/releases" data-en="See releases on GitHub">Zobacz wydania na GitHubie</a></li></ul>
     </section>
   </main>
 
-  <footer>
-    <div class="wrap">
-      <div class="row">
-        <a class="brand" href="#top"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#mark" /></svg><span>larpify<b>.</b></span></a>
-        <div data-i18n="foot.note" style="max-width:640px">Larpify to niezależny, darmowy projekt open source — niepowiązany ze Spotify, YouTube, SoundCloud ani Bandcampem. Nie hostuje plików audio; odtwarza muzykę ze źródeł zewnętrznych i z Twojego dysku. Korzystając z integracji, przestrzegasz regulaminów tych serwisów.</div>
-        <div class="fl"><a href="https://github.com/LarpClient/larpify" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/LarpClient/larpify/releases" target="_blank" rel="noopener" data-i18n="foot.rel">Wydania</a><a href="https://github.com/LarpClient/larpify/blob/main/LICENSE" target="_blank" rel="noopener" data-i18n="foot.lic">Licencja MIT</a></div>
-      </div>
-    </div>
+  <footer class="wrap">
+    <p data-en="Larpify is an independent open-source project, not affiliated with Spotify, YouTube, SoundCloud or Bandcamp. It hosts no audio. Follow the terms of those services.">Larpify to niezależny projekt open source, niepowiązany ze Spotify, YouTube, SoundCloud ani Bandcampem. Nie hostuje muzyki. Korzystając z integracji, przestrzegaj regulaminów tych serwisów.</p>
+    <p><a href="https://github.com/LarpClient/larpify">GitHub</a> · <a href="https://github.com/LarpClient/larpify/blob/main/LICENSE" data-en="MIT license">Licencja MIT</a></p>
   </footer>
 
-  <div class="lb" id="lb"><img alt="" /></div>
+  <dialog id="palette">
+    <input id="paletteInput" type="text" autocomplete="off" aria-label="Ctrl+K" />
+    <ul id="paletteList"></ul>
+  </dialog>
+  <div id="toast" role="status"></div>
 
-  <script>
-    const REPO = 'LarpClient/larpify';
-    const I18N = {
-      en: {
-        'nav.demo': 'Demo', 'nav.features': 'Features', 'nav.new': "What's new", 'nav.themes': 'Themes', 'nav.download': 'Download', 'nav.get': 'Download',
-        'hero.pill': 'New: HUD editor, playlist folders and SoundCloud + Bandcamp',
-        'hero.sub': 'A lightning-fast music player built with Rust + Tauri. Spotify, YouTube, SoundCloud, Bandcamp and FLAC files in one playlist, live lyrics, 21 themes, a live GUI editor, Ctrl+K palette, Discord RPC and private stats — no Electron, no account required.',
-        'hero.dl': 'Download for Windows', 'hero.watch': '▶ Watch the demo', 'hero.m1': '~3.5 MB installer', 'hero.m2': 'Zero Electron', 'hero.m3': 'No account or API keys', 'hero.m4': 'Open Source',
-        'fl.lyr': 'Live lyrics', 'fl.pal': 'Everything in one window', 'fl.wr': 'Your month in music',
-        'st.size': 'installer', 'st.themes': 'color themes', 'st.sources': 'music sources in one playlist', 'st.fps': 'smooth lyrics', 'st.el': 'lines of Electron',
-        'n.eyebrow': "What's new · v1.0 → v1.6", 'n.title': 'Larpify grew up. The installer stayed tiny.', 'n.sub': 'HUD editor, new music sources, playlist folders, custom backdrops and a native installer — everything that shipped since the last version of this page.',
-        'n.hud.t': 'Live GUI & HUD editor', 'n.hud.p': 'Move panels, change widths, gaps, corner radius and the scale of the whole interface — with a live preview. Player bar at the bottom or top, full-width or floating, with your own section and element order.',
-        'n.hud.s1': 'Sidebar width', 'n.hud.s2': 'HUD scale', 'n.hud.s3': 'Glass blur', 'n.hud.c1': 'Presets: Default · Floating · Compact · Cinematic', 'n.hud.c2': 'Shareable HUD codes',
-        'n.src.t': 'Five sources, one playlist', 'n.src.p': 'Remixes and leaks from SoundCloud, niche Bandcamp releases, Spotify, YouTube and your FLACs — mix them however you like. Colored badges show where each track comes from.',
-        'n.bd.t': 'Custom backdrop in Lucid', 'n.bd.p': 'A wallpaper, GIF or MP4/WebM video under the glass UI — with blur and dim controls. Lucid is now the default theme and takes its colors from the artwork.',
-        'n.pip.t': 'Mini player as PiP', 'n.pip.p': 'Set the window opacity and pin it "always on top" — it plays over your game, browser or editor.', 'n.pip.pin': '📌 Always on top',
-        'n.fold.t': 'Playlist folders & tools', 'n.fold.p': 'Group playlists into folders, duplicate them, remove duplicates, export and upload your own covers. Liked Songs: deduped and manually reorderable.', 'n.fold.f1': 'Gym',
-        'n.imp.t': 'One-click Spotify import', 'n.imp.p': 'Connect your account and move selected or all playlists — with their original covers — plus your Liked Songs straight into Larpify. A cancelled import keeps what already came through.',
-        'n.imp.c1': 'Select all', 'n.imp.c2': 'Liked → Liked', 'n.imp.c3': 'Playlist covers',
-        'n.tap.t': 'Multi-tap & custom shortcuts', 'n.tap.p': 'Bind any key (e.g. a SteelSeries media button) and remap global shortcuts. Middle-click a track = play next.', 'n.tap.1': 'play / pause', 'n.tap.2': 'next track', 'n.tap.3': 'previous track',
-        'n.norm.t': 'Volume normalization', 'n.norm.p': 'Spotify, YouTube, SoundCloud, Bandcamp and local files all play at one level. Larpify also gets its own icon in the Windows Volume Mixer and EarTrumpet.',
-        'n.inst.t': 'New native installer', 'n.inst.p': 'A custom, minimalist Larpify-Setup.exe written in Rust: one window, a progress bar and done in seconds. Plus launch on startup and automatic local folder scanning.',
-        'n.more.t': 'And plenty of small things', 'n.more.p': 'The stuff that makes everyday listening nicer.',
-        'n.more.1': 'Full YouTube video search', 'n.more.2': 'Lyrics in the Now Playing panel', 'n.more.3': 'Gradient from the artwork', 'n.more.4': 'Bulk like tracks', 'n.more.5': "An artist's liked tracks", 'n.more.6': 'Cozy animations', 'n.more.7': 'Lower RAM/CPU usage',
-        'n.log.all': 'All releases →',
-        'n.log.161': '<b>Green Spotify badges</b> with a Settings toggle · new native installer',
-        'n.log.160': '<b>HUD preset codes</b>, custom Lucid backdrop, Mini player opacity & pin, playlist folders, Liked cleanup, middle-click = play next, volume normalization',
-        'n.log.151': '<b>Advanced HUD editor</b>, full YouTube video search, cleaner Now Playing lyrics',
-        'n.log.150': '<b>Lucid as the default theme</b>, collapsible theme picker, live GUI editor, RAM/CPU optimizations',
-        'n.log.140': '<b>Bandcamp</b> — play and import albums and tracks',
-        'n.log.130': '<b>SoundCloud</b> — playlists, profiles, /likes and single tracks',
-        'n.log.120': '<b>New Spotify import</b> — pick playlists, covers and Liked Songs',
-        'n.log.110': '<b>Liked on artist pages</b> and an icon in the Windows Volume Mixer',
-        'n.log.100': '<b>First stable release</b> — playlist tools, configurable shortcuts, autostart, local file auto-scan',
-        'f.eyebrow': 'Features', 'f.title': 'Everything other apps were missing', 'f.sub': 'Power-user features in an app smaller than a single phone photo.',
-        'c.lyr.t': 'Lyrics synced at 60 FPS', 'c.lyr.p': 'Line-by-line and word-by-word from LRCLIB. Click a line to seek. A ±0.5 s offset saved per track.',
-        'c.pal.p': 'One window for your library, the live catalog and commands.',
-        'c.light.t': 'Light as a feather', 'c.light.p': 'Native Tauri shell in Rust, virtualized lists, IndexedDB and paused animations when minimized.',
-        'c.rpc.t': 'Discord Rich Presence', 'c.rpc.p': 'Artwork, artist, progress bar and buttons — friends see what you play. Plus Last.fm and ListenBrainz scrobbling.', 'c.rpc.l': 'LISTENING TO LARPIFY',
-        'c.stats.t': 'Private stats', 'c.stats.p': 'Listening time, top artists and tracks, saved weeks — all computed locally, nothing leaves your computer.',
-        'c.flac.t': 'Lossless local files', 'c.flac.p': 'Your own collection next to the online catalog — with full lossless playback.',
-        'c.q.t': 'Priority Queue', 'c.q.p': 'Manually added tracks play before the rest of the playlist (FIFO). Queue history, save as playlist, "radio" autoplay.',
-        'c.desk.t': 'Desktop superpowers', 'c.desk.p': 'Always-on-top mini player, global shortcuts, Spotify & CSV import, automatic updates.',
-        's.eyebrow': 'Preview', 's.title': 'Designed for people who really listen',
-        'w.eyebrow': 'Your recap', 'w.p': 'Every month and every year you get a full-screen story about your music — with animations that hit hard.',
-        'w.l1': 'Minutes count-up, top artist and top track on vinyl', 'w.l2': '24h listening clock and your listening style', 'w.l3': 'Summary card with confetti and playlist saving', 'w.l4': 'Tap = next, hold = pause — just like Instagram',
-        'w.s1': 'Minutes of music', 'w.s1b': "that's 208 hours", 'w.s2': 'Your #1 artist', 'w.s3': 'Your #1 song', 'w.s4': 'Your listening style', 'w.s4b': 'Night Owl',
-        't.eyebrow': 'Personalization', 't.title': '21 themes. 5 layouts. A GUI editor.', 't.sub': '11 Larpify themes and 10 community themes in the Spicetify style — each changes shapes, spacing and the sidebar, not just colors. Click a theme — this page changes color with it.',
-        'd.eyebrow': 'Ready to listen?', 'd.title': 'Get Larpify for free', 'd.p': 'Works right away — no account, no API keys. The new native installer finishes in seconds and the app updates itself. Optionally connect Spotify or Supabase for sync.',
-        'd.exe': '⬇ Download Larpify-Setup.exe', 'd.apk': '⬇ Download for Android (.apk)', 'd.appimage': '⬇ Linux (.AppImage)', 'd.deb': '⬇ Linux (.deb)', 'd.ipa': '⬇ Download for iPhone (.ipa)', 'd.ipaNote': 'iPhone: install the .ipa through AltStore or SideStore, signing it with your own Apple ID. The free signature expires after 7 days and has to be renewed.', 'd.altstore': 'Add to AltStore', 'd.sidestore': 'Add to SideStore', 'd.altsrc': 'Or paste the source address yourself:', 'd.msi': "What's new?", 'd.all': 'All releases',
-        'foot.note': 'Larpify is an independent, free open-source project — not affiliated with Spotify, YouTube, SoundCloud or Bandcamp. It does not host audio files; it plays music from external sources and your own drive. When using an integration, you follow the terms of that service.', 'foot.rel': 'Releases', 'foot.lic': 'MIT license',
-      },
-    };
-    const SHOTS = [
-      { img: 'media/home.jpg', pl: ['Ekran główny', 'Szybki wybór, rekomendacje na podstawie tego, czego słuchasz, i ulubieni wykonawcy.'], en: ['Home', 'Quick picks, recommendations based on what you play and your favorite artists.'] },
-      { img: 'media/lyrics.jpg', pl: ['Teksty i pełny ekran', 'Kinowy tryb pełnoekranowy z tekstem, który płynie razem z muzyką.'], en: ['Lyrics & fullscreen', 'A cinematic fullscreen mode with lyrics that flow with the music.'] },
-      { img: 'media/command-palette.jpg', pl: ['Paleta Ctrl+K', 'Szukaj w bibliotece i katalogu, odpalaj komendy — bez odrywania rąk od klawiatury.'], en: ['Ctrl+K palette', 'Search your library and the catalog, run commands — hands never leave the keyboard.'] },
-      { img: 'media/artist.jpg', pl: ['Strony wykonawców', 'Popularne utwory, pełna dyskografia, albumy i single.'], en: ['Artist pages', 'Popular tracks, full discography, albums and singles.'] },
-      { img: 'media/cosmos-theme.jpg', pl: ['Motyw Cosmos', 'Jeden z 21 motywów — każdy zmienia akcenty, tła i logo.'], en: ['Cosmos theme', 'One of 21 themes — each changes accents, backgrounds and the logo.'] },
-      { img: 'media/stats.jpg', pl: ['Statystyki', 'Czas słuchania, top artyści, zapisane tygodnie — w 100% lokalnie.'], en: ['Stats', 'Listening time, top artists, saved weeks — 100% local.'] },
-      { img: 'media/wrapped.jpg', pl: ['Larpify Wrapped', 'Twój miesiąc i rok w muzyce jako animowane story.'], en: ['Larpify Wrapped', 'Your month and year in music as an animated story.'] },
-    ];
-    const THEMES = [['Larpify', '#b5ff65', '#7b3fe4'], ['Cosmos', '#a98bff', '#3d2b8a'], ['Velvet', '#f0628a', '#6b2bb5'], ['Nord', '#88c0d0', '#2e3a5a'], ['Comfy', '#7aa2ff', '#1f2c5c'], ['Emerald', '#2ee37a', '#0b5c4a'],
-      ['Bloom', '#d7b4ff', '#7a3fb0'], ['Crimson', '#ff3355', '#5c0a1a'], ['Sunset', '#ff9e43', '#a3264f'], ['Cyber', '#00f0ff', '#5b2bd6'], ['Sakura', '#ff8fb8', '#7a3a6b'],
-      ['Lucid', '#8ab4f8', '#3b4a8a', 1], ['Fluent', '#00befd', '#1b3a5c', 1], ['Bloom Neon', '#00ffa1', '#202330', 1], ['Midnight Dark', '#35afea', '#181818', 1], ['Neko', '#b693ce', '#eda1db', 1],
-      ['Dracula', '#bd93f9', '#ff79c6', 1], ['Blossom', '#8da0c4', '#282e33', 1], ['Catppuccin', '#89b4fa', '#74c7ec', 1], ['Rosé Pine', '#ebbcba', '#f6c177', 1], ['Everforest', '#a7c080', '#2d353b', 1]];
-    const LAYOUTS = [['Classic', [[4, 4, 22, 84], [30, 4, 46, 84], [80, 4, 16, 84], [4, 90, 92, 6, 'a']]], ['Floating', [[8, 10, 20, 70], [32, 10, 60, 70], [20, 84, 60, 9, 'a']]],
-      ['Top bar', [[4, 4, 92, 10, 'a'], [4, 18, 66, 72], [74, 18, 22, 72]]], ['Compact', [[4, 4, 10, 88], [18, 4, 78, 80], [18, 88, 78, 6, 'a']]], ['Focus', [[20, 10, 60, 62], [30, 78, 40, 10, 'a']]]];
-    const MARQ = { pl: ['Edytor HUD', 'SoundCloud', 'Bandcamp', 'Teksty 60 FPS', 'Discord Rich Presence', 'Larpify Wrapped', 'Foldery playlist', 'Paleta Ctrl+K', 'FLAC 24-bit', 'Normalizacja głośności', 'Mini-player PiP', 'Import ze Spotify', 'Last.fm', '21 motywów', 'Rust + Tauri'],
-                   en: ['HUD editor', 'SoundCloud', 'Bandcamp', '60 FPS lyrics', 'Discord Rich Presence', 'Larpify Wrapped', 'Playlist folders', 'Ctrl+K palette', 'FLAC 24-bit', 'Volume normalization', 'Mini player PiP', 'Spotify import', 'Last.fm', '21 themes', 'Rust + Tauri'] };
-
-    let lang = localStorage.getItem('larpify-site-lang') || ((navigator.language || 'pl').toLowerCase().startsWith('pl') ? 'pl' : 'en');
-    const PL = {};
-    document.querySelectorAll('[data-i18n]').forEach((el) => (PL[el.dataset.i18n] = el.innerHTML));
-
-    function heroTitle() {
-      const h = document.getElementById('heroTitle');
-      const lines = h.dataset[lang].split('|');
-      let i = 0;
-      h.innerHTML = lines.map((ln, li) => `<span class="line line${li + 1}">` + ln.split(' ').map((w) => '<span style="white-space:nowrap;display:inline-block">' + [...w].map((c) => `<span class="ch" style="--i:${i++}">${c}</span>`).join('') + '</span>').join(' ') + '</span>').join('');
-    }
-    function applyLang() {
-      document.documentElement.lang = lang;
-      document.querySelectorAll('[data-i18n]').forEach((el) => { const k = el.dataset.i18n; el.innerHTML = lang === 'pl' ? PL[k] : (I18N.en[k] ?? PL[k]); });
-      document.getElementById('langToggle').textContent = lang === 'pl' ? 'EN' : 'PL';
-      heroTitle();
-      const words = MARQ[lang];
-      document.getElementById('marq').innerHTML = [...words, ...words].map((w) => `<span>${w}</span>`).join('');
-      renderShows(cur, false);
-      if (release) applyRelease(release);
-    }
-    document.getElementById('langToggle').addEventListener('click', () => { lang = lang === 'pl' ? 'en' : 'pl'; localStorage.setItem('larpify-site-lang', lang); applyLang(); });
-
-    // Showcase
-    const tabs = document.getElementById('tabs'), screen = document.getElementById('screen'), caption = document.getElementById('caption'), shows = document.getElementById('shows');
-    SHOTS.forEach((s, i) => {
-      const im = new Image(); im.src = s.img; im.alt = s.pl[0]; im.loading = 'lazy'; im.addEventListener('click', () => openLb(s.img)); screen.appendChild(im);
-      const b = document.createElement('button'); b.className = 'tab'; b.type = 'button'; b.innerHTML = `<span></span><i class="pg"></i>`;
-      b.addEventListener('click', () => renderShows(i, true)); b.querySelector('.pg').addEventListener('animationend', () => renderShows((cur + 1) % SHOTS.length, false));
-      tabs.appendChild(b);
-    });
-    let cur = 0;
-    function renderShows(i, user) {
-      cur = i;
-      [...tabs.children].forEach((b, k) => { b.querySelector('span').textContent = SHOTS[k][lang][0]; b.classList.toggle('on', k === i); const pg = b.querySelector('.pg'); pg.style.animation = 'none'; pg.offsetWidth; pg.style.animation = ''; });
-      [...screen.children].forEach((im, k) => im.classList.toggle('on', k === i));
-      caption.innerHTML = `<b>${SHOTS[i][lang][0]}</b><span>${SHOTS[i][lang][1]}</span>`;
-    }
-    shows.addEventListener('mouseenter', () => shows.classList.add('paused'));
-    shows.addEventListener('mouseleave', () => shows.classList.remove('paused'));
-    const lb = document.getElementById('lb');
-    function openLb(src) { lb.querySelector('img').src = src; lb.classList.add('on'); }
-    lb.addEventListener('click', () => lb.classList.remove('on'));
-    addEventListener('keydown', (e) => { if (e.key === 'Escape') lb.classList.remove('on'); });
-
-    // Themes
-    const root = document.documentElement;
-    const themeList = document.getElementById('themeList');
-    let themeAuto = true, themeIdx = 0;
-    function setTheme(i) {
-      themeIdx = i;
-      const [, a, b] = THEMES[i];
-      root.style.setProperty('--accent', a); root.style.setProperty('--accent-2', b);
-      themeBtns.forEach((el, k) => el.classList.toggle('on', k === i));
-    }
-    const themeBtns = [];
-    THEMES.forEach(([n, c, , community], i) => {
-      if (community && !THEMES[i - 1][3]) { const g = document.createElement('div'); g.className = 'grp'; g.textContent = 'Community · Spicetify'; themeList.appendChild(g); }
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'theme'; b.style.setProperty('--c', c); b.innerHTML = `<i></i>${n}`;
-      b.addEventListener('click', () => { themeAuto = false; setTheme(i); });
-      themeList.appendChild(b); themeBtns.push(b);
-    });
-    themeBtns[0].classList.add('on');
-    const themesSec = document.getElementById('themes');
-    let themeTimer = null;
-    new IntersectionObserver(([e]) => {
-      clearInterval(themeTimer);
-      if (e.isIntersecting && themeAuto) themeTimer = setInterval(() => themeAuto ? setTheme((themeIdx + 1) % THEMES.length) : clearInterval(themeTimer), 1600);
-      else if (!e.isIntersecting && themeAuto) setTheme(0);
-    }, { threshold: 0.45 }).observe(themesSec);
-    document.getElementById('layoutList').innerHTML = LAYOUTS.map(([n, rects]) => `<div class="lay"><div class="m">${rects.map(([x, y, w, h, a]) => `<i class="${a || ''}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></i>`).join('')}</div>${n}</div>`).join('');
-
-    // Reveal + counters
-    const io = new IntersectionObserver((es) => es.forEach((e) => {
-      if (!e.isIntersecting) return;
-      e.target.classList.add('in');
-      e.target.querySelectorAll('[data-count]').forEach(countUp);
-      io.unobserve(e.target);
-    }), { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
-    function countUp(el) {
-      const to = parseFloat(el.dataset.count), dec = +(el.dataset.dec || 0), t0 = performance.now(), D = 1600;
-      const f = (now) => { const p = Math.min(1, (now - t0) / D), v = to * (1 - Math.pow(1 - p, 4)); el.textContent = v.toFixed(dec).replace('.', lang === 'pl' ? ',' : '.'); if (p < 1) requestAnimationFrame(f); };
-      requestAnimationFrame(f);
-    }
-
-    // Pointer effects
-    addEventListener('pointermove', (e) => { root.style.setProperty('--mx', e.clientX + 'px'); root.style.setProperty('--my', e.clientY + 'px'); }, { passive: true });
-    document.querySelectorAll('.card').forEach((c) => c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--x', e.clientX - r.left + 'px'); c.style.setProperty('--y', e.clientY - r.top + 'px'); }));
-    document.querySelectorAll('.magnetic').forEach((b) => {
-      b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.18}px, ${(e.clientY - r.top - r.height / 2) * 0.3}px)`; });
-      b.addEventListener('pointerleave', () => (b.style.transform = ''));
-    });
-
-    // Scroll: nav + window flatten
-    const nav = document.getElementById('nav'), win = document.getElementById('window');
-    function onScroll() {
-      nav.classList.toggle('scrolled', scrollY > 20);
-      const r = win.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, 1 - (r.top - innerHeight * 0.18) / (innerHeight * 0.6)));
-      win.style.setProperty('--p', p.toFixed(3));
-    }
-    addEventListener('scroll', onScroll, { passive: true }); onScroll();
-
-    // Latest release → version + direct installer links
-    let release = null;
-    function fmtMB(b) { return (b / 1048576).toFixed(1).replace('.', lang === 'pl' ? ',' : '.') + ' MB'; }
-    function applyRelease(r) {
-      const v = r.tag_name;
-      document.getElementById('verTag').textContent = v;
-      document.getElementById('verBar').textContent = v;
-      const exe = r.assets.find((a) => /-setup\.exe$/i.test(a.name)), msi = r.assets.find((a) => /\.msi$/i.test(a.name));
-      if (exe) document.querySelectorAll('.dl-exe').forEach((a) => (a.href = exe.browser_download_url));
-      const ipa = r.assets.find((a) => /\.ipa$/i.test(a.name));
-      if (ipa) document.querySelectorAll('.dl-ipa').forEach((a) => (a.href = ipa.browser_download_url));
-      for (const [cls, ext] of [['.dl-appimage', /\.AppImage$/i], ['.dl-deb', /\.deb$/i]]) {
-        const file = r.assets.find((a) => ext.test(a.name));
-        if (file) document.querySelectorAll(cls).forEach((a) => (a.href = file.browser_download_url));
-      }
-      const apk = r.assets.find((a) => /\.apk$/i.test(a.name));
-      if (apk) document.querySelectorAll('.dl-apk').forEach((a) => (a.href = apk.browser_download_url));
-      if (msi) document.querySelectorAll('.dl-msi').forEach((a) => (a.href = msi.browser_download_url));
-      if (exe) {
-        document.getElementById('sizeMeta').textContent = (lang === 'pl' ? 'Instalator ' : 'Installer ') + fmtMB(exe.size);
-        document.getElementById('dlInfo').textContent = `${v} · ${fmtMB(exe.size)} · Windows 10/11 x64`;
-      }
-    }
-    // Windows ships more often than the others: fill every button from the newest
-    // release that has that platform's file.
-    fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`).then((r) => r.ok ? r.json() : null).then((list) => {
-      const published = (list || []).filter((r) => !r.draft && !r.prerelease);
-      if (!published.length) return;
-      const names = new Set();
-      const assets = published.flatMap((r) => r.assets).filter((a) => !names.has(a.name) && names.add(a.name));
-      release = { tag_name: published[0].tag_name, assets };
-      applyRelease(release);
-    }).catch(() => {});
-    fetch(`https://api.github.com/repos/${REPO}`).then((r) => r.ok ? r.json() : null).then((r) => { if (r && r.stargazers_count > 0) document.getElementById('stars').textContent = `★ ${r.stargazers_count}`; }).catch(() => {});
-
-    // Pause hero video when off-screen
-    const vid = document.getElementById('vid');
-    new IntersectionObserver(([e]) => { if (e.isIntersecting) vid.play().catch(() => {}); else vid.pause(); }, { threshold: 0.2 }).observe(vid);
-
-    applyLang();
-  </script>
+  <script src="site.js"></script>
+  <script type="module" src="scene.js"></script>
 </body>
 </html>
