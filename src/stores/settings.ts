@@ -61,6 +61,8 @@ export interface SettingsState {
   miniPlayerAlwaysOnTop: boolean;
   miniPlayerOpacity: number;
   volumeNormalization: boolean;
+  /** The DJ announces songs with his recorded voice. */
+  djVoice: boolean;
   showSourceBadges: boolean;
   lyricsOffsets: Record<string, number>;
   discordRpc: boolean;
@@ -122,6 +124,7 @@ export const useSettings = create<SettingsState>()(
       miniPlayerAlwaysOnTop: true,
       miniPlayerOpacity: 100,
       volumeNormalization: false,
+      djVoice: true,
       showSourceBadges: true,
       lyricsOffsets: {},
       discordRpc: true,

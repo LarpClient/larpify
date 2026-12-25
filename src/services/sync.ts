@@ -133,18 +133,22 @@ export async function flushOutbox(): Promise<void> {
   const ops = useLibrary.getState().outbox;
   if (!ops.length) return;
   // Collapse repeated playlist upserts — only the latest state matters.
-  let done = 0;
+  const sent: typeof ops = [];
   const seenPlaylist = new Set<string>();
-  for (let i = 0; i < ops.length; i++) {
-    const op = ops[i];
-    const later = op.kind === 'playlist_upsert' && ops.slice(i + 1).some((o) => (o.kind === 'playlist_upsert' || o.kind === 'playlist_delete') && o.playlistId === op.playlistId);
-    if (!(op.kind === 'playlist_upsert' && (later || seenPlaylist.has(op.playlistId)))) {
-      await applyOp(sb, user.id, op);
-      if (op.kind === 'playlist_upsert') seenPlaylist.add(op.playlistId);
+  try {
+    for (let i = 0; i < ops.length; i++) {
+      const op = ops[i];
+      const later = op.kind === 'playlist_upsert' && ops.slice(i + 1).some((o) => (o.kind === 'playlist_upsert' || o.kind === 'playlist_delete') && o.playlistId === op.playlistId);
+      if (!(op.kind === 'playlist_upsert' && (later || seenPlaylist.has(op.playlistId)))) {
+        await applyOp(sb, user.id, op);
+        if (op.kind === 'playlist_upsert') seenPlaylist.add(op.playlistId);
+      }
+      sent.push(op);
     }
-    done++;
+  } finally {
+    // Also after a failure, or what already went through would be sent twice.
+    useLibrary.getState().drainOutbox(sent);
   }
-  useLibrary.getState().drainOutbox(done);
 }
 
 export async function pullRemote(): Promise<void> {

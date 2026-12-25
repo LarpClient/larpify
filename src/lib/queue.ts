@@ -148,8 +148,17 @@ export function clearPriority(state: QueueState): QueueState {
   const pc = state.priorityCount ?? 0;
   if (pc <= 0 || state.index < 0) return state;
   const q = state.queue.slice();
-  q.splice(state.index + 1, pc);
-  return { ...state, queue: q, priorityCount: 0 };
+  const removed = q.splice(state.index + 1, pc);
+  // Or turning shuffle off would bring the cleared songs back. Added copies sit at the end.
+  let original = state.originalQueue;
+  if (original) {
+    original = original.slice();
+    for (const track of removed) {
+      const at = original.map((t) => t.id).lastIndexOf(track.id);
+      if (at >= 0) original.splice(at, 1);
+    }
+  }
+  return { ...state, queue: q, originalQueue: original, priorityCount: 0 };
 }
 
 export function removeAt(state: QueueState, at: number): QueueState {

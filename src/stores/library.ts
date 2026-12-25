@@ -97,7 +97,7 @@ interface LibraryState {
   /** Used by sync: replace state with merged remote data without generating ops. */
   hydrate: (patch: Partial<Pick<LibraryState, 'playlists' | 'liked' | 'albums' | 'artists' | 'history' | 'localTracks' | 'localFolders'>>) => void;
   enqueueOps: (ops: SyncOp[]) => void;
-  drainOutbox: (count: number) => void;
+  drainOutbox: (sent: SyncOp[]) => void;
 }
 
 const now = () => new Date().toISOString();
@@ -429,7 +429,11 @@ export const useLibrary = create<LibraryState>()(
           const combined = [...get().outbox, ...ops];
           set({ outbox: combined.length > OUTBOX_LIMIT ? combined.slice(-OUTBOX_LIMIT) : combined });
         },
-        drainOutbox: (count) => set({ outbox: get().outbox.slice(count) }),
+        // By identity, not by count: a change made while sending can reorder the list.
+        drainOutbox: (sent) => {
+          const done = new Set(sent);
+          set({ outbox: get().outbox.filter((o) => !done.has(o)) });
+        },
       };
     },
     {

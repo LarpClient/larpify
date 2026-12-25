@@ -97,6 +97,10 @@ export class BandcampEngine implements PlaybackEngine {
     this.wantsPlay = opts.autoplay;
     this.lastSource = { pageUrl: source.pageUrl, trackId: source.trackId };
     this.audio.pause();
+    // Without this the old song's `pause` event shows "paused" while the next one loads,
+    // and pressing play would start the old song again.
+    this.audio.removeAttribute('src');
+    this.audio.load();
     this.pendingStartSec = Math.max(0, opts.startSec ?? 0);
     this.events?.onState(opts.autoplay ? 'loading' : 'paused');
 
@@ -109,7 +113,7 @@ export class BandcampEngine implements PlaybackEngine {
         audio.muted = this.muted;
         audio.playbackRate = this.rate;
         audio.load();
-        if (opts.autoplay) {
+        if (this.wantsPlay) {
           void audio.play().catch(() => { if (seq === this.loadSeq) this.events?.onState('paused'); });
         } else {
           this.events?.onState('paused');
@@ -124,6 +128,8 @@ export class BandcampEngine implements PlaybackEngine {
   play(): void {
     if (!this.audio) return;
     this.wantsPlay = true;
+    // Still looking the stream up: it starts by itself once it arrives.
+    if (!this.audio.getAttribute('src')) return;
     void this.audio.play().catch(() => this.events?.onState('paused'));
   }
 

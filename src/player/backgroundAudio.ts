@@ -7,7 +7,7 @@ import { isIos } from '@/lib/platform';
  * next SoundCloud/Bandcamp/Spotify URL) and while iframe-based sources (YouTube)
  * play in the background on iOS and Android.
  */
-const SILENT_WAV_DATA_URI =
+export const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 let keepAliveAudio: HTMLAudioElement | null = null;

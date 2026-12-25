@@ -460,6 +460,9 @@ export default function SettingsPage() {
         <Row label={t('settings.normalization')} hint={t('settings.normalizationHint')}>
           <Toggle checked={s.volumeNormalization} onChange={(v) => s.set({ volumeNormalization: v })} label={t('settings.normalization')} />
         </Row>
+        <Row label={t('settings.djVoice')} hint={t('settings.djVoiceHint')}>
+          <Toggle checked={s.djVoice} onChange={(v) => s.set({ djVoice: v })} label={t('settings.djVoice')} />
+        </Row>
         <Row label={t('settings.shuffleMode')} hint={t('settings.shuffleModeHint')}>
           <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
             {(['smart', 'true'] as const).map((mode) => (

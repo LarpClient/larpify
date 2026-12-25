@@ -83,6 +83,8 @@ export class SpotifyEngine implements PlaybackEngine {
   private heartbeat: number | null = null;
   private stallPos = -1;
   private reviveTries = 0;
+  /** Pauses nobody asked for that we already undid on this song. */
+  private pauseRevives = 0;
   private revivedAt = -Infinity;
   private ticking = false;
 
@@ -303,6 +305,15 @@ export class SpotifyEngine implements PlaybackEngine {
         this.stallPos = -1;
         // A pause at the very start or end is a song change, which the end logic handles.
         if (pos === 0 || nearEnd) return;
+        if (this.pauseRevives >= 2) {
+          // It keeps being paused, so someone means it (another device, a headset button).
+          this.wantsPlay = false;
+          this.paused = true;
+          this.lastPosMs = pos;
+          this.events?.onState('paused');
+          return;
+        }
+        this.pauseRevives++;
         await this.revive(uri, pos);
         return;
       }
@@ -313,6 +324,8 @@ export class SpotifyEngine implements PlaybackEngine {
       }
       if (this.stallPos >= 0 && Math.abs(pos - this.stallPos) >= 200) this.reviveTries = 0;
       this.stallPos = pos;
+      // The SDK is playing again without having said so.
+      if (this.paused) this.events?.onState('playing');
       this.paused = false;
       this.lastPosMs = pos;
       this.lastDurMs = dur || this.lastDurMs;
@@ -328,10 +341,10 @@ export class SpotifyEngine implements PlaybackEngine {
     this.reviveTries++;
     try {
       await this.player?.activateElement?.();
+      if (uri !== this.lastTrackUri || !this.wantsPlay) return;
       this.applyVolume();
       if (this.reviveTries === 1) {
         await this.player?.resume?.();
-        this.events?.onState('loading');
         return;
       }
     } catch { /* fall through to a full restart */ }
@@ -690,6 +703,7 @@ export class SpotifyEngine implements PlaybackEngine {
       return;
     }
     this.reviveTries = 0;
+    this.pauseRevives = 0;
     this.stallPos = -1;
     void this.startUri(source.uri, opts.autoplay, opts.startSec);
   }
@@ -705,6 +719,8 @@ export class SpotifyEngine implements PlaybackEngine {
       return;
     }
     this.wantsPlay = true;
+    this.reviveTries = 0;
+    this.pauseRevives = 0;
     void this.player?.activateElement?.();
     this.applyVolume();
     if (this.lastTrackUri && this.paused && (this.lastPosMs === 0 || this.detached)) {

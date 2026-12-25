@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Track } from '@/core/types';
 import * as Q from '@/lib/queue';
 import { smartShuffleTracks } from '@/lib/smartShuffle';
-import { MultiEngine } from './multiEngine';
+import { MultiEngine, useLoadedEngine } from './multiEngine';
 import type { EngineState } from './engine';
 import { useLibrary } from '@/stores/library';
 import { useSettings } from '@/stores/settings';
@@ -23,6 +23,25 @@ import { artistNames, artworkUrl } from '@/lib/utils';
 import { idbStorage } from '@/lib/idbStorage';
 
 export const engine = new MultiEngine();
+
+/** Queue label of the DJ's session. */
+export const DJ_LABEL = 'Larpify DJ';
+
+/** Something said before a song starts (the DJ). */
+export interface SpeechCue { play: () => Promise<void>; stop: () => void }
+let trackIntro: ((track: Track) => SpeechCue | null) | null = null;
+export function setTrackIntro(fn: ((track: Track) => SpeechCue | null) | null): void {
+  trackIntro = fn;
+}
+let speaking: SpeechCue | null = null;
+/** Pause was pressed during the voice, so its song is not loaded anywhere yet. */
+let introCancelled = false;
+function stopSpeaking(): boolean {
+  const cue = speaking;
+  speaking = null;
+  cue?.stop();
+  return !!cue;
+}
 
 export interface JamPlayerInterceptor {
   onPlayTracks?: (tracks: Track[], startIndex: number) => boolean;
@@ -89,6 +108,8 @@ interface PlayerState extends Q.QueueState {
   playTracks: (tracks: Track[], startIndex?: number, contextLabel?: string) => void;
   jumpTo: (index: number) => void;
   togglePlay: () => void;
+  /** Silences the DJ before his song has started; false when he is not speaking. */
+  cancelIntro: () => boolean;
   /** Loads the current song again where it is, after a setting changed its source. */
   reloadCurrent: () => void;
   next: (userInitiated?: boolean) => void;
@@ -148,6 +169,9 @@ function commitListen() {
 
 /** Counts track changes; async lookups compare it to see whether they are still wanted. */
 let loadGeneration = 0;
+/** Counts replaced queues, so a slow radio lookup never lands in the next playlist. */
+let queueGeneration = 0;
+let radioGeneration = -1;
 let consecutiveErrors = 0;
 /** Songs in a row that SoundCloud did not have. */
 let soundCloudMisses = 0;
@@ -187,6 +211,8 @@ export const usePlayer = create<PlayerState>()(
           set({ queue: q });
         }
         const generation = ++loadGeneration;
+        stopSpeaking();
+        introCancelled = false;
         playingOriginal = '';
         const nextQueueState = Q.selectIndex(get(), index);
         writeSavedPos(startSec);
@@ -197,6 +223,17 @@ export const usePlayer = create<PlayerState>()(
         updateMediaSession(track);
         if (autoplay) scrobbleNowPlaying(track);
 
+        const cue = autoplay ? trackIntro?.(track) : null;
+        if (!cue) return start(track, index, autoplay, startSec, generation);
+        engine.pause();
+        speaking = cue;
+        void cue.play().then(() => {
+          if (speaking === cue) speaking = null;
+          if (generation === loadGeneration) start(track, get().index, autoplay, startSec, generation);
+        });
+      };
+
+      const start = (track: Track, index: number, autoplay: boolean, startSec: number, generation: number) => {
         if (!prefersSoundCloud(track)) {
           route(track, index, autoplay, startSec);
           return;
@@ -290,6 +327,7 @@ export const usePlayer = create<PlayerState>()(
             q[index] = { ...track, source: spSource };
             set({ queue: q });
             engine.load(spSource, { autoplay, startSec });
+            engine.setVolume(toEngineVolume(get().volume, spSource.kind, useSettings.getState().volumeNormalization));
             void maybeExtendWithRadio();
             return;
           }
@@ -344,7 +382,8 @@ export const usePlayer = create<PlayerState>()(
       const maybeExtendWithRadio = async () => {
         const s = get();
         if (!useSettings.getState().autoplay || s.repeat !== 'off' || s.radioLoading) return;
-        if (s.queue.length === 0 || s.index < s.queue.length - 2) return;
+        // The DJ fills his own queue.
+        if (s.contextLabel === DJ_LABEL || s.queue.length === 0 || s.index < s.queue.length - 2) return;
         const seed = s.queue[s.index];
         if (seed && seed.source.kind !== 'local') await get().startRadio(seed);
       };
@@ -367,6 +406,7 @@ export const usePlayer = create<PlayerState>()(
           soundCloudMisses = 0;
           clearAutoSkip();
           if (jamInterceptor?.onPlayTracks?.(tracks, startIndex)) return;
+          queueGeneration++;
           set({ ...Q.setQueue(get(), tracks, startIndex, undefined, activeShuffleFn()), contextLabel });
           loadIndex(get().index);
         },
@@ -381,6 +421,11 @@ export const usePlayer = create<PlayerState>()(
           if (jamInterceptor?.onTogglePlay?.()) return;
           const s = get();
           if (!s.current()) return;
+          if (get().cancelIntro()) return;
+          if (introCancelled) {
+            loadIndex(s.index, true, 0);
+            return;
+          }
           if (s.status === 'playing' || s.status === 'buffering') engine.pause();
           // A song still waiting for its SoundCloud upload is not in any engine yet.
           else if (s.status === 'idle' || s.status === 'ended' || staleStandIn(s.current()!) || (prefersSoundCloud(s.current()!) && s.current()!.id !== playingOriginal)) {
@@ -388,6 +433,13 @@ export const usePlayer = create<PlayerState>()(
             loadIndex(s.index, true, s.status === 'ended' ? 0 : readSavedPos());
           }
           else engine.play();
+        },
+        cancelIntro: () => {
+          if (!stopSpeaking()) return false;
+          loadGeneration++;
+          introCancelled = true;
+          set({ status: 'paused' });
+          return true;
         },
         next: (userInitiated = true) => {
           if (userInitiated) {
@@ -491,10 +543,14 @@ export const usePlayer = create<PlayerState>()(
         },
         startRadio: async (seed) => {
           const provider = currentProvider();
-          if (!provider.getRadio || get().radioLoading) return;
+          const generation = queueGeneration;
+          // A lookup for a queue that has since been replaced does not block a new one.
+          if (!provider.getRadio || (get().radioLoading && radioGeneration === generation)) return;
+          radioGeneration = generation;
           set({ radioLoading: true });
           try {
             const tracks = await provider.getRadio(seed);
+            if (generation !== queueGeneration) return;
             const inQueue = new Set(get().queue.map((t) => t.externalId));
             const fresh = tracks.filter((t) => !inQueue.has(t.externalId));
             if (get().index < 0) get().playTracks([seed, ...fresh], 0);
@@ -502,7 +558,7 @@ export const usePlayer = create<PlayerState>()(
           } catch (err) {
             console.warn('[larpify] radio failed', err);
           } finally {
-            set({ radioLoading: false });
+            if (radioGeneration === generation) set({ radioLoading: false });
           }
         },
 
@@ -529,6 +585,7 @@ export const usePlayer = create<PlayerState>()(
           }
         },
         _onEngineState: (status) => {
+          if (speaking) return;
           set({ status });
           const activeOnMobile = isMobileApp() && (status === 'playing' || status === 'loading' || status === 'buffering');
           syncBackgroundAudio(activeOnMobile);
@@ -578,7 +635,12 @@ export const usePlayer = create<PlayerState>()(
             }, 450);
           };
 
-          if (track.source.kind === 'youtube' && (code === 'embed_blocked' || (isMobileApp() && (code === 'not_found' || code === 'html5')))) {
+          // A Spotify song playing from its YouTube match: the error is YouTube's, and says
+          // nothing about the Spotify account.
+          if (track.source.kind === 'spotify' && useLoadedEngine.getState().kind === 'youtube') {
+            toast(translate(lang, 'player.skipped', { title: track.title }), 'error');
+            scheduleSkip(track.id);
+          } else if (track.source.kind === 'youtube' && (code === 'embed_blocked' || (isMobileApp() && (code === 'not_found' || code === 'html5')))) {
             void tryYoutubeMobileOrAlt(track);
           } else if (code === 'embed_blocked' && track.source.kind === 'spotify') {
             clearAutoSkip();
@@ -758,6 +820,7 @@ export function startClock(): () => void {
     if (sleepTimer.mode === 'time' && Date.now() >= sleepTimer.endsAt) {
       const pos = engine.currentTime();
       if (pos > 0) writeSavedPos(pos);
+      usePlayer.getState().cancelIntro();
       engine.pause();
       commitListen();
       usePlayer.setState({ sleepTimer: { mode: 'off' } });
@@ -890,7 +953,7 @@ export function registerMediaKeys() {
       const s = p();
       if (s.current() && s.status !== 'playing' && s.status !== 'buffering') s.togglePlay();
     }],
-    ['pause', () => engine.pause()],
+    ['pause', () => { if (!p().cancelIntro()) engine.pause(); }],
     ['nexttrack', () => p().next(true)],
     ['previoustrack', () => p().prev()],
     ['seekto', (d) => d.seekTime != null && p().seek(d.seekTime)],

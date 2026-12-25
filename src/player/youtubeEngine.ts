@@ -301,6 +301,10 @@ export class YouTubeEngine implements PlaybackEngine {
       this.currentVideoId = source.videoId;
       this.pendingStartSec = Math.max(0, opts.startSec ?? 0);
       this.audio.pause();
+      // Without this the old song's `pause` event shows "paused" while the next one loads,
+      // and pressing play would start the old song again.
+      this.audio.removeAttribute('src');
+      this.audio.load();
       this.events?.onState(opts.autoplay ? 'loading' : 'paused');
 
       void invoke<string>('yt_audio_stream', { videoId: source.videoId, preferHls: isIos() })
@@ -312,7 +316,7 @@ export class YouTubeEngine implements PlaybackEngine {
           audio.muted = this.muted;
           audio.playbackRate = this.playbackRate;
           audio.load();
-          if (opts.autoplay) {
+          if (this.wantsPlay) {
             void audio.play().catch(() => {
               if (seq === this.loadSeq) this.events?.onState('paused');
             });
@@ -337,6 +341,8 @@ export class YouTubeEngine implements PlaybackEngine {
     this.bgResumeAttempts = 0;
     if (!this.ready) return;
     if (this.audioMode && this.audio) {
+      // Still looking the stream up: it starts by itself once it arrives.
+      if (!this.audio.getAttribute('src')) return;
       void this.audio.play().catch(() => this.events?.onState('paused'));
       return;
     }
