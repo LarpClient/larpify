@@ -358,7 +358,7 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-6 px-4 pb-10 pt-6 sm:px-6">
       <h1 className="font-display text-3xl font-bold">{t('settings.title')}</h1>
 
-      <div className="no-scrollbar sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto sm:flex-wrap bg-[var(--bg)] px-4 py-2 sm:-mx-6 sm:px-6" role="tablist">
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0" role="tablist">
         {TABS.map((id) => (
           <button
             key={id}
