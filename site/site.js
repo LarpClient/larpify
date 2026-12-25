@@ -21,6 +21,9 @@
 
   /* Downloads: /latest/download/<name> always points at the newest release. */
   $$('[data-file]').forEach((a) => (a.href = `https://github.com/${REPO}/releases/latest/download/${a.dataset.file}`));
+  // A release may come without an iPhone build, so .ipa points at the newest one that has it.
+  const ipaLink = $('[data-file="Larpify.ipa"]');
+  ipaLink.href = `https://github.com/${REPO}/releases/download/v1.17.2/Larpify.ipa`;
   const ua = navigator.userAgent;
   const os = /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios'
     : /Android/.test(ua) ? 'android' : /Windows/.test(ua) ? 'windows' : /Linux/.test(ua) ? 'linux' : null;
@@ -54,7 +57,12 @@
   }
   fetch(`https://api.github.com/repos/${REPO}/releases?per_page=8`)
     .then((r) => (r.ok ? r.json() : []))
-    .then((list) => { releases = list.filter((r) => !r.draft && !r.prerelease); renderReleases(); })
+    .then((list) => {
+      releases = list.filter((r) => !r.draft && !r.prerelease);
+      const ipa = releases.flatMap((r) => r.assets || []).find((x) => x.name === 'Larpify.ipa');
+      if (ipa) ipaLink.href = ipa.browser_download_url;
+      renderReleases();
+    })
     .catch(() => {});
 
   $('#copySource').addEventListener('click', async () => {
