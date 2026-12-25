@@ -1,10 +1,11 @@
-import { Heart, HeartOff, ListPlus, ListEnd, ListStart, Radio, Disc3, UserRound, Link2, Trash2 } from 'lucide-react';
+import { Heart, HeartOff, ListPlus, ListEnd, ListStart, Radio, Disc3, UserRound, Link2, Trash2, Ban } from 'lucide-react';
 import type { Track } from '@/core/types';
 import type { MenuItem } from './Menu';
 import { usePlayer } from '@/player/store';
 import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
 import { useJam } from '@/stores/jam';
+import { blockArtist, blockTrack } from '@/lib/blocklist';
 import { translate, type MessageKey } from '@/i18n';
 import { useSettings } from '@/stores/settings';
 
@@ -68,6 +69,16 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
     label: t('common.copyLink'), icon: Link2,
     onClick: () => void navigator.clipboard?.writeText(shareUrl).then(() => ui.toast(t('common.copied'))),
   });
+  /** Leaves the song at once if it is the one playing. */
+  const block = (run: () => void, what: string) => {
+    run();
+    ui.toast(t('block.done', { what }), 'success');
+    const player = usePlayer.getState();
+    if (player.current()?.id === track.id) player.next(true);
+  };
+  items.push({ label: t('block.track'), icon: Ban, divider: true, onClick: () => block(() => blockTrack(track), track.title) });
+  const byName = track.artists[0]?.name;
+  if (byName) items.push({ label: t('block.artist'), icon: Ban, onClick: () => block(() => blockArtist(byName), byName) });
   if (extra?.onRemove) items.push({ label: t('common.removeFromPlaylist'), icon: Trash2, onClick: extra.onRemove, danger: true, divider: true });
   return items;
 }

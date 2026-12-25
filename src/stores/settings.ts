@@ -63,6 +63,14 @@ export interface SettingsState {
   volumeNormalization: boolean;
   /** The DJ announces songs with his recorded voice. */
   djVoice: boolean;
+  /** Songs and artists that radio, shuffle and the DJ never play. */
+  blockedTracks: Array<{ id: string; title: string; artist: string }>;
+  blockedArtists: string[];
+  /** Seconds one song overlaps the next; 0 is off. */
+  crossfadeSec: number;
+  eqEnabled: boolean;
+  /** Gain in dB for each equalizer band. */
+  eqGains: number[];
   showSourceBadges: boolean;
   lyricsOffsets: Record<string, number>;
   discordRpc: boolean;
@@ -125,6 +133,11 @@ export const useSettings = create<SettingsState>()(
       miniPlayerOpacity: 100,
       volumeNormalization: false,
       djVoice: true,
+      blockedTracks: [],
+      blockedArtists: [],
+      crossfadeSec: 0,
+      eqEnabled: false,
+      eqGains: [0, 0, 0, 0, 0],
       showSourceBadges: true,
       lyricsOffsets: {},
       discordRpc: true,

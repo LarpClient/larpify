@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Heart, ListMusic, MicVocal, Maximize2, Disc3, Play, Pause, Moon, Gauge, PictureInPicture2, Radio, AudioLines } from 'lucide-react';
+import { Heart, ListMusic, MicVocal, Maximize2, Disc3, Play, Pause, Moon, Gauge, PictureInPicture2, Radio, AudioLines, RefreshCw } from 'lucide-react';
 import { usePlayer, useClock } from '@/player/store';
 import { LikeHeart } from './LikeHeart';
 import { useLibrary } from '@/stores/library';
@@ -14,7 +14,7 @@ import { openMenuFromEvent } from './Menu';
 import { trackMenuItems } from './trackActions';
 import { ProgressBar, TransportControls, VolumeControl } from './PlayerControls';
 import { cn } from '@/lib/utils';
-import { startDj, stopDj, useDj } from '@/dj/dj';
+import { djOtherPicks, startDj, stopDj, useDj } from '@/dj/dj';
 import { useDominantColor, useMediaQuery } from '@/lib/hooks';
 import { isDesktop } from '@/lib/platform';
 
@@ -241,10 +241,28 @@ function PlayerBarInner() {
           title={djActive ? t('dj.stop') : t('dj.start')}
           aria-pressed={djActive}
           onClick={djActive ? stopDj : startDj}
-          className={cn('btn-ghost ml-1 flex shrink-0 items-center gap-1 px-2 py-1.5 text-xs font-bold', djActive && 'accent-text')}
+          className={cn(
+            'ml-1 flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-bold transition-colors',
+            djActive
+              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
+              : 'border-[var(--border)] text-[var(--fg-muted)] hover:text-[var(--fg)]',
+          )}
         >
-          <AudioLines className="h-4 w-4" /> DJ
+          <AudioLines className={cn('h-4 w-4', djActive && playing && 'animate-pulse')} />
+          <span className="hidden xl:inline">{djActive ? t('dj.on') : t('dj.off')}</span>
+          <span className="xl:hidden">{djActive ? t('dj.onShort') : t('dj.offShort')}</span>
         </button>
+        {djActive && (
+          <button
+            type="button"
+            aria-label={t('dj.other')}
+            title={t('dj.other')}
+            onClick={djOtherPicks}
+            className="btn-accent ml-1 flex h-9 w-9 shrink-0 items-center justify-center !rounded-full !p-0"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </button>
+        )}
         {showPlayerVolume && <VolumeControl className="ml-1 hidden md:flex [&_.range]:w-16 lg:[&_.range]:w-24" />}
         {isDesktop() && showPlayerMini && (
           <button aria-label={t('player.miniMode')} title={t('player.miniMode')} onClick={() => setMiniMode(true)} className="btn-ghost p-2">

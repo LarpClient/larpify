@@ -2,6 +2,7 @@ import type { PlaybackSource } from '@/core/types';
 import { isTauri } from '@/lib/platform';
 import { resolveBandcampStream } from '@/services/bandcamp';
 import type { EngineEvents, PlaybackEngine } from './engine';
+import { eqWanted, fadeAway, isRouted, routeThroughEq } from '@/lib/audioFx';
 
 /**
  * Native HTML5 `<audio>` engine for Bandcamp tracks.
@@ -21,12 +22,7 @@ export class BandcampEngine implements PlaybackEngine {
   private lastSource: { pageUrl: string; trackId?: string } | null = null;
   private recoveredAt = -Infinity;
 
-  async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
-    this.events = events;
-    if (this.audio) {
-      events.onReady();
-      return;
-    }
+  private createElement(): HTMLAudioElement {
     const audio = new Audio();
     audio.preload = 'metadata';
     audio.setAttribute('playsinline', '');
@@ -35,15 +31,8 @@ export class BandcampEngine implements PlaybackEngine {
     audio.muted = this.muted;
     audio.playbackRate = this.rate;
 
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden && this.wantsPlay && this.audio && this.audio.paused && !this.audio.ended && this.audio.src) {
-          void this.audio.play().catch(() => {});
-        }
-      });
-    }
-
     audio.addEventListener('loadedmetadata', () => {
+      if (audio !== this.audio) return;
       if (this.pendingStartSec > 0 && Number.isFinite(audio.duration) && this.pendingStartSec < audio.duration) {
         try {
           audio.currentTime = this.pendingStartSec;
@@ -51,16 +40,19 @@ export class BandcampEngine implements PlaybackEngine {
       }
       this.pendingStartSec = 0;
     });
-    audio.addEventListener('playing', () => this.events?.onState('playing'));
+    audio.addEventListener('playing', () => audio === this.audio && this.events?.onState('playing'));
     audio.addEventListener('pause', () => {
+      if (audio !== this.audio) return;
       if (!audio.ended) this.events?.onState('paused');
     });
-    audio.addEventListener('waiting', () => this.events?.onState('buffering'));
+    audio.addEventListener('waiting', () => audio === this.audio && this.events?.onState('buffering'));
     audio.addEventListener('ended', () => {
+      if (audio !== this.audio) return;
       this.wantsPlay = false;
       this.events?.onState('ended');
     });
     audio.addEventListener('error', () => {
+      if (audio !== this.audio) return;
       if (!audio.src) return;
       if (this.lastSource && performance.now() - this.recoveredAt > 30_000) {
         this.recoveredAt = performance.now();
@@ -69,9 +61,43 @@ export class BandcampEngine implements PlaybackEngine {
       }
       this.events?.onError({ code: 'html5', raw: audio.error?.code });
     });
+    return audio;
+  }
 
-    this.audio = audio;
+  /** An element tied to the equalizer cannot take just any address, so each song gets its own then. */
+  private renew(): HTMLAudioElement {
+    const old = this.audio!;
+    if (!eqWanted() && !isRouted(old)) return old;
+    this.audio = this.createElement();
+    old.pause();
+    old.removeAttribute('src');
+    old.load();
+    return this.audio;
+  }
+
+  async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
+    this.events = events;
+    if (this.audio) {
+      events.onReady();
+      return;
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.wantsPlay && this.audio && this.audio.paused && !this.audio.ended && this.audio.src) {
+          void this.audio.play().catch(() => {});
+        }
+      });
+    }
+    this.audio = this.createElement();
     events.onReady();
+  }
+
+  /** Keeps the song playing, fading, on its own element so the next one can start over it. */
+  handOff(seconds: number): void {
+    const old = this.audio;
+    if (!old || old.paused || old.ended) return;
+    this.audio = this.createElement();
+    fadeAway(old, seconds);
   }
 
   release(): void {
@@ -105,9 +131,13 @@ export class BandcampEngine implements PlaybackEngine {
     this.events?.onState(opts.autoplay ? 'loading' : 'paused');
 
     void resolveBandcampStream(source.pageUrl, source.trackId)
-      .then((mp3Url) => {
+      .then(async (mp3Url) => {
         if (!this.audio || seq !== this.loadSeq) return;
-        const audio = this.audio;
+        const audio = this.renew();
+        if (eqWanted()) {
+          await routeThroughEq(audio, mp3Url);
+          if (seq !== this.loadSeq) return;
+        }
         audio.src = mp3Url;
         audio.volume = Math.max(0, Math.min(1, this.volume / 100));
         audio.muted = this.muted;

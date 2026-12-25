@@ -70,6 +70,7 @@ class MediaService : Service() {
   }
 
   override fun onDestroy() {
+    PlayerWidget.stopped(this)
     instance = null
     if (awake.isHeld) awake.release()
     session.release()
@@ -100,6 +101,7 @@ class MediaService : Service() {
       if (bitmap != null && url == coverUrl && instance === this) {
         cover = bitmap
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, build())
+        // build() has put the new cover on the widget too.
       }
     }
   }
@@ -133,6 +135,8 @@ class MediaService : Service() {
         )
         .build()
     )
+
+    PlayerWidget.show(this, text("title"), text("artist"), cover, playing)
 
     val open = PendingIntent.getActivity(
       this, 0,

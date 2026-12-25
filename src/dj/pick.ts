@@ -22,7 +22,7 @@ export function startLine(hour: number): DjLineKind {
  * ulubione: played most in the last 30 days. dawno: liked or played, but not for 45 days.
  * miedzy: everything known, for when the other two run short.
  */
-export function djPools(history: HistoryEntry[], liked: Track[], now = Date.now()): Pools {
+export function djPools(history: HistoryEntry[], liked: Track[], now = Date.now(), skip: (t: Track) => boolean = () => false): Pools {
   const known = new Map<string, { track: Track; last: number; recent: number }>();
   for (const h of history) {
     const at = Date.parse(h.playedAt);
@@ -32,7 +32,7 @@ export function djPools(history: HistoryEntry[], liked: Track[], now = Date.now(
     known.set(h.track.id, k);
   }
   for (const track of liked) if (!known.has(track.id)) known.set(track.id, { track, last: 0, recent: 0 });
-  const all = [...known.values()];
+  const all = [...known.values()].filter((k) => !skip(k.track));
   return {
     ulubione: all.filter((k) => k.recent > 0).sort((a, b) => b.recent - a.recent).slice(0, 40).map((k) => k.track),
     dawno: all.filter((k) => now - k.last > 45 * DAY).map((k) => k.track),

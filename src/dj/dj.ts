@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import type { Track } from '@/core/types';
 import * as Q from '@/lib/queue';
+import { isBlocked } from '@/lib/blocklist';
 import { DJ_LABEL, setTrackIntro, toEngineVolume, useClock, usePlayer } from '@/player/store';
 import { currentProvider } from '@/services/provider';
 import { useLibrary } from '@/stores/library';
@@ -34,7 +35,7 @@ async function findNewSongs(): Promise<void> {
   if (!seed || !provider.getRadio) return;
   try {
     const known = new Set(pools.miedzy.map((t) => t.externalId));
-    pools.nowe = (await provider.getRadio(seed)).filter((t) => !known.has(t.externalId));
+    pools.nowe = (await provider.getRadio(seed)).filter((t) => !known.has(t.externalId) && !isBlocked(t));
   } catch { /* offline: the DJ carries on with what you already know */ }
 }
 
@@ -51,7 +52,7 @@ function takeBlocks(count: number): Track[] {
 
 /** Call straight from a tap: phones only let the voice play when it starts in one. */
 export function startDj(): void {
-  pools = djPools(useLibrary.getState().history, likedTracks());
+  pools = djPools(useLibrary.getState().history, likedTracks(), Date.now(), isBlocked);
   if (pools.miedzy.length < 3) {
     useUi.getState().toast(translate(useSettings.getState().language, 'dj.needHistory'), 'info');
     return;
@@ -67,12 +68,26 @@ export function startDj(): void {
   usePlayer.setState({ shuffle: false, repeat: 'off', originalQueue: null });
   useDj.setState({ active: true });
   usePlayer.getState().playTracks(tracks, 0, DJ_LABEL);
+  useUi.getState().toast(translate(useSettings.getState().language, 'dj.startedToast'), 'success');
   void findNewSongs();
+}
+
+/** "Something else": drops what was coming and jumps to a block of another kind, announced. */
+export function djOtherPicks(): void {
+  const player = usePlayer.getState();
+  if (!useDj.getState().active) return;
+  const more = takeBlocks(2);
+  if (!more.length) return;
+  intros.set(more[0]!.id, 'po_pominieciu');
+  usePlayer.setState({ queue: [...player.queue.slice(0, player.index + 1), ...more], priorityCount: 0 });
+  usePlayer.getState().next(true);
+  quickSkips = 0;
 }
 
 /** The queue stays; the DJ stops talking and adding to it. */
 export function stopDj(): void {
   useDj.setState({ active: false });
+  useUi.getState().toast(translate(useSettings.getState().language, 'dj.stoppedToast'), 'info');
   // Without his label the usual radio fills the queue again.
   usePlayer.setState({ contextLabel: undefined });
   // Cut off mid-sentence: start the song he was announcing.

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Track } from '@/core/types';
 import * as Q from '@/lib/queue';
+import { isBlocked } from '@/lib/blocklist';
 import { smartShuffleTracks } from '@/lib/smartShuffle';
 import { MultiEngine, useLoadedEngine } from './multiEngine';
 import type { EngineState } from './engine';
@@ -14,7 +15,9 @@ import { findOnSoundCloud } from './soundcloudBackground';
 import { originalTrack } from '@/lib/originalTrack';
 import { rememberNoSpotifyPremium, soundCloudOnly } from './soundcloudOnly';
 import { syncBackgroundAudio } from './backgroundAudio';
-import { isMobileApp } from '@/lib/platform';
+import { isIos, isMobileApp } from '@/lib/platform';
+import { stopFades } from '@/lib/audioFx';
+import { createCrossfader } from './crossfade';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { getProvider } from '@/providers/registry';
 import { scrobbleNowPlaying, scrobbleTrack } from '@/services/scrobble';
@@ -407,6 +410,9 @@ export const usePlayer = create<PlayerState>()(
           clearAutoSkip();
           if (jamInterceptor?.onPlayTracks?.(tracks, startIndex)) return;
           queueGeneration++;
+          const chosen = tracks[Math.min(Math.max(startIndex, 0), tracks.length - 1)]!;
+          tracks = tracks.filter((t) => t === chosen || !isBlocked(t));
+          startIndex = tracks.indexOf(chosen);
           set({ ...Q.setQueue(get(), tracks, startIndex, undefined, activeShuffleFn()), contextLabel });
           loadIndex(get().index);
         },
@@ -426,7 +432,10 @@ export const usePlayer = create<PlayerState>()(
             loadIndex(s.index, true, 0);
             return;
           }
-          if (s.status === 'playing' || s.status === 'buffering') engine.pause();
+          if (s.status === 'playing' || s.status === 'buffering') {
+            stopFades();
+            engine.pause();
+          }
           // A song still waiting for its SoundCloud upload is not in any engine yet.
           else if (s.status === 'idle' || s.status === 'ended' || staleStandIn(s.current()!) || (prefersSoundCloud(s.current()!) && s.current()!.id !== playingOriginal)) {
             soundCloudMisses = 0;
@@ -447,7 +456,11 @@ export const usePlayer = create<PlayerState>()(
             clearAutoSkip();
           }
           if (userInitiated && jamInterceptor?.onNext?.(userInitiated)) return;
-          const i = Q.nextIndex(get(), { userInitiated });
+          let i = Q.nextIndex(get(), { userInitiated });
+          // Pass over anything blocked since it was queued.
+          for (let n = 0; i !== null && i !== get().index && n < get().queue.length && isBlocked(get().queue[i]!); n++) {
+            i = Q.nextIndex({ ...get(), index: i }, { userInitiated: true });
+          }
           if (i === null) {
             engine.pause();
             writeSavedPos(0);
@@ -552,7 +565,7 @@ export const usePlayer = create<PlayerState>()(
             const tracks = await provider.getRadio(seed);
             if (generation !== queueGeneration) return;
             const inQueue = new Set(get().queue.map((t) => t.externalId));
-            const fresh = tracks.filter((t) => !inQueue.has(t.externalId));
+            const fresh = tracks.filter((t) => !inQueue.has(t.externalId) && !isBlocked(t));
             if (get().index < 0) get().playTracks([seed, ...fresh], 0);
             else set(Q.append(get(), fresh));
           } catch (err) {
@@ -593,6 +606,7 @@ export const usePlayer = create<PlayerState>()(
             navigator.mediaSession.playbackState = status === 'playing' || activeOnMobile ? 'playing' : 'paused';
           }
           if (status === 'playing') {
+            crossfader.started(useSettings.getState().crossfadeSec);
             consecutiveErrors = 0;
             clearAutoSkip();
             const d = engine.duration();
@@ -794,6 +808,27 @@ export const usePlayer = create<PlayerState>()(
   ),
 );
 
+const crossfader = createCrossfader({
+  mayFade: () => {
+    const s = usePlayer.getState();
+    // iPhone ignores volume, and a Jam has to stay in step.
+    return s.status === 'playing' && !isIos() && !jamInterceptor && s.repeat !== 'one' &&
+      s.sleepTimer.mode !== 'track' && Q.nextIndex(s, { userInitiated: false }) !== null;
+  },
+  position: () => engine.currentTime(),
+  duration: () => engine.duration() || useClock.getState().duration,
+  canOverlap: () => engine.canOverlap(),
+  overlap: (seconds) => {
+    engine.handOff(seconds);
+    usePlayer.getState().next(false);
+  },
+  setGain: (factor) => {
+    const s = usePlayer.getState();
+    const volume = toEngineVolume(s.volume, s.current()?.source.kind, useSettings.getState().volumeNormalization);
+    engine.setVolume(Math.round(volume * factor));
+  },
+});
+
 /** Polls the engine for position, checks sleep timer, and accumulates listening time. */
 export function startClock(): () => void {
   engine.setEvents({
@@ -821,6 +856,7 @@ export function startClock(): () => void {
       const pos = engine.currentTime();
       if (pos > 0) writeSavedPos(pos);
       usePlayer.getState().cancelIntro();
+      stopFades();
       engine.pause();
       commitListen();
       usePlayer.setState({ sleepTimer: { mode: 'off' } });
@@ -838,6 +874,7 @@ export function startClock(): () => void {
       return;
     }
     if (dt < 5000) listenMs += dt;
+    crossfader.tick(useSettings.getState().crossfadeSec);
     const position = engine.currentTime();
     const duration = engine.duration() || useClock.getState().duration;
     // Universal end-of-track stall guard: if any engine (Spotify, YouTube, SoundCloud HLS,
@@ -953,7 +990,7 @@ export function registerMediaKeys() {
       const s = p();
       if (s.current() && s.status !== 'playing' && s.status !== 'buffering') s.togglePlay();
     }],
-    ['pause', () => { if (!p().cancelIntro()) engine.pause(); }],
+    ['pause', () => { stopFades(); if (!p().cancelIntro()) engine.pause(); }],
     ['nexttrack', () => p().next(true)],
     ['previoustrack', () => p().prev()],
     ['seekto', (d) => d.seekTime != null && p().seek(d.seekTime)],

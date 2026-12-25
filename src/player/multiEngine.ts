@@ -142,6 +142,17 @@ export class MultiEngine implements PlaybackEngine {
     }
   }
 
+  /** Whether the current song can go on playing while the next one starts. */
+  canOverlap(): boolean {
+    return this.active === 'soundcloud' || this.active === 'bandcamp' || this.active === 'local';
+  }
+
+  handOff(seconds: number): void {
+    if (this.active === 'soundcloud') this.sc.handOff(seconds);
+    else if (this.active === 'bandcamp') this.bc.handOff(seconds);
+    else if (this.active === 'local') this.local.handOff(seconds);
+  }
+
   play(): void { this.currentEngine().play(); }
   pause(): void { this.currentEngine().pause(); }
   seek(sec: number): void { this.currentEngine().seek(sec); }

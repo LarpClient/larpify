@@ -9,6 +9,7 @@ import { useAuth } from '@/stores/auth';
 import { useSync, syncNow } from '@/services/sync';
 import { applyBackup, buildBackup } from '@/lib/backup';
 import { PcSync } from '@/components/PcSync';
+import { BlockedCard, CrossfadeSetting, EqualizerCard } from '@/components/SoundSettings';
 import { DeviceSync } from '@/components/DeviceSync';
 import { useUi } from '@/stores/ui';
 import { usePlayer } from '@/player/store';
@@ -38,6 +39,8 @@ import {
   signOutSpotifyPlayback,
 } from '@/services/spotifyAuth';
 import type { ProviderId } from '@/core/types';
+
+const TABS = ['look', 'play', 'sound', 'sources', 'devices', 'integrations', 'app'] as const;
 
 const REGIONS = ['PL', 'US', 'GB', 'DE', 'FR', 'ES', 'IT', 'NL', 'SE', 'UA', 'CZ', 'BR', 'JP', 'KR', 'IN'];
 
@@ -300,6 +303,8 @@ export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [spConnected, setSpConnected] = useState(() => isSpotifySignedIn());
   const [spBusy, setSpBusy] = useState(false);
+  // Coming back from the Spotify sign-in lands on the sources tab.
+  const [tab, setTab] = useState<(typeof TABS)[number]>(() => (searchParams.has('code') ? 'sources' : 'look'));
 
   useEffect(() => {
     const code = searchParams.get('code');
@@ -353,382 +358,430 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-6 px-4 pb-10 pt-6 sm:px-6">
       <h1 className="font-display text-3xl font-bold">{t('settings.title')}</h1>
 
-      <section className="card divide-y divide-[var(--border)] px-5">
-        <h2 className="py-4 font-display text-lg font-bold">{t('settings.account')}</h2>
-        {!configured ? (
-          <p className="py-4 text-sm text-[var(--fg-muted)]">{t('settings.supabaseMissing')}</p>
-        ) : user ? (
-          <>
-            <Row label={t('settings.signedInAs', { email: user.email ?? '' })} hint={sync.lastSync ? t('settings.lastSync', { time: new Date(sync.lastSync).toLocaleTimeString(lang) }) : undefined}>
-              <div className="flex gap-2">
-                <button onClick={() => void syncNow()} className="chip flex items-center gap-2" disabled={sync.syncing}>
-                  <RefreshCw className={sync.syncing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /> {t('settings.syncNow')}
-                </button>
-                <button onClick={() => void signOut()} className="chip flex items-center gap-2"><LogOut className="h-4 w-4" /> {t('auth.signOut')}</button>
-              </div>
-            </Row>
-            {sync.error && <p className="py-3 text-sm text-red-400">{sync.error}</p>}
-          </>
-        ) : (
-          <Row label={t('settings.syncOff')}>
-            <Link to="/auth" className="btn-accent inline-block px-5 py-2 text-sm">{t('auth.signIn')}</Link>
-          </Row>
-        )}
-      </section>
-
-      <section className="card divide-y divide-[var(--border)] px-5">
-        <h2 className="py-4 font-display text-lg font-bold">{t('settings.appearance')}</h2>
-        <div>
-          <div className="pt-3 font-medium">{t('settings.colorTheme')}</div>
-          <ThemePicker />
-        </div>
-        <div>
-          <div className="pt-3 font-medium">{t('settings.layout')}</div>
-          <LayoutPicker />
-        </div>
-        <Row label={t('gui.title')} hint={t('gui.settingsHint')}>
+      <div className="no-scrollbar sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto sm:flex-wrap bg-[var(--bg)] px-4 py-2 sm:-mx-6 sm:px-6" role="tablist">
+        {TABS.map((id) => (
           <button
+            key={id}
             type="button"
-            onClick={() => useUi.getState().setGuiEditorOpen(true)}
-            className="btn-accent flex items-center gap-2 px-4 py-2 text-sm"
+            role="tab"
+            aria-selected={tab === id}
+            data-active={tab === id}
+            onClick={() => setTab(id)}
+            className="chip shrink-0 whitespace-nowrap data-[active=true]:!bg-[var(--accent)] data-[active=true]:!text-[var(--accent-fg)]"
           >
-            <SlidersHorizontal className="h-4 w-4" />
-            {t('gui.openEditor')}
-            {s.guiLayout?.customized && (
-              <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px] font-bold uppercase">
-                {t('gui.customBadge')}
-              </span>
-            )}
+            {t(`settings.tab.${id}` as const)}
           </button>
-        </Row>
-        <Row label={t('settings.theme')} hint={getTheme(s.colorTheme).light ? undefined : t('settings.lightNote')}>
-          <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
-            {themes.map((th) => (
-              <button key={th.id} data-active={s.theme === th.id} onClick={() => s.set({ theme: th.id })} className="chip flex items-center gap-1.5 !bg-transparent data-[active=true]:!bg-[var(--accent)]">
-                <th.icon className="h-4 w-4" /> {th.label}
-              </button>
-            ))}
+        ))}
+      </div>
+
+      {tab === 'look' && (
+        <>
+        <section className="card divide-y divide-[var(--border)] px-5">
+          <h2 className="py-4 font-display text-lg font-bold">{t('settings.appearance')}</h2>
+          <div>
+            <div className="pt-3 font-medium">{t('settings.colorTheme')}</div>
+            <ThemePicker />
           </div>
-        </Row>
-        <Row label={t('settings.language')}>
-          <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
-            {(['pl', 'en'] as const).map((l) => (
-              <button key={l} data-active={s.language === l} onClick={() => s.set({ language: l })} className="chip !bg-transparent data-[active=true]:!bg-[var(--accent)]">
-                {l === 'pl' ? 'Polski' : 'English'}
-              </button>
-            ))}
+          <div>
+            <div className="pt-3 font-medium">{t('settings.layout')}</div>
+            <LayoutPicker />
           </div>
-        </Row>
-        <Row label={t('settings.artworkGradient')} hint={t('settings.artworkGradientHint')}><Toggle checked={s.artworkGradient} onChange={(v) => s.set({ artworkGradient: v })} label={t('settings.artworkGradient')} /></Row>
-        <Row label={t('settings.sourceBadges')} hint={t('settings.sourceBadgesHint')}><Toggle checked={s.showSourceBadges !== false} onChange={(v) => s.set({ showSourceBadges: v })} label={t('settings.sourceBadges')} /></Row>
-        <Row label={t('settings.nowPlayingLyrics')} hint={t('settings.nowPlayingLyricsHint')}><Toggle checked={s.nowPlayingLyrics} onChange={(v) => s.set({ nowPlayingLyrics: v })} label={t('settings.nowPlayingLyrics')} /></Row>
-        <Row label={t('settings.visualizer')}><Toggle checked={s.visualizer} onChange={(v) => s.set({ visualizer: v })} label={t('settings.visualizer')} /></Row>
-        {isMobileApp() && (
-          <Row label={t('settings.spotifyStyle')} hint={t('settings.spotifyStyleHint')}>
-            <Toggle checked={s.spotifyMobileStyle} onChange={(v) => s.set({ spotifyMobileStyle: v })} label={t('settings.spotifyStyle')} />
+          <Row label={t('gui.title')} hint={t('gui.settingsHint')}>
+            <button
+              type="button"
+              onClick={() => useUi.getState().setGuiEditorOpen(true)}
+              className="btn-accent flex items-center gap-2 px-4 py-2 text-sm"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              {t('gui.openEditor')}
+              {s.guiLayout?.customized && (
+                <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px] font-bold uppercase">
+                  {t('gui.customBadge')}
+                </span>
+              )}
+            </button>
           </Row>
-        )}
-        <Row label={t('settings.reduceMotion')}><Toggle checked={s.reduceMotion} onChange={(v) => s.set({ reduceMotion: v })} label={t('settings.reduceMotion')} /></Row>
-        <Row label={t('settings.skipSplash')} hint={t('settings.skipSplashHint')}><Toggle checked={s.skipSplash} onChange={(v) => s.set({ skipSplash: v })} label={t('settings.skipSplash')} /></Row>
-        <Row label={t('settings.dockVideo')} hint={t('settings.dockVideoHint')}><Toggle checked={s.dockVideoInSidebar} onChange={(v) => s.set({ dockVideoInSidebar: v })} label={t('settings.dockVideo')} /></Row>
-      </section>
-
-      <DeviceSync />
-
-      {isTauri() && <PcSync />}
-
-      <section className="card divide-y divide-[var(--border)] px-5">
-        <h2 className="py-4 font-display text-lg font-bold">{t('settings.playback')}</h2>
-        <Row label={t('shortcuts.title')}>
-          <button onClick={() => useUi.getState().setShortcutsOpen(true)} className="chip flex items-center gap-2"><Keyboard className="h-4 w-4" /> {t('shortcuts.open')}</button>
-        </Row>
-        {isDesktop() && (
-          <Row label={t('settings.closeToTray')} hint={t('settings.closeToTrayHint')}>
-            <Toggle checked={s.closeToTray} onChange={(v) => s.set({ closeToTray: v })} label={t('settings.closeToTray')} />
+          <Row label={t('settings.theme')} hint={getTheme(s.colorTheme).light ? undefined : t('settings.lightNote')}>
+            <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
+              {themes.map((th) => (
+                <button key={th.id} data-active={s.theme === th.id} onClick={() => s.set({ theme: th.id })} className="chip flex items-center gap-1.5 !bg-transparent data-[active=true]:!bg-[var(--accent)]">
+                  <th.icon className="h-4 w-4" /> {th.label}
+                </button>
+              ))}
+            </div>
           </Row>
-        )}
-        {isMobileApp() && (
-          <Row label={t('settings.scBackground')} hint={t('settings.scBackgroundHint')}>
-            <Toggle checked={soundCloudOnly(s)} onChange={(v) => {
-              s.set({ soundcloudBackground: v });
-              const player = usePlayer.getState();
-              if (player.current() && (player.status === 'playing' || player.status === 'buffering')) player.reloadCurrent();
-            }} label={t('settings.scBackground')} />
+          <Row label={t('settings.language')}>
+            <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
+              {(['pl', 'en'] as const).map((l) => (
+                <button key={l} data-active={s.language === l} onClick={() => s.set({ language: l })} className="chip !bg-transparent data-[active=true]:!bg-[var(--accent)]">
+                  {l === 'pl' ? 'Polski' : 'English'}
+                </button>
+              ))}
+            </div>
           </Row>
-        )}
-        <Row label={t('settings.autoplay')}><Toggle checked={s.autoplay} onChange={(v) => s.set({ autoplay: v })} label={t('settings.autoplay')} /></Row>
-        <Row label={t('settings.normalization')} hint={t('settings.normalizationHint')}>
-          <Toggle checked={s.volumeNormalization} onChange={(v) => s.set({ volumeNormalization: v })} label={t('settings.normalization')} />
-        </Row>
-        <Row label={t('settings.djVoice')} hint={t('settings.djVoiceHint')}>
-          <Toggle checked={s.djVoice} onChange={(v) => s.set({ djVoice: v })} label={t('settings.djVoice')} />
-        </Row>
-        <Row label={t('settings.shuffleMode')} hint={t('settings.shuffleModeHint')}>
-          <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
-            {(['smart', 'true'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                data-active={s.shuffleMode === mode}
-                onClick={() => s.set({ shuffleMode: mode })}
-                className="chip !bg-transparent data-[active=true]:!bg-[var(--accent)]"
-              >
-                {t(`settings.shuffle.${mode}` as const)}
-              </button>
-            ))}
-          </div>
-        </Row>
-      </section>
-
-      <section className="card divide-y divide-[var(--border)] px-5">
-        <h2 className="py-4 font-display text-lg font-bold">{t('settings.integrations')}</h2>
-        {isTauri() && (
-          <>
-            {isDesktop() && <AutostartRow />}
+          <Row label={t('settings.artworkGradient')} hint={t('settings.artworkGradientHint')}><Toggle checked={s.artworkGradient} onChange={(v) => s.set({ artworkGradient: v })} label={t('settings.artworkGradient')} /></Row>
+          <Row label={t('settings.sourceBadges')} hint={t('settings.sourceBadgesHint')}><Toggle checked={s.showSourceBadges !== false} onChange={(v) => s.set({ showSourceBadges: v })} label={t('settings.sourceBadges')} /></Row>
+          <Row label={t('settings.nowPlayingLyrics')} hint={t('settings.nowPlayingLyricsHint')}><Toggle checked={s.nowPlayingLyrics} onChange={(v) => s.set({ nowPlayingLyrics: v })} label={t('settings.nowPlayingLyrics')} /></Row>
+          <Row label={t('settings.visualizer')}><Toggle checked={s.visualizer} onChange={(v) => s.set({ visualizer: v })} label={t('settings.visualizer')} /></Row>
+          {isMobileApp() && (
+            <Row label={t('settings.spotifyStyle')} hint={t('settings.spotifyStyleHint')}>
+              <Toggle checked={s.spotifyMobileStyle} onChange={(v) => s.set({ spotifyMobileStyle: v })} label={t('settings.spotifyStyle')} />
+            </Row>
+          )}
+          <Row label={t('settings.reduceMotion')}><Toggle checked={s.reduceMotion} onChange={(v) => s.set({ reduceMotion: v })} label={t('settings.reduceMotion')} /></Row>
+          <Row label={t('settings.skipSplash')} hint={t('settings.skipSplashHint')}><Toggle checked={s.skipSplash} onChange={(v) => s.set({ skipSplash: v })} label={t('settings.skipSplash')} /></Row>
+          <Row label={t('settings.dockVideo')} hint={t('settings.dockVideoHint')}><Toggle checked={s.dockVideoInSidebar} onChange={(v) => s.set({ dockVideoInSidebar: v })} label={t('settings.dockVideo')} /></Row>
+        </section>
+        </>
+      )}
+      {tab === 'play' && (
+        <>
+        <section className="card divide-y divide-[var(--border)] px-5">
+          <h2 className="py-4 font-display text-lg font-bold">{t('settings.playback')}</h2>
+          <Row label={t('shortcuts.title')}>
+            <button onClick={() => useUi.getState().setShortcutsOpen(true)} className="chip flex items-center gap-2"><Keyboard className="h-4 w-4" /> {t('shortcuts.open')}</button>
+          </Row>
+          {isDesktop() && (
+            <Row label={t('settings.closeToTray')} hint={t('settings.closeToTrayHint')}>
+              <Toggle checked={s.closeToTray} onChange={(v) => s.set({ closeToTray: v })} label={t('settings.closeToTray')} />
+            </Row>
+          )}
+          {isMobileApp() && (
+            <Row label={t('settings.scBackground')} hint={t('settings.scBackgroundHint')}>
+              <Toggle checked={soundCloudOnly(s)} onChange={(v) => {
+                s.set({ soundcloudBackground: v });
+                const player = usePlayer.getState();
+                if (player.current() && (player.status === 'playing' || player.status === 'buffering')) player.reloadCurrent();
+              }} label={t('settings.scBackground')} />
+            </Row>
+          )}
+          {isDesktop() && <AutostartRow />}
+          {isTauri() && (
             <Row label={t('settings.autoScanLocal')} hint={t('settings.autoScanLocalHint')}>
               <Toggle checked={s.autoScanLocalFolders} onChange={(v) => s.set({ autoScanLocalFolders: v })} label={t('settings.autoScanLocal')} />
             </Row>
-            {isDesktop() && (
-              <>
-            <Row label={t('settings.discordRpc')} hint={t('settings.discordRpcHint')}>
-              <Toggle checked={s.discordRpc} onChange={(v) => s.set({ discordRpc: v })} label={t('settings.discordRpc')} />
-            </Row>
-            {s.discordRpc && <DiscordRpcConfig />}
-            {!isLinux() && (
-              <>
-            <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
-              <Toggle checked={s.globalShortcuts} onChange={(v) => s.set({ globalShortcuts: v })} label={t('settings.globalShortcuts')} />
-            </Row>
-            {s.globalShortcuts && (
-              <>
-                <GlobalHotkeysConfig />
-                <MediaButtonConfig />
-              </>
-            )}
-              </>
-            )}
-              </>
-            )}
-          </>
-        )}
-        <Row label={t('settings.listenBrainz')} hint={t('settings.listenBrainzHint')}>
-          <input
-            type="password"
-            autoComplete="off"
-            className="input sm:!w-72"
-            value={s.listenBrainzToken}
-            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-            onChange={(e) => s.set({ listenBrainzToken: e.target.value.trim() })}
-          />
-        </Row>
-        <div className="space-y-3 py-3">
-          <div>
-            <div className="font-medium">Last.fm</div>
-            <div className="mt-0.5 text-sm text-[var(--fg-muted)]">{t('settings.lastFmHint')}</div>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-3">
-            <input
-              type="password"
-              autoComplete="off"
-              className="input text-xs"
-              value={s.lastFmApiKey}
-              placeholder={t('settings.lastFmKey')}
-              onChange={(e) => s.set({ lastFmApiKey: e.target.value.trim() })}
-            />
-            <input
-              type="password"
-              autoComplete="off"
-              className="input text-xs"
-              value={s.lastFmApiSecret}
-              placeholder={t('settings.lastFmSecret')}
-              onChange={(e) => s.set({ lastFmApiSecret: e.target.value.trim() })}
-            />
-            <input
-              type="password"
-              autoComplete="off"
-              className="input text-xs"
-              value={s.lastFmSessionKey}
-              placeholder={t('settings.lastFmSession')}
-              onChange={(e) => s.set({ lastFmSessionKey: e.target.value.trim() })}
-            />
-          </div>
-        </div>
-      </section>
-
-      <section className="card divide-y divide-[var(--border)] px-5">
-        <h2 className="py-4 font-display text-lg font-bold">{t('settings.source')}</h2>
-        <Row label={t('settings.provider')} hint={t(`settings.providerHint.${s.provider}` as 'settings.providerHint.ytmusic')}>
-          <select
-            className="input !w-auto"
-            value={premium ? 'youtube-premium' : s.provider}
-            onChange={(e) => {
-              const value = e.target.value;
-              const next = value === 'youtube-premium';
-              s.set({ provider: next ? 'ytmusic' : (value as ProviderId), youtubePremium: next });
-              // The player is built for one host or the other, so start it again.
-              if (next !== premium) window.setTimeout(() => window.location.reload(), 300);
-            }}
-          >
-            {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            {premiumAvailable && <option value="youtube-premium">{t('settings.premium')}</option>}
-          </select>
-        </Row>
-        <div className="flex items-start gap-2 py-3 text-xs text-[var(--fg-muted)]">
-          {providerInfo.official ? <ShieldCheck className="h-4 w-4 shrink-0 accent-text" /> : <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />}
-          <span>{providerInfo.official ? 'Official API — covered by YouTube API Services Terms.' : 'Unofficial API — not covered by YouTube API Services Terms; see docs/INTEGRATION.md.'}</span>
-        </div>
-        {premium && (
-          <Row label={t('settings.premiumLogin')} hint={t('settings.premiumHint')}>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn-accent px-4 py-2 text-sm"
-                onClick={() => void invoke('open_youtube_login').catch((e) => useUi.getState().toast(String(e), 'error'))}
-              >
-                {t('settings.premiumSignIn')}
-              </button>
-              <button type="button" className="chip" onClick={() => window.location.reload()}>{t('settings.premiumReload')}</button>
+          )}
+          <Row label={t('settings.autoplay')}><Toggle checked={s.autoplay} onChange={(v) => s.set({ autoplay: v })} label={t('settings.autoplay')} /></Row>
+          <Row label={t('settings.shuffleMode')} hint={t('settings.shuffleModeHint')}>
+            <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1">
+              {(['smart', 'true'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  data-active={s.shuffleMode === mode}
+                  onClick={() => s.set({ shuffleMode: mode })}
+                  className="chip !bg-transparent data-[active=true]:!bg-[var(--accent)]"
+                >
+                  {t(`settings.shuffle.${mode}` as const)}
+                </button>
+              ))}
             </div>
           </Row>
-        )}
-        {s.provider === 'youtube-data' && (
-          <Row label={t('settings.apiKey')} hint={env.youtubeApiKey ? 'VITE_YOUTUBE_API_KEY is set in .env' : undefined}>
-            <input type="password" autoComplete="off" className="input sm:!w-72" value={s.youtubeApiKey} placeholder={env.youtubeApiKey ? '••••••••' : 'AIza…'} onChange={(e) => s.set({ youtubeApiKey: e.target.value.trim() })} />
+        </section>
+
+        <BlockedCard />
+        </>
+      )}
+      {tab === 'sound' && (
+        <>
+        <section className="card divide-y divide-[var(--border)] px-5">
+          <h2 className="py-4 font-display text-lg font-bold">{t('settings.tab.sound')}</h2>
+          <CrossfadeSetting />
+          <Row label={t('settings.normalization')} hint={t('settings.normalizationHint')}>
+            <Toggle checked={s.volumeNormalization} onChange={(v) => s.set({ volumeNormalization: v })} label={t('settings.normalization')} />
           </Row>
-        )}
-        {s.provider === 'spotify' && (
-          <>
-            <Row
-              label={t('settings.spotifyClientId')}
-              hint={t('settings.spotifyRedirect', { uri: getSpotifyRedirectUri() })}
+          <Row label={t('settings.djVoice')} hint={t('settings.djVoiceHint')}>
+            <Toggle checked={s.djVoice} onChange={(v) => s.set({ djVoice: v })} label={t('settings.djVoice')} />
+          </Row>
+        </section>
+        <EqualizerCard />
+        </>
+      )}
+      {tab === 'sources' && (
+        <>
+        <section className="card divide-y divide-[var(--border)] px-5">
+          <h2 className="py-4 font-display text-lg font-bold">{t('settings.source')}</h2>
+          <Row label={t('settings.provider')} hint={t(`settings.providerHint.${s.provider}` as 'settings.providerHint.ytmusic')}>
+            <select
+              className="input !w-auto"
+              value={premium ? 'youtube-premium' : s.provider}
+              onChange={(e) => {
+                const value = e.target.value;
+                const next = value === 'youtube-premium';
+                s.set({ provider: next ? 'ytmusic' : (value as ProviderId), youtubePremium: next });
+                // The player is built for one host or the other, so start it again.
+                if (next !== premium) window.setTimeout(() => window.location.reload(), 300);
+              }}
             >
-              <input
-                type="text"
-                autoComplete="off"
-                className="input sm:!w-72"
-                value={s.spotifyClientId}
-                placeholder={env.spotifyClientId ? '••••••••' : 'Spotify Client ID'}
-                onChange={(e) => s.set({ spotifyClientId: e.target.value.trim() })}
-              />
-            </Row>
-            <Row label={spConnected ? t('settings.spotifyConnected') : t('settings.spotifyConnect')}>
-              {spConnected ? (
+              {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {premiumAvailable && <option value="youtube-premium">{t('settings.premium')}</option>}
+            </select>
+          </Row>
+          <div className="flex items-start gap-2 py-3 text-xs text-[var(--fg-muted)]">
+            {providerInfo.official ? <ShieldCheck className="h-4 w-4 shrink-0 accent-text" /> : <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />}
+            <span>{providerInfo.official ? 'Official API — covered by YouTube API Services Terms.' : 'Unofficial API — not covered by YouTube API Services Terms; see docs/INTEGRATION.md.'}</span>
+          </div>
+          {premium && (
+            <Row label={t('settings.premiumLogin')} hint={t('settings.premiumHint')}>
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => { signOutSpotifyPlayback(); setSpConnected(false); }}
-                  className="chip flex items-center gap-2"
+                  className="btn-accent px-4 py-2 text-sm"
+                  onClick={() => void invoke('open_youtube_login').catch((e) => useUi.getState().toast(String(e), 'error'))}
                 >
-                  <LogOut className="h-4 w-4" /> {t('settings.spotifyDisconnect')}
+                  {t('settings.premiumSignIn')}
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={spBusy || !getSpotifyClientId()}
-                  onClick={async () => {
-                    setSpBusy(true);
-                    try {
-                      const done = await loginSpotifyPlayback();
-                      if (done) {
-                        setSpConnected(true);
-                        useUi.getState().toast(t('settings.spotifyConnected'), 'success');
+                <button type="button" className="chip" onClick={() => window.location.reload()}>{t('settings.premiumReload')}</button>
+              </div>
+            </Row>
+          )}
+          {s.provider === 'youtube-data' && (
+            <Row label={t('settings.apiKey')} hint={env.youtubeApiKey ? 'VITE_YOUTUBE_API_KEY is set in .env' : undefined}>
+              <input type="password" autoComplete="off" className="input sm:!w-72" value={s.youtubeApiKey} placeholder={env.youtubeApiKey ? '••••••••' : 'AIza…'} onChange={(e) => s.set({ youtubeApiKey: e.target.value.trim() })} />
+            </Row>
+          )}
+          {s.provider === 'spotify' && (
+            <>
+              <Row
+                label={t('settings.spotifyClientId')}
+                hint={t('settings.spotifyRedirect', { uri: getSpotifyRedirectUri() })}
+              >
+                <input
+                  type="text"
+                  autoComplete="off"
+                  className="input sm:!w-72"
+                  value={s.spotifyClientId}
+                  placeholder={env.spotifyClientId ? '••••••••' : 'Spotify Client ID'}
+                  onChange={(e) => s.set({ spotifyClientId: e.target.value.trim() })}
+                />
+              </Row>
+              <Row label={spConnected ? t('settings.spotifyConnected') : t('settings.spotifyConnect')}>
+                {spConnected ? (
+                  <button
+                    type="button"
+                    onClick={() => { signOutSpotifyPlayback(); setSpConnected(false); }}
+                    className="chip flex items-center gap-2"
+                  >
+                    <LogOut className="h-4 w-4" /> {t('settings.spotifyDisconnect')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={spBusy || !getSpotifyClientId()}
+                    onClick={async () => {
+                      setSpBusy(true);
+                      try {
+                        const done = await loginSpotifyPlayback();
+                        if (done) {
+                          setSpConnected(true);
+                          useUi.getState().toast(t('settings.spotifyConnected'), 'success');
+                        }
+                      } catch (e) {
+                        useUi.getState().toast(String((e as Error).message || e), 'error');
+                      } finally {
+                        setSpBusy(false);
                       }
-                    } catch (e) {
-                      useUi.getState().toast(String((e as Error).message || e), 'error');
-                    } finally {
-                      setSpBusy(false);
-                    }
-                  }}
-                  className="btn-accent px-5 py-2 text-sm disabled:opacity-50"
-                >
-                  {t('settings.spotifyConnect')}
-                </button>
-              )}
+                    }}
+                    className="btn-accent px-5 py-2 text-sm disabled:opacity-50"
+                  >
+                    {t('settings.spotifyConnect')}
+                  </button>
+                )}
+              </Row>
+            </>
+          )}
+          <Row label={t('settings.region')}>
+            <select className="input !w-auto" value={s.region} onChange={(e) => s.set({ region: e.target.value })}>
+              {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </Row>
+        </section>
+
+        <section className="card divide-y divide-[var(--border)] px-5">
+          <h2 className="py-4 font-display text-lg font-bold">{t('settings.account')}</h2>
+          {!configured ? (
+            <p className="py-4 text-sm text-[var(--fg-muted)]">{t('settings.supabaseMissing')}</p>
+          ) : user ? (
+            <>
+              <Row label={t('settings.signedInAs', { email: user.email ?? '' })} hint={sync.lastSync ? t('settings.lastSync', { time: new Date(sync.lastSync).toLocaleTimeString(lang) }) : undefined}>
+                <div className="flex gap-2">
+                  <button onClick={() => void syncNow()} className="chip flex items-center gap-2" disabled={sync.syncing}>
+                    <RefreshCw className={sync.syncing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /> {t('settings.syncNow')}
+                  </button>
+                  <button onClick={() => void signOut()} className="chip flex items-center gap-2"><LogOut className="h-4 w-4" /> {t('auth.signOut')}</button>
+                </div>
+              </Row>
+              {sync.error && <p className="py-3 text-sm text-red-400">{sync.error}</p>}
+            </>
+          ) : (
+            <Row label={t('settings.syncOff')}>
+              <Link to="/auth" className="btn-accent inline-block px-5 py-2 text-sm">{t('auth.signIn')}</Link>
             </Row>
-          </>
-        )}
-        <Row label={t('settings.region')}>
-          <select className="input !w-auto" value={s.region} onChange={(e) => s.set({ region: e.target.value })}>
-            {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
-        </Row>
-      </section>
+          )}
+        </section>
+        </>
+      )}
+      {tab === 'devices' && (
+        <>
+        <DeviceSync />
+        {isTauri() && <PcSync />}
+        </>
+      )}
+      {tab === 'integrations' && (
+        <>
+        <section className="card divide-y divide-[var(--border)] px-5">
+          <h2 className="py-4 font-display text-lg font-bold">{t('settings.integrations')}</h2>
+          {isTauri() && (
+            <>
+              {isDesktop() && (
+                <>
+              <Row label={t('settings.discordRpc')} hint={t('settings.discordRpcHint')}>
+                <Toggle checked={s.discordRpc} onChange={(v) => s.set({ discordRpc: v })} label={t('settings.discordRpc')} />
+              </Row>
+              {s.discordRpc && <DiscordRpcConfig />}
+              {!isLinux() && (
+                <>
+              <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
+                <Toggle checked={s.globalShortcuts} onChange={(v) => s.set({ globalShortcuts: v })} label={t('settings.globalShortcuts')} />
+              </Row>
+              {s.globalShortcuts && (
+                <>
+                  <GlobalHotkeysConfig />
+                  <MediaButtonConfig />
+                </>
+              )}
+                </>
+              )}
+                </>
+              )}
+            </>
+          )}
+          <Row label={t('settings.listenBrainz')} hint={t('settings.listenBrainzHint')}>
+            <input
+              type="password"
+              autoComplete="off"
+              className="input sm:!w-72"
+              value={s.listenBrainzToken}
+              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+              onChange={(e) => s.set({ listenBrainzToken: e.target.value.trim() })}
+            />
+          </Row>
+          <div className="space-y-3 py-3">
+            <div>
+              <div className="font-medium">Last.fm</div>
+              <div className="mt-0.5 text-sm text-[var(--fg-muted)]">{t('settings.lastFmHint')}</div>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <input
+                type="password"
+                autoComplete="off"
+                className="input text-xs"
+                value={s.lastFmApiKey}
+                placeholder={t('settings.lastFmKey')}
+                onChange={(e) => s.set({ lastFmApiKey: e.target.value.trim() })}
+              />
+              <input
+                type="password"
+                autoComplete="off"
+                className="input text-xs"
+                value={s.lastFmApiSecret}
+                placeholder={t('settings.lastFmSecret')}
+                onChange={(e) => s.set({ lastFmApiSecret: e.target.value.trim() })}
+              />
+              <input
+                type="password"
+                autoComplete="off"
+                className="input text-xs"
+                value={s.lastFmSessionKey}
+                placeholder={t('settings.lastFmSession')}
+                onChange={(e) => s.set({ lastFmSessionKey: e.target.value.trim() })}
+              />
+            </div>
+          </div>
+        </section>
+        </>
+      )}
+      {tab === 'app' && (
+        <>
+        <section className="card divide-y divide-[var(--border)] px-5">
+          <h2 className="py-4 font-display text-lg font-bold">{t('settings.data')}</h2>
+          <Row label={t('settings.export')}><button onClick={exportLibrary} className="chip flex items-center gap-2"><Download className="h-4 w-4" /> JSON</button></Row>
+          <Row label={t('settings.importJson')}>
+            <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importLibrary(f); e.target.value = ''; }} />
+            <button onClick={() => fileRef.current?.click()} className="chip flex items-center gap-2"><Upload className="h-4 w-4" /> JSON</button>
+          </Row>
+        </section>
 
-      <section className="card divide-y divide-[var(--border)] px-5">
-        <h2 className="py-4 font-display text-lg font-bold">{t('settings.data')}</h2>
-        <Row label={t('settings.export')}><button onClick={exportLibrary} className="chip flex items-center gap-2"><Download className="h-4 w-4" /> JSON</button></Row>
-        <Row label={t('settings.importJson')}>
-          <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importLibrary(f); e.target.value = ''; }} />
-          <button onClick={() => fileRef.current?.click()} className="chip flex items-center gap-2"><Upload className="h-4 w-4" /> JSON</button>
-        </Row>
-      </section>
+        <section className="card space-y-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-bold">{t('settings.about')}</h2>
+            <UpdateCheckButton />
+          </div>
+          <Logo size={36} />
+          <p className="text-sm text-[var(--fg-muted)]">Larpify {APP_VERSION} — {t('app.tagline')}</p>
+          <p className="text-sm text-[var(--fg-muted)]">{t('settings.legal')}</p>
+        </section>
 
-      <section className="card space-y-3 p-5">
-        <h2 className="font-display text-lg font-bold">{t('settings.developer')}</h2>
-        <p className="text-xs text-[var(--fg-muted)]">{t('settings.developerHint')}</p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              const now = new Date();
-              const req = {
-                period: 'month' as const,
-                year: now.getFullYear(),
-                month: now.getMonth(),
-                label: formatWrappedLabel({ period: 'month', year: now.getFullYear(), month: now.getMonth() }, lang),
-                isPreview: true,
-              };
-              useNotifications.getState().openWrapped(req);
-            }}
-            className="chip"
-          >
-            {t('wrapped.devMonthly')}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const year = new Date().getFullYear();
-              const req = {
-                period: 'year' as const,
-                year,
-                label: formatWrappedLabel({ period: 'year', year }, lang),
-                isPreview: true,
-              };
-              useNotifications.getState().openWrapped(req);
-            }}
-            className="chip"
-          >
-            {t('wrapped.devYearly')}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const now = new Date();
-              const label = formatWrappedLabel({ period: 'month', year: now.getFullYear(), month: now.getMonth() }, lang);
-              useNotifications.getState().push({
-                id: `wrapped:preview:${Date.now()}`,
-                kind: 'wrapped',
-                title: t('wrapped.notifMonthTitle', { period: label }),
-                body: t('wrapped.devNotifBody'),
-                wrapped: { period: 'month', year: now.getFullYear(), month: now.getMonth(), label, isPreview: true },
-              });
-              useUi.getState().toast(t('wrapped.devNotifSent'), 'success');
-            }}
-            className="chip"
-          >
-            {t('wrapped.devSendNotif')}
-          </button>
-        </div>
-      </section>
+        <section className="card space-y-3 p-5">
+          <h2 className="font-display text-lg font-bold">{t('settings.developer')}</h2>
+          <p className="text-xs text-[var(--fg-muted)]">{t('settings.developerHint')}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const now = new Date();
+                const req = {
+                  period: 'month' as const,
+                  year: now.getFullYear(),
+                  month: now.getMonth(),
+                  label: formatWrappedLabel({ period: 'month', year: now.getFullYear(), month: now.getMonth() }, lang),
+                  isPreview: true,
+                };
+                useNotifications.getState().openWrapped(req);
+              }}
+              className="chip"
+            >
+              {t('wrapped.devMonthly')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const year = new Date().getFullYear();
+                const req = {
+                  period: 'year' as const,
+                  year,
+                  label: formatWrappedLabel({ period: 'year', year }, lang),
+                  isPreview: true,
+                };
+                useNotifications.getState().openWrapped(req);
+              }}
+              className="chip"
+            >
+              {t('wrapped.devYearly')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const now = new Date();
+                const label = formatWrappedLabel({ period: 'month', year: now.getFullYear(), month: now.getMonth() }, lang);
+                useNotifications.getState().push({
+                  id: `wrapped:preview:${Date.now()}`,
+                  kind: 'wrapped',
+                  title: t('wrapped.notifMonthTitle', { period: label }),
+                  body: t('wrapped.devNotifBody'),
+                  wrapped: { period: 'month', year: now.getFullYear(), month: now.getMonth(), label, isPreview: true },
+                });
+                useUi.getState().toast(t('wrapped.devNotifSent'), 'success');
+              }}
+              className="chip"
+            >
+              {t('wrapped.devSendNotif')}
+            </button>
+          </div>
+        </section>
+        </>
+      )}
 
-      <section className="card space-y-3 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-bold">{t('settings.about')}</h2>
-          <UpdateCheckButton />
-        </div>
-        <Logo size={36} />
-        <p className="text-sm text-[var(--fg-muted)]">Larpify {APP_VERSION} — {t('app.tagline')}</p>
-        <p className="text-sm text-[var(--fg-muted)]">{t('settings.legal')}</p>
-      </section>
     </div>
   );
 }

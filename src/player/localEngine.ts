@@ -2,6 +2,7 @@ import { convertFileSrc } from '@tauri-apps/api/core';
 import type { PlaybackSource } from '@/core/types';
 import { isLinux, isTauri } from '@/lib/platform';
 import type { EngineEvents, PlaybackEngine } from './engine';
+import { eqWanted, fadeAway, isRouted, routeThroughEq } from '@/lib/audioFx';
 
 /**
  * In-memory registry of Web File object URLs (browser & HTML5 drop fallback).
@@ -140,12 +141,7 @@ export class LocalAudioEngine implements PlaybackEngine {
   private blobUrl: string | null = null;
   private wantsPlay = false;
 
-  async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
-    this.events = events;
-    if (this.audio) {
-      events.onReady();
-      return;
-    }
+  private createElement(): HTMLAudioElement {
     const audio = new Audio();
     audio.preload = 'metadata';
     audio.setAttribute('playsinline', '');
@@ -154,15 +150,8 @@ export class LocalAudioEngine implements PlaybackEngine {
     audio.muted = this.muted;
     audio.playbackRate = this.rate;
 
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden && this.wantsPlay && this.audio && this.audio.paused && !this.audio.ended && this.audio.src) {
-          void this.audio.play().catch(() => {});
-        }
-      });
-    }
-
     audio.addEventListener('loadedmetadata', () => {
+      if (audio !== this.audio) return;
       if (this.pendingStartSec > 0 && Number.isFinite(audio.duration) && this.pendingStartSec < audio.duration) {
         try {
           audio.currentTime = this.pendingStartSec;
@@ -170,20 +159,49 @@ export class LocalAudioEngine implements PlaybackEngine {
       }
       this.pendingStartSec = 0;
     });
-    audio.addEventListener('playing', () => this.events?.onState('playing'));
+    audio.addEventListener('playing', () => audio === this.audio && this.events?.onState('playing'));
     audio.addEventListener('pause', () => {
+      if (audio !== this.audio) return;
       if (!audio.ended) this.events?.onState('paused');
     });
-    audio.addEventListener('waiting', () => this.events?.onState('buffering'));
+    audio.addEventListener('waiting', () => audio === this.audio && this.events?.onState('buffering'));
     audio.addEventListener('ended', () => {
+      if (audio !== this.audio) return;
       this.wantsPlay = false;
       this.events?.onState('ended');
     });
     audio.addEventListener('error', () => {
+      if (audio !== this.audio) return;
       this.events?.onError({ code: 'html5', raw: audio.error?.code });
     });
+    return audio;
+  }
 
-    this.audio = audio;
+  /** An element tied to the equalizer cannot take just any address, so each song gets its own then. */
+  private renew(): HTMLAudioElement {
+    const old = this.audio!;
+    if (!eqWanted() && !isRouted(old)) return old;
+    this.audio = this.createElement();
+    old.pause();
+    old.removeAttribute('src');
+    old.load();
+    return this.audio;
+  }
+
+  async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
+    this.events = events;
+    if (this.audio) {
+      events.onReady();
+      return;
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.wantsPlay && this.audio && this.audio.paused && !this.audio.ended && this.audio.src) {
+          void this.audio.play().catch(() => {});
+        }
+      });
+    }
+    this.audio = this.createElement();
     events.onReady();
   }
 
@@ -192,10 +210,15 @@ export class LocalAudioEngine implements PlaybackEngine {
     if (!this.audio) return;
     this.wantsPlay = opts.autoplay;
     const seq = ++this.loadSeq;
-    const startLoad = (url: string) => {
+    const startLoad = async (url: string) => {
       if (!this.audio || seq !== this.loadSeq) return;
       this.pendingStartSec = Math.max(0, opts.startSec ?? 0);
       this.audio.pause();
+      const audio = this.renew();
+      if (eqWanted()) {
+        await routeThroughEq(audio, url);
+        if (seq !== this.loadSeq) return;
+      }
       this.audio.src = url;
       this.audio.volume = Math.max(0, Math.min(1, this.volume / 100));
       this.audio.muted = this.muted;
@@ -257,6 +280,14 @@ export class LocalAudioEngine implements PlaybackEngine {
   pause(): void {
     this.wantsPlay = false;
     this.audio?.pause();
+  }
+
+  /** Keeps the song playing, fading, on its own element so the next one can start over it. */
+  handOff(seconds: number): void {
+    const old = this.audio;
+    if (!old || old.paused || old.ended) return;
+    this.audio = this.createElement();
+    fadeAway(old, seconds);
   }
 
   /** Releases the decoded audio buffer when switching away to another engine. */

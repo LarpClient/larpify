@@ -3,6 +3,7 @@ import type { PlaybackSource } from '@/core/types';
 import { isIos, isTauri } from '@/lib/platform';
 import { resolveSoundCloudStream } from '@/services/soundcloud';
 import type { EngineEvents, PlaybackEngine } from './engine';
+import { eqWanted, fadeAway, isRouted, routeThroughEq } from '@/lib/audioFx';
 
 /**
  * Native HTML5 `<audio>` + lazy `hls.js` engine for SoundCloud tracks.
@@ -24,12 +25,7 @@ export class SoundCloudEngine implements PlaybackEngine {
   private wantsPlay = false;
   private recoveredAt = -Infinity;
 
-  async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
-    this.events = events;
-    if (this.audio) {
-      events.onReady();
-      return;
-    }
+  private createElement(): HTMLAudioElement {
     const audio = new Audio();
     audio.preload = 'metadata';
     audio.setAttribute('playsinline', '');
@@ -38,15 +34,8 @@ export class SoundCloudEngine implements PlaybackEngine {
     audio.muted = this.muted;
     audio.playbackRate = this.rate;
 
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden && this.wantsPlay && this.audio && this.audio.paused && !this.audio.ended && this.audio.src) {
-          void this.audio.play().catch(() => {});
-        }
-      });
-    }
-
     audio.addEventListener('loadedmetadata', () => {
+      if (audio !== this.audio) return;
       if (this.pendingStartSec > 0 && Number.isFinite(audio.duration) && this.pendingStartSec < audio.duration) {
         try {
           audio.currentTime = this.pendingStartSec;
@@ -54,19 +43,47 @@ export class SoundCloudEngine implements PlaybackEngine {
       }
       this.pendingStartSec = 0;
     });
-    audio.addEventListener('playing', () => this.events?.onState('playing'));
+    audio.addEventListener('playing', () => audio === this.audio && this.events?.onState('playing'));
     audio.addEventListener('pause', () => {
+      if (audio !== this.audio) return;
       if (!audio.ended) this.events?.onState('paused');
     });
-    audio.addEventListener('waiting', () => this.events?.onState('buffering'));
-    audio.addEventListener('ended', () => this.events?.onState('ended'));
+    audio.addEventListener('waiting', () => audio === this.audio && this.events?.onState('buffering'));
+    audio.addEventListener('ended', () => audio === this.audio && this.events?.onState('ended'));
     audio.addEventListener('error', () => {
+      if (audio !== this.audio) return;
       // Ignore spurious error fired when clearing src during teardown.
       if (!audio.src && !this.hls) return;
       this.fail({ code: 'html5', raw: audio.error?.code });
     });
+    return audio;
+  }
 
-    this.audio = audio;
+  /** An element tied to the equalizer cannot take just any address, so each song gets its own then. */
+  private renew(): HTMLAudioElement {
+    const old = this.audio!;
+    if (!eqWanted() && !isRouted(old)) return old;
+    this.audio = this.createElement();
+    old.pause();
+    old.removeAttribute('src');
+    old.load();
+    return this.audio;
+  }
+
+  async mount(_container: HTMLElement, events: EngineEvents): Promise<void> {
+    this.events = events;
+    if (this.audio) {
+      events.onReady();
+      return;
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.wantsPlay && this.audio && this.audio.paused && !this.audio.ended && this.audio.src) {
+          void this.audio.play().catch(() => {});
+        }
+      });
+    }
+    this.audio = this.createElement();
     events.onReady();
   }
 
@@ -90,6 +107,16 @@ export class SoundCloudEngine implements PlaybackEngine {
       return;
     }
     this.events?.onError(error);
+  }
+
+  /** Keeps the song playing, fading, on its own element so the next one can start over it. */
+  handOff(seconds: number): void {
+    const old = this.audio;
+    if (!old || old.paused || old.ended) return;
+    const hls = this.hls;
+    this.hls = null;
+    this.audio = this.createElement();
+    fadeAway(old, seconds, () => hls?.destroy());
   }
 
   /** Stops playback and frees any active HLS MSE buffers when another engine takes over. */
@@ -126,13 +153,17 @@ export class SoundCloudEngine implements PlaybackEngine {
     void resolveSoundCloudStream(source.trackId)
       .then(async (info) => {
         if (!this.audio || seq !== this.loadSeq) return;
-        const audio = this.audio;
+        const audio = this.renew();
         audio.volume = Math.max(0, Math.min(1, this.volume / 100));
         audio.muted = this.muted;
         audio.playbackRate = this.rate;
 
         const isHls = info.protocol === 'hls' || info.url.includes('.m3u8');
         if (!isHls) {
+          if (eqWanted()) {
+            await routeThroughEq(audio, info.url);
+            if (seq !== this.loadSeq) return;
+          }
           audio.src = info.url;
           audio.load();
           if (this.wantsPlay) {
@@ -177,6 +208,11 @@ export class SoundCloudEngine implements PlaybackEngine {
               this.fail({ code: 'html5' });
             }
           });
+          if (eqWanted()) {
+            // What hls.js feeds the element comes from this page, so it can always be processed.
+            await routeThroughEq(audio, 'blob:');
+            if (seq !== this.loadSeq) return;
+          }
           hls.loadSource(info.url);
           hls.attachMedia(audio);
         } else if (audio.canPlayType('application/vnd.apple.mpegurl')) {
