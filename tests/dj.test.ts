@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HistoryEntry, Track } from '@/core/types';
-import { startDj, useDj } from '@/dj/dj';
+import { startDj, stopDj, useDj } from '@/dj/dj';
 import { DJ_LINES } from '@/dj/lines';
 import { djPools, nextBlock, startLine } from '@/dj/pick';
 import { DJ_LABEL, engine, setTrackIntro, usePlayer } from '@/player/store';
@@ -68,6 +68,12 @@ describe('starting the DJ', () => {
     expect(voice.cue).toHaveBeenCalledTimes(1);
     expect(voice.cue.mock.calls[0]![0]).toMatch(/^start_/);
     expect(engine.load).not.toHaveBeenCalled();
+    // Switched off mid-sentence: no more DJ, and the announced song starts.
+    stopDj();
+    expect(useDj.getState().active).toBe(false);
+    expect(usePlayer.getState().contextLabel).toBeUndefined();
+    expect(engine.load).toHaveBeenCalledTimes(1);
+    startDj();
     // Another playlist switches him off.
     usePlayer.getState().playTracks([track('x')]);
     expect(useDj.getState().active).toBe(false);

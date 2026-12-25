@@ -17,6 +17,7 @@ export const pl: Record<MessageKey, string> = {
   'greeting.evening': 'Dobry wieczór',
   'dj.subtitle': 'Dobiera muzykę z tego, czego słuchasz, i ją zapowiada.',
   'dj.playing': 'Gra. Po dwóch szybkich pominięciach zmienia klimat.',
+  'dj.stop': 'Wyłącz DJ-a',
   'dj.start': 'Włącz DJ-a',
   'dj.needHistory': 'DJ potrzebuje historii: posłuchaj lub polub co najmniej 3 utwory.',
   'settings.djVoice': 'Głos DJ-a',

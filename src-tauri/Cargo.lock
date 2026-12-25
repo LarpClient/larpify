@@ -2190,7 +2190,7 @@ dependencies = [
 
 [[package]]
 name = "larpify"
-version = "1.18.0"
+version = "1.18.1"
 dependencies = [
  "log",
  "objc2",

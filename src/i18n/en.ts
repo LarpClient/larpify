@@ -15,6 +15,7 @@ export const en = {
   'greeting.evening': 'Good evening',
   'dj.subtitle': 'Picks music from what you listen to and announces it.',
   'dj.playing': 'Playing. Two quick skips change the mood.',
+  'dj.stop': 'Stop DJ',
   'dj.start': 'Start DJ',
   'dj.needHistory': 'The DJ needs some history: play or like at least 3 songs.',
   'settings.djVoice': 'DJ voice',

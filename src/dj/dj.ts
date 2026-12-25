@@ -70,6 +70,15 @@ export function startDj(): void {
   void findNewSongs();
 }
 
+/** The queue stays; the DJ stops talking and adding to it. */
+export function stopDj(): void {
+  useDj.setState({ active: false });
+  // Without his label the usual radio fills the queue again.
+  usePlayer.setState({ contextLabel: undefined });
+  // Cut off mid-sentence: start the song he was announcing.
+  if (usePlayer.getState().cancelIntro()) usePlayer.getState().togglePlay();
+}
+
 setTrackIntro((track) => {
   const kind = intros.get(track.id);
   if (!useDj.getState().active || !kind) return null;
