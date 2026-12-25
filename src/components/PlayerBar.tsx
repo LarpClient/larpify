@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Heart, ListMusic, MicVocal, Maximize2, Disc3, Play, Pause, Moon, Gauge, PictureInPicture2, Radio, AudioLines, RefreshCw } from 'lucide-react';
+import { Heart, ListMusic, MicVocal, Maximize2, Disc3, Play, Pause, Moon, Gauge, PictureInPicture2, Radio, X } from 'lucide-react';
 import { usePlayer, useClock } from '@/player/store';
 import { LikeHeart } from './LikeHeart';
+import { DjIcon } from './DjIcon';
 import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
 import { useSettings } from '@/stores/settings';
@@ -237,30 +238,20 @@ function PlayerBarInner() {
         )}
         <button
           type="button"
-          aria-label={djActive ? t('dj.stop') : t('dj.start')}
-          title={djActive ? t('dj.stop') : t('dj.start')}
+          aria-label={djActive ? t('dj.other') : t('dj.start')}
+          title={djActive ? t('dj.other') : t('dj.start')}
           aria-pressed={djActive}
-          onClick={djActive ? stopDj : startDj}
+          onClick={djActive ? djOtherPicks : startDj}
           className={cn(
-            'ml-1 flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-bold transition-colors',
-            djActive
-              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
-              : 'border-[var(--border)] text-[var(--fg-muted)] hover:text-[var(--fg)]',
+            'ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all hover:scale-105',
+            djActive ? 'shadow-[0_0_14px_rgba(37,99,235,0.7)]' : 'text-[var(--fg-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]',
           )}
         >
-          <AudioLines className={cn('h-4 w-4', djActive && playing && 'animate-pulse')} />
-          <span className="hidden xl:inline">{djActive ? t('dj.on') : t('dj.off')}</span>
-          <span className="xl:hidden">{djActive ? t('dj.onShort') : t('dj.offShort')}</span>
+          <DjIcon active={djActive} className="h-8 w-8" />
         </button>
         {djActive && (
-          <button
-            type="button"
-            aria-label={t('dj.other')}
-            title={t('dj.other')}
-            onClick={djOtherPicks}
-            className="btn-accent ml-1 flex h-9 w-9 shrink-0 items-center justify-center !rounded-full !p-0"
-          >
-            <RefreshCw className="h-4 w-4" />
+          <button type="button" aria-label={t('dj.stop')} title={t('dj.stop')} onClick={stopDj} className="btn-ghost shrink-0 p-1">
+            <X className="h-3.5 w-3.5" />
           </button>
         )}
         {showPlayerVolume && <VolumeControl className="ml-1 hidden md:flex [&_.range]:w-16 lg:[&_.range]:w-24" />}

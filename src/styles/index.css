@@ -739,3 +739,8 @@ html[data-theme="liquid-glass"] textarea.input { border-radius: 16px; }
   html[data-theme="liquid-glass"] .mobile-player { position: fixed; z-index: 39; left: 4px; right: 4px; bottom: calc(env(safe-area-inset-bottom) + 74px); padding: 0; }
   html[data-theme="liquid-glass"] .mini-player-card { border-radius: 999px; border: 1px solid rgb(255 255 255 / .2); backdrop-filter: var(--liquid-blur); -webkit-backdrop-filter: var(--liquid-blur); box-shadow: var(--liquid-rim); background-color: rgb(24 26 36 / .9) !important; }
 }
+
+@keyframes dj-bob {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-2px) rotate(6deg); }
+}
