@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { X, ListMusic, MicVocal, Disc3, Radio } from 'lucide-react';
 import { useUi, type RightPanel as Panel } from '@/stores/ui';
 import { usePlayer } from '@/player/store';
@@ -21,7 +21,10 @@ import { useDominantColor, useMediaQuery } from '@/lib/hooks';
 export function RightPanel() {
   const isWide = useMediaQuery('(min-width: 1024px)');
   const panel = useUi((s) => s.rightPanel);
-  if (!isWide || !panel) return null;
+  // The new Start already shows what is playing, large.
+  const newUi = useSettings((s) => s.experimentalUi);
+  const home = useLocation().pathname === '/';
+  if (!isWide || !panel || (newUi && home && panel === 'nowPlaying')) return null;
   return <RightPanelInner panel={panel} />;
 }
 
@@ -34,7 +37,9 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
   const dockVideo = useSettings((s) => s.dockVideoInSidebar);
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
-  const videoDockedLeft = dockVideo && !sidebarCollapsed && !isSpotifyProvider;
+  // The new interface's narrow left side has no place for the video.
+  const newUi = useSettings((s) => s.experimentalUi);
+  const videoDockedLeft = !newUi && dockVideo && !sidebarCollapsed && !isSpotifyProvider;
   const showRightVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider && !videoDockedLeft;
   const artworkGradient = useSettings((s) => s.artworkGradient);
   const showSourceBadges = useSettings((s) => s.showSourceBadges !== false);

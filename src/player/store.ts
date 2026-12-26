@@ -11,7 +11,8 @@ import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { currentProvider } from '@/services/provider';
 import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
-import { findOnSoundCloud, matchUpload } from './soundcloudBackground';
+import { findOnSoundCloud } from './soundcloudBackground';
+import { findOnYouTube } from './youtubeMatch';
 import { originalTrack } from '@/lib/originalTrack';
 import { rememberNoSpotifyPremium, soundCloudOnly } from './soundcloudOnly';
 import { syncBackgroundAudio } from './backgroundAudio';
@@ -151,19 +152,6 @@ const spotifyUriCache = new Map<string, string | null>();
 const ytFallbackCache = new Map<string, string | null>();
 const ytFallbackProvider = new YtMusicProvider();
 
-/** The same song on YouTube Music: the closest match by name and length, else the first result. */
-async function findOnYouTube(track: Track): Promise<string | null> {
-  const query = `${artistNames(track.artists)} ${track.title}`.trim();
-  const songs = (await ytFallbackProvider.search(query)).tracks.slice(0, 6);
-  const best = songs
-    .flatMap((hit) => {
-      const score = matchUpload(track, hit);
-      return score === null ? [] : [{ hit, score }];
-    })
-    .sort((a, b) => b.score - a.score)[0]?.hit;
-  const hit = best ?? songs[0] ?? (await ytFallbackProvider.searchVideos(query))[0];
-  return hit && hit.source.kind === 'youtube' ? hit.source.videoId : null;
-}
 function setBounded<K, V>(map: Map<K, V>, key: K, val: V, max: number) {
   if (map.size >= max && !map.has(key)) {
     const oldest = map.keys().next().value;
@@ -333,7 +321,7 @@ export const usePlayer = create<PlayerState>()(
             engine.pause();
             void (async () => {
               try {
-                const videoId = await findOnYouTube(track);
+                const videoId = await findOnYouTube(track, ytFallbackProvider);
                 setBounded(ytFallbackCache, track.id, videoId, 250);
                 if (generation !== loadGeneration) return;
                 if (videoId) {
@@ -727,7 +715,7 @@ export const usePlayer = create<PlayerState>()(
           async function trySpotifyToYoutube(t: Track) {
             const generation = loadGeneration;
             try {
-              const videoId = await findOnYouTube(t);
+              const videoId = await findOnYouTube(t, ytFallbackProvider);
               setBounded(ytFallbackCache, t.id, videoId, 250);
               if (generation !== loadGeneration) return;
               if (videoId) {

@@ -1,5 +1,4 @@
 /** Experimental "Vinyl": the record slides out of its sleeve and turns while the song plays. */
-import { useEffect, useRef } from 'react';
 import type { Track } from '@/core/types';
 import { useT } from '@/i18n';
 import { artistNames, artworkUrl, cn, formatTime } from '@/lib/utils';
@@ -10,23 +9,7 @@ import { Equalizer } from '../Equalizer';
 import { ProgressBar, TransportControls } from '../PlayerControls';
 import { VideoSlot } from '../VideoHost';
 import { LookActions, useSungLine } from './shared';
-
-/** The cover shrunk to a few pixels and stretched over the screen: a soft wash with no costly blur. */
-function Wash({ url }: { url: string | undefined }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const ctx = ref.current?.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, 16, 16);
-    if (!url) return;
-    const image = new Image();
-    image.referrerPolicy = 'no-referrer';
-    image.onload = () => ctx.drawImage(image, 0, 0, 16, 16);
-    image.src = url;
-    return () => { image.onload = null; };
-  }, [url]);
-  return <canvas ref={ref} width={16} height={16} aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 opacity-55" />;
-}
+import { Wash } from './Wash';
 
 export function VinylLook({ track, video }: { track: Track | undefined; video: boolean }) {
   const t = useT();
@@ -41,7 +24,7 @@ export function VinylLook({ track, video }: { track: Track | undefined; video: b
 
   return (
     <>
-      <Wash url={url} />
+      <Wash url={url} className="scale-125 opacity-55" />
       <div className="vinyl-shade pointer-events-none absolute inset-0" />
       <div className="vinyl-layout relative flex h-full flex-col items-center gap-8 overflow-y-auto overflow-x-hidden px-5 pb-6 pt-24 min-[900px]:flex-row min-[900px]:justify-center min-[900px]:gap-[5vw] min-[900px]:pt-16 min-[900px]:[align-items:safe_center]">
         <div className="vinyl-deck flex shrink-0 flex-col items-center gap-5">

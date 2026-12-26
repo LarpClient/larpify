@@ -44,12 +44,72 @@ function Preview({ look }: { look: Look }) {
   );
 }
 
+/** A thumbnail of the whole interface. */
+function UiPreview({ fresh }: { fresh: boolean }) {
+  return (
+    <svg viewBox="0 0 160 100" className="block w-full rounded-xl" aria-hidden="true">
+      <rect width="160" height="100" fill="#12101a" />
+      {fresh ? (
+        <>
+          <rect width="160" height="54" fill="#6b3f7a" opacity=".55" />
+          {[14, 26, 44, 56, 68].map((y) => <rect key={y} x="7" y={y} width="9" height="9" rx="3" fill="#fff" opacity=".35" />)}
+          <rect x="24" y="12" width="36" height="36" rx="7" fill="#e8808f" />
+          <rect x="68" y="17" width="72" height="9" rx="4" fill="#fff" />
+          <rect x="68" y="30" width="40" height="4" rx="2" fill="#fff" opacity=".5" />
+          <rect x="68" y="39" width="22" height="9" rx="4.5" fill="#fff" />
+          {[24, 52, 80, 108, 136].map((x) => <rect key={x} x={x} y="55" width="21" height="21" rx="5" fill="#a987f5" opacity=".7" />)}
+          <rect x="24" y="83" width="129" height="12" rx="6" fill="#fff" opacity=".16" />
+        </>
+      ) : (
+        <>
+          <rect x="5" y="6" width="32" height="70" rx="5" fill="#fff" opacity=".07" />
+          <rect x="41" y="6" width="80" height="70" rx="5" fill="#fff" opacity=".09" />
+          <rect x="125" y="6" width="30" height="70" rx="5" fill="#fff" opacity=".07" />
+          {[48, 86].flatMap((x) => [24, 38].map((y) => <rect key={`${x}-${y}`} x={x} y={y} width="30" height="10" rx="2" fill="#fff" opacity=".18" />))}
+          <rect x="47" y="13" width="34" height="5" rx="2" fill="#fff" opacity=".6" />
+          <rect x="5" y="81" width="150" height="14" rx="3" fill="#fff" opacity=".1" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function InterfaceChoice() {
+  const t = useT();
+  const fresh = useSettings((s) => s.experimentalUi);
+  const set = useSettings((s) => s.set);
+  return (
+    <section className="card px-5 py-4">
+      <h2 className="font-display text-lg font-bold">{t('exp.ui')}</h2>
+      <p className="mt-1 text-sm text-[var(--fg-muted)]">{t('exp.uiNote')}</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t('exp.ui')}>
+        {[false, true].map((id) => (
+          <button
+            key={String(id)}
+            type="button"
+            role="radio"
+            aria-checked={fresh === id}
+            onClick={() => set({ experimentalUi: id })}
+            className={cn('rounded-2xl border-2 p-2 text-left transition-colors', fresh === id ? 'border-[var(--accent)] bg-[var(--surface-2)]' : 'border-transparent hover:bg-[var(--surface-hover)]')}
+          >
+            <UiPreview fresh={id} />
+            <div className="mt-2 px-1 font-semibold">{t(id ? 'exp.uiNew' : 'exp.off')}</div>
+            <div className="px-1 pb-1 text-xs text-[var(--fg-muted)]">{t(id ? 'exp.uiNewHint' : 'exp.offHint')}</div>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function ExperimentalSettings() {
   const t = useT();
   const look = useSettings((s) => s.experimentalLook);
   const set = useSettings((s) => s.set);
 
   return (
+    <>
+    <InterfaceChoice />
     <section className="card px-5 py-4">
       <h2 className="font-display text-lg font-bold">{t('exp.title')}</h2>
       <p className="mt-1 text-sm text-[var(--fg-muted)]">{t('exp.note')}</p>
@@ -76,5 +136,6 @@ export function ExperimentalSettings() {
         <p className="text-xs text-[var(--fg-muted)]">{t('exp.how')}</p>
       </div>
     </section>
+    </>
   );
 }

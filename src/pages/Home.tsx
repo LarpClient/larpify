@@ -82,7 +82,7 @@ export default function Home() {
       )}
 
       {quick.length > 0 && (
-        <div className={cn('relative grid gap-2 sm:grid-cols-2 xl:grid-cols-4', spotify ? 'grid-cols-2' : 'grid-cols-1')}>
+        <div className={cn('relative grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]', spotify ? 'grid-cols-2' : 'grid-cols-1')}>
           {quick.map((q) => {
             const art = <Artwork src={q.art} size={120} className="h-14 w-14" rounded="rounded-none" kind={q.to ? 'playlist' : undefined} />;
             const title = <span className={cn('min-w-0 flex-1 text-sm font-semibold', spotify ? 'line-clamp-2 text-[13px] font-bold leading-tight' : 'truncate')}>{q.title}</span>;

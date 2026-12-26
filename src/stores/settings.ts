@@ -71,6 +71,8 @@ export interface SettingsState {
   eqEnabled: boolean;
   /** A full screen look on trial, instead of the usual one. */
   experimentalLook: 'off' | 'scena' | 'winyl';
+  /** The whole interface in the new design, on trial. */
+  experimentalUi: boolean;
   /** Gain in dB for each equalizer band. */
   eqGains: number[];
   showSourceBadges: boolean;
@@ -140,6 +142,7 @@ export const useSettings = create<SettingsState>()(
       crossfadeSec: 0,
       eqEnabled: false,
       experimentalLook: 'off',
+      experimentalUi: false,
       eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       showSourceBadges: true,
       lyricsOffsets: {},
