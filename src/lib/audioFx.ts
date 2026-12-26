@@ -96,24 +96,72 @@ export async function routeThroughEq(el: HTMLAudioElement, url: string): Promise
 
 const fades = new Set<() => void>();
 
-/** Lets an element that is still playing die away, then empties it. */
-export function fadeAway(el: HTMLAudioElement, seconds: number, after?: () => void): void {
-  const from = el.volume;
-  const started = performance.now();
+export interface Crossing {
+  /** The element the next song is about to play on; `volume` is what it should end up at. */
+  arrive: (next: HTMLAudioElement, volume: () => number) => void;
+}
+
+/**
+ * Hands over from a song that is still playing. The old one keeps its full volume until the
+ * new one is really audible, then the two cross with equal power, so the loudness never dips.
+ */
+export function crossOver(old: HTMLAudioElement, seconds: number, after?: () => void): Crossing {
+  const from = old.volume;
+  let incoming: { el: HTMLAudioElement; volume: () => number } | null = null;
+  let timer = 0;
+  let began = 0;
+  let length = 0;
+  let done = false;
+
   const stop = () => {
+    if (done) return;
+    done = true;
+    window.clearTimeout(patience);
     window.clearInterval(timer);
     fades.delete(stop);
-    el.pause();
-    el.removeAttribute('src');
-    el.load();
+    old.pause();
+    old.removeAttribute('src');
+    old.load();
+    if (incoming) incoming.el.volume = incoming.volume();
     after?.();
   };
-  const timer = window.setInterval(() => {
-    const left = 1 - (performance.now() - started) / (seconds * 1000);
-    if (left <= 0 || el.ended) stop();
-    else el.volume = from * left;
-  }, 100);
+
+  const step = () => {
+    const p = Math.min(1, (performance.now() - began) / length);
+    old.volume = from * Math.cos((p * Math.PI) / 2);
+    if (incoming) incoming.el.volume = incoming.volume() * Math.sin((p * Math.PI) / 2);
+    if (p >= 1 || old.ended) stop();
+  };
+
+  const begin = () => {
+    if (began || done) return;
+    window.clearTimeout(patience);
+    const remaining = old.duration - old.currentTime;
+    // Never longer than what is left of the old song.
+    length = Math.max(0.4, Math.min(seconds, Number.isFinite(remaining) ? remaining : seconds)) * 1000;
+    began = performance.now();
+    timer = window.setInterval(step, 40);
+    step();
+  };
+
+  // Nothing arrived (the next song plays elsewhere, or loads too slowly): fade out alone.
+  const patience = window.setTimeout(begin, 2500);
   fades.add(stop);
+
+  return {
+    arrive(next, volume) {
+      const quiet = () => {
+        if (!done && !began) next.volume = 0;
+      };
+      next.addEventListener('play', quiet, { once: true });
+      next.addEventListener('playing', () => {
+        incoming = { el: next, volume };
+        if (done) next.volume = volume();
+        else if (began) step();
+        else begin();
+      }, { once: true });
+    },
+  };
 }
 
 /** Silences whatever is still dying away: pause has to mean silence. */

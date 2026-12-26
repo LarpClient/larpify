@@ -1,3 +1,4 @@
+import { createAhead } from '@/lib/ahead';
 import { invoke } from '@tauri-apps/api/core';
 import type { Track } from '@/core/types';
 import { isTauri } from '@/lib/platform';
@@ -85,7 +86,14 @@ export async function searchSoundCloudTracks(query: string, limit = 20): Promise
   return dtos.map(mapSoundCloudTrack);
 }
 
+export function prefetchSoundCloudStream(trackId: string): void {
+  ahead.put(trackId, () => resolveSoundCloudStream(trackId));
+}
+const ahead = createAhead<ScStreamInfo>();
+
 export async function resolveSoundCloudStream(trackId: string): Promise<ScStreamInfo> {
+  const ready = ahead.take(trackId);
+  if (ready) return ready;
   const numId = Number(trackId);
   if (!Number.isFinite(numId) || numId <= 0) {
     throw new Error('Invalid SoundCloud track ID');

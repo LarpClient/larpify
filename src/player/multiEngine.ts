@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type { PlaybackSource } from '@/core/types';
-import { isMobileApp } from '@/lib/platform';
+import { isMobileApp, isTauri } from '@/lib/platform';
+import { prefetchSoundCloudStream } from '@/services/soundcloud';
+import { prefetchBandcampStream } from '@/services/bandcamp';
 import type { EngineEvents, PlaybackEngine } from './engine';
 import { YouTubeEngine } from './youtubeEngine';
 import { SpotifyEngine } from './spotifyEngine';
@@ -151,6 +153,13 @@ export class MultiEngine implements PlaybackEngine {
     if (this.active === 'soundcloud') this.sc.handOff(seconds);
     else if (this.active === 'bandcamp') this.bc.handOff(seconds);
     else if (this.active === 'local') this.local.handOff(seconds);
+  }
+
+  /** Looks the address of a coming song up early. */
+  prefetch(source: PlaybackSource): void {
+    if (!isTauri()) return;
+    if (source.kind === 'soundcloud') prefetchSoundCloudStream(source.trackId);
+    else if (source.kind === 'bandcamp') prefetchBandcampStream(source.pageUrl, source.trackId);
   }
 
   play(): void { this.currentEngine().play(); }

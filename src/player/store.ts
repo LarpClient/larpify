@@ -274,6 +274,14 @@ export const usePlayer = create<PlayerState>()(
         else set({ status: 'paused' });
       };
 
+      /** A change made by hand crosses over too, just quicker. */
+      const soften = () => {
+        const seconds = useSettings.getState().crossfadeSec;
+        if (!seconds || get().status !== 'playing' || isIos() || jamInterceptor) return;
+        if (engine.canOverlap()) engine.handOff(Math.min(seconds, 2.5));
+        else crossfader.arm();
+      };
+
       const route = (track: Track, index: number, autoplay: boolean, startSec: number) => {
         const generation = loadGeneration;
         // Look the next song up now: iOS may suspend the app in the silence between two songs.
@@ -414,9 +422,10 @@ export const usePlayer = create<PlayerState>()(
           tracks = tracks.filter((t) => t === chosen || !isBlocked(t));
           startIndex = tracks.indexOf(chosen);
           set({ ...Q.setQueue(get(), tracks, startIndex, undefined, activeShuffleFn()), contextLabel });
+          soften();
           loadIndex(get().index);
         },
-        jumpTo: (index) => { consecutiveErrors = 0; soundCloudMisses = 0; clearAutoSkip(); loadIndex(index); },
+        jumpTo: (index) => { consecutiveErrors = 0; soundCloudMisses = 0; clearAutoSkip(); soften(); loadIndex(index); },
         reloadCurrent: () => {
           soundCloudMisses = 0;
           loadIndex(get().index, true, useClock.getState().position);
@@ -482,13 +491,17 @@ export const usePlayer = create<PlayerState>()(
             engine.play();
             return;
           }
+          if (userInitiated) soften();
           loadIndex(i);
         },
         prev: (skipRestart = false) => {
           if (jamInterceptor?.onPrev?.()) return;
           const r = Q.prevIndex(get(), skipRestart ? 0 : useClock.getState().position);
           if (r === 'restart') engine.seek(0);
-          else loadIndex(r);
+          else {
+            soften();
+            loadIndex(r);
+          }
         },
         seek: (sec) => {
           if (jamInterceptor?.onSeek?.(sec)) return;
@@ -818,10 +831,16 @@ const crossfader = createCrossfader({
   position: () => engine.currentTime(),
   duration: () => engine.duration() || useClock.getState().duration,
   canOverlap: () => engine.canOverlap(),
+  prepare: () => {
+    const s = usePlayer.getState();
+    const i = Q.nextIndex(s, { userInitiated: false });
+    if (i !== null) engine.prefetch(s.queue[i]!.source);
+  },
   overlap: (seconds) => {
     engine.handOff(seconds);
     usePlayer.getState().next(false);
   },
+  advance: () => usePlayer.getState().next(false),
   setGain: (factor) => {
     const s = usePlayer.getState();
     const volume = toEngineVolume(s.volume, s.current()?.source.kind, useSettings.getState().volumeNormalization);

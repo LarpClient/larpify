@@ -3,7 +3,7 @@ import type { PlaybackSource } from '@/core/types';
 import { isIos, isTauri } from '@/lib/platform';
 import { resolveSoundCloudStream } from '@/services/soundcloud';
 import type { EngineEvents, PlaybackEngine } from './engine';
-import { eqWanted, fadeAway, isRouted, routeThroughEq } from '@/lib/audioFx';
+import { crossOver, eqWanted, isRouted, routeThroughEq, type Crossing } from '@/lib/audioFx';
 
 /**
  * Native HTML5 `<audio>` + lazy `hls.js` engine for SoundCloud tracks.
@@ -24,6 +24,14 @@ export class SoundCloudEngine implements PlaybackEngine {
   private trackId = '';
   private wantsPlay = false;
   private recoveredAt = -Infinity;
+
+  private crossing: Crossing | null = null;
+
+  /** Lets the song handed off a moment ago know where the next one plays. */
+  private receive(audio: HTMLAudioElement): void {
+    this.crossing?.arrive(audio, () => Math.max(0, Math.min(1, this.volume / 100)));
+    this.crossing = null;
+  }
 
   private createElement(): HTMLAudioElement {
     const audio = new Audio();
@@ -116,7 +124,7 @@ export class SoundCloudEngine implements PlaybackEngine {
     const hls = this.hls;
     this.hls = null;
     this.audio = this.createElement();
-    fadeAway(old, seconds, () => hls?.destroy());
+    this.crossing = crossOver(old, seconds, () => hls?.destroy());
   }
 
   /** Stops playback and frees any active HLS MSE buffers when another engine takes over. */
@@ -154,6 +162,7 @@ export class SoundCloudEngine implements PlaybackEngine {
       .then(async (info) => {
         if (!this.audio || seq !== this.loadSeq) return;
         const audio = this.renew();
+        this.receive(audio);
         audio.volume = Math.max(0, Math.min(1, this.volume / 100));
         audio.muted = this.muted;
         audio.playbackRate = this.rate;

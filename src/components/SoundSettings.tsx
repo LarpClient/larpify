@@ -3,6 +3,25 @@ import { useT } from '@/i18n';
 import { isIos } from '@/lib/platform';
 import { useSettings } from '@/stores/settings';
 
+/** The two volume curves as they will sound: the longer the fade, the wider they cross. */
+function Curves({ seconds }: { seconds: number }) {
+  // 20 s of timeline across 300 units, with the change in the middle.
+  const half = Math.max(1, (seconds / 20) * 300) / 2;
+  const a = 150 - half;
+  const b = 150 + half;
+  const out = `M0,10 L${a},10 C${a + half},10 ${b},${70 - 25} ${b},70`;
+  const into = `M${a},70 C${a},${70 - 25} ${b - half},10 ${b},10 L300,10`;
+  return (
+    <svg viewBox="0 0 300 76" preserveAspectRatio="none" className="h-24 w-full" aria-hidden="true">
+      {seconds > 0 && <rect x={a} y="0" width={b - a} height="76" rx="6" fill="var(--accent)" opacity="0.1" />}
+      <path d={`${out} L0,70 Z`} fill="var(--fg)" opacity="0.08" />
+      <path d={`${into} L300,70 Z`} fill="var(--accent)" opacity="0.18" />
+      <path d={out} fill="none" stroke="var(--fg-muted)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+      <path d={into} fill="none" stroke="var(--accent)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 export function CrossfadeSetting() {
   const t = useT();
   const seconds = useSettings((s) => s.crossfadeSec);
@@ -12,7 +31,14 @@ export function CrossfadeSetting() {
     <div className="py-4">
       <div className="flex items-center justify-between gap-3">
         <span className="font-medium">{t('settings.crossfade')}</span>
-        <span className="text-sm font-semibold tabular-nums accent-text">{seconds ? `${seconds} s` : t('settings.off')}</span>
+        <span className="text-2xl font-black tabular-nums accent-text">{seconds ? `${seconds} s` : t('settings.off')}</span>
+      </div>
+      <div className="mt-3">
+        <Curves seconds={seconds} />
+        <div className="flex justify-between text-xs font-semibold">
+          <span className="text-[var(--fg-muted)]">{t('settings.crossfadeOld')}</span>
+          <span className="accent-text">{t('settings.crossfadeNew')}</span>
+        </div>
       </div>
       <input
         type="range"
@@ -24,7 +50,20 @@ export function CrossfadeSetting() {
         aria-label={t('settings.crossfade')}
         className="mt-3 w-full accent-[var(--accent)]"
       />
-      <p className="mt-1 text-sm text-[var(--fg-muted)]">{t('settings.crossfadeHint')}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {[0, 3, 6, 9, 12].map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={seconds === value}
+            onClick={() => set({ crossfadeSec: value })}
+            className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${seconds === value ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--surface-2)] text-[var(--fg-muted)] hover:text-[var(--fg)]'}`}
+          >
+            {value ? `${value} s` : t('settings.off')}
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-sm text-[var(--fg-muted)]">{t('settings.crossfadeHint')}</p>
     </div>
   );
 }

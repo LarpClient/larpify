@@ -1,3 +1,4 @@
+import { createAhead } from '@/lib/ahead';
 import { invoke } from '@tauri-apps/api/core';
 import type { Track } from '@/core/types';
 import { isTauri } from '@/lib/platform';
@@ -86,6 +87,13 @@ export async function searchBandcamp(query: string, limit = 20): Promise<BcSearc
   return invoke<BcSearchHit[]>('bc_search', { query: query.trim(), limit });
 }
 
+export function prefetchBandcampStream(pageUrl: string, trackId?: string): void {
+  ahead.put(`${pageUrl}|${trackId ?? ''}`, () => resolveBandcampStream(pageUrl, trackId));
+}
+const ahead = createAhead<string>();
+
 export async function resolveBandcampStream(pageUrl: string, trackId?: string): Promise<string> {
+  const ready = ahead.take(`${pageUrl}|${trackId ?? ''}`);
+  if (ready) return ready;
   return invoke<string>('bc_stream', { pageUrl, trackId: trackId ?? null });
 }

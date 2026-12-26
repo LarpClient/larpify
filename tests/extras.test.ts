@@ -50,12 +50,16 @@ describe('crossfade', () => {
     const state = { position: 0, playing: true };
     const gains: number[] = [];
     const overlap = vi.fn();
+    const prepare = vi.fn();
+    const advance = vi.fn();
     const fader = createCrossfader({
       mayFade: () => state.playing,
       position: () => state.position,
       duration: () => 100,
       canOverlap: () => overlaps,
+      prepare,
       overlap,
+      advance,
       setGain: (g) => gains.push(g),
     });
     const playTo = (sec: number) => {
@@ -63,7 +67,7 @@ describe('crossfade', () => {
       fader.tick(5);
       vi.advanceTimersByTime(150);
     };
-    return { state, gains, overlap, fader, playTo };
+    return { state, gains, overlap, prepare, advance, fader, playTo };
   };
 
   it('starts the next song over the end, once', () => {
@@ -71,6 +75,7 @@ describe('crossfade', () => {
     h.playTo(50);
     h.playTo(93);
     expect(h.overlap).not.toHaveBeenCalled();
+    expect(h.prepare).toHaveBeenCalledTimes(1);
     h.playTo(95.5);
     vi.advanceTimersByTime(500);
     expect(h.overlap).toHaveBeenCalledTimes(1);
@@ -79,8 +84,11 @@ describe('crossfade', () => {
 
   it('turns the volume down where songs cannot overlap, and back up for the next one', () => {
     const h = host(false);
-    h.playTo(97.5);
-    expect(h.gains.at(-1)).toBeCloseTo(0.5);
+    h.playTo(97.2);
+    expect(h.gains.at(-1)).toBeCloseTo(Math.sin(Math.PI / 4));
+    h.playTo(99.5);
+    expect(h.gains.at(-1)).toBe(0);
+    expect(h.advance).toHaveBeenCalledTimes(1);
     h.state.position = 0;
     h.fader.started(5);
     vi.advanceTimersByTime(5000);

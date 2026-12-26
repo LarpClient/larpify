@@ -2,7 +2,7 @@ import { convertFileSrc } from '@tauri-apps/api/core';
 import type { PlaybackSource } from '@/core/types';
 import { isLinux, isTauri } from '@/lib/platform';
 import type { EngineEvents, PlaybackEngine } from './engine';
-import { eqWanted, fadeAway, isRouted, routeThroughEq } from '@/lib/audioFx';
+import { crossOver, eqWanted, isRouted, routeThroughEq, type Crossing } from '@/lib/audioFx';
 
 /**
  * In-memory registry of Web File object URLs (browser & HTML5 drop fallback).
@@ -141,6 +141,14 @@ export class LocalAudioEngine implements PlaybackEngine {
   private blobUrl: string | null = null;
   private wantsPlay = false;
 
+  private crossing: Crossing | null = null;
+
+  /** Lets the song handed off a moment ago know where the next one plays. */
+  private receive(audio: HTMLAudioElement): void {
+    this.crossing?.arrive(audio, () => Math.max(0, Math.min(1, this.volume / 100)));
+    this.crossing = null;
+  }
+
   private createElement(): HTMLAudioElement {
     const audio = new Audio();
     audio.preload = 'metadata';
@@ -215,6 +223,7 @@ export class LocalAudioEngine implements PlaybackEngine {
       this.pendingStartSec = Math.max(0, opts.startSec ?? 0);
       this.audio.pause();
       const audio = this.renew();
+      this.receive(audio);
       if (eqWanted()) {
         await routeThroughEq(audio, url);
         if (seq !== this.loadSeq) return;
@@ -287,7 +296,7 @@ export class LocalAudioEngine implements PlaybackEngine {
     const old = this.audio;
     if (!old || old.paused || old.ended) return;
     this.audio = this.createElement();
-    fadeAway(old, seconds);
+    this.crossing = crossOver(old, seconds);
   }
 
   /** Releases the decoded audio buffer when switching away to another engine. */

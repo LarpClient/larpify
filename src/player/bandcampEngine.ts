@@ -2,7 +2,7 @@ import type { PlaybackSource } from '@/core/types';
 import { isTauri } from '@/lib/platform';
 import { resolveBandcampStream } from '@/services/bandcamp';
 import type { EngineEvents, PlaybackEngine } from './engine';
-import { eqWanted, fadeAway, isRouted, routeThroughEq } from '@/lib/audioFx';
+import { crossOver, eqWanted, isRouted, routeThroughEq, type Crossing } from '@/lib/audioFx';
 
 /**
  * Native HTML5 `<audio>` engine for Bandcamp tracks.
@@ -21,6 +21,14 @@ export class BandcampEngine implements PlaybackEngine {
   private wantsPlay = false;
   private lastSource: { pageUrl: string; trackId?: string } | null = null;
   private recoveredAt = -Infinity;
+
+  private crossing: Crossing | null = null;
+
+  /** Lets the song handed off a moment ago know where the next one plays. */
+  private receive(audio: HTMLAudioElement): void {
+    this.crossing?.arrive(audio, () => Math.max(0, Math.min(1, this.volume / 100)));
+    this.crossing = null;
+  }
 
   private createElement(): HTMLAudioElement {
     const audio = new Audio();
@@ -97,7 +105,7 @@ export class BandcampEngine implements PlaybackEngine {
     const old = this.audio;
     if (!old || old.paused || old.ended) return;
     this.audio = this.createElement();
-    fadeAway(old, seconds);
+    this.crossing = crossOver(old, seconds);
   }
 
   release(): void {
@@ -134,6 +142,7 @@ export class BandcampEngine implements PlaybackEngine {
       .then(async (mp3Url) => {
         if (!this.audio || seq !== this.loadSeq) return;
         const audio = this.renew();
+        this.receive(audio);
         if (eqWanted()) {
           await routeThroughEq(audio, mp3Url);
           if (seq !== this.loadSeq) return;
