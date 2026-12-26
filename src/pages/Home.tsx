@@ -8,6 +8,7 @@ import { useLibrary } from '@/stores/library';
 import { usePlayer } from '@/player/store';
 import { Shelf } from '@/components/MediaCard';
 import { DjCard } from '@/components/DjCard';
+import { ForYouSection } from '@/components/forYou/ForYouSection';
 import { ShelfSkeleton, ErrorState } from '@/components/States';
 import { Artwork } from '@/components/Artwork';
 import { topArtistsRecent } from '@/services/stats';
@@ -107,6 +108,8 @@ export default function Home() {
       )}
 
       {showFeed && <DjCard />}
+
+      {showFeed && <div className="relative"><ForYouSection /></div>}
 
       {showFeed && <div className="relative"><WeekCard /></div>}
 

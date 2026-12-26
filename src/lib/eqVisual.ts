@@ -39,7 +39,7 @@ export const newScene = (): Scene => ({
 });
 
 /** Levels 0..1: from the sound when we can read it, otherwise a made-up rhythm. */
-function levels(scene: Scene, time: number, playing: boolean): number[] {
+export function levels(scene: Scene, time: number, playing: boolean): number[] {
   const analyser = eqSpectrum();
   if (analyser) {
     analyser.getByteFrequencyData(scene.data);

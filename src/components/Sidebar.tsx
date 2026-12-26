@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { Radio, Home, Search, Library, Heart, History, BarChart3, Import, HardDrive, Settings, Plus, LogIn, Pin, PanelLeftClose, PanelLeftOpen, X, Folder, FolderPlus, ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { Logo, LogoMark } from '@/brand/Logo';
 import { useT } from '@/i18n';
@@ -54,6 +54,10 @@ function SidebarInner() {
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
   const loadedEngine = useLoadedEngine((s) => s.kind);
   const standIn = useYouTubeStandIn();
+  // Start of the "Fala" interface has its own place for the video, which leaves the library its room.
+  const uiStyle = useSettings((s) => s.uiStyle);
+  const { pathname } = useLocation();
+  const videoOnStart = uiStyle === 'fala' && pathname === '/';
   const pinnedIds = useSettings((s) => s.pinnedPlaylistIds);
   const playlistFolders = useSettings((s) => s.playlistFolders ?? []);
   const togglePin = useSettings((s) => s.togglePinPlaylist);
@@ -390,7 +394,7 @@ function SidebarInner() {
         </div>
       </div>
 
-      {!collapsed && dockVideo && (standIn || (hasTrack && (!isSpotifyProvider || loadedEngine === 'youtube'))) && (
+      {!collapsed && dockVideo && !videoOnStart && (standIn || (hasTrack && (!isSpotifyProvider || loadedEngine === 'youtube'))) && (
         <div className="card shrink-0 overflow-hidden p-2">
           <VideoSlot priority={3} className="h-[200px] w-full rounded-lg" />
         </div>

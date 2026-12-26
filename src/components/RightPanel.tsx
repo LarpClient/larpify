@@ -10,7 +10,7 @@ import { QueueList } from './QueueList';
 import { ResizeHandle, usePanelWidth } from './ResizeHandle';
 import { LyricsView } from './LyricsView';
 import { JamPanel } from './JamPanel';
-import { VideoSlot } from './VideoHost';
+import { VideoSlot, useYouTubeShowing, useYouTubeStandIn } from './VideoHost';
 import { Artwork } from './Artwork';
 import { ArtistLinks, bandcampAlbumHref } from './TrackRow';
 import { openMenuFromEvent } from './Menu';
@@ -21,8 +21,8 @@ import { useDominantColor, useMediaQuery } from '@/lib/hooks';
 export function RightPanel() {
   const isWide = useMediaQuery('(min-width: 1024px)');
   const panel = useUi((s) => s.rightPanel);
-  // The new Start already shows what is playing, large.
-  const newUi = useSettings((s) => s.experimentalUi);
+  // The new Start pages already show what is playing, large.
+  const newUi = useSettings((s) => s.uiStyle !== 'classic');
   const home = useLocation().pathname === '/';
   if (!isWide || !panel || (newUi && home && panel === 'nowPlaying')) return null;
   return <RightPanelInner panel={panel} />;
@@ -37,10 +37,15 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
   const dockVideo = useSettings((s) => s.dockVideoInSidebar);
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
-  // The new interface's narrow left side has no place for the video.
-  const newUi = useSettings((s) => s.experimentalUi);
-  const videoDockedLeft = !newUi && dockVideo && !sidebarCollapsed && !isSpotifyProvider;
-  const showRightVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider && !videoDockedLeft;
+  // The library on the left can hold the video, except in "Nowy", which has only a narrow rail,
+  // and on the Start of "Fala", which keeps the video for itself.
+  const uiStyle = useSettings((s) => s.uiStyle);
+  const home = useLocation().pathname === '/';
+  const leftHoldsVideo = uiStyle === 'classic' || (uiStyle === 'fala' && !home);
+  const youtube = useYouTubeShowing();
+  const standIn = useYouTubeStandIn();
+  const videoDockedLeft = leftHoldsVideo && dockVideo && !sidebarCollapsed && (standIn || !isSpotifyProvider);
+  const showRightVideo = !!track && youtube && !videoDockedLeft;
   const artworkGradient = useSettings((s) => s.artworkGradient);
   const showSourceBadges = useSettings((s) => s.showSourceBadges !== false);
   const color = useDominantColor(panel === 'nowPlaying' && artworkGradient ? track?.artwork : undefined);
@@ -88,7 +93,12 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
                   className="space-y-4"
                   onContextMenu={(e) => openMenuFromEvent(e, trackMenuItems(track, navigate))}
                 >
-                <Artwork src={track.artwork} size={360} className="aspect-square w-full shadow-2xl" rounded="rounded-xl" eager />
+                {/* While YouTube plays, its player takes the cover's place instead of floating over the page. */}
+                {showRightVideo ? (
+                  <VideoSlot priority={2} className="aspect-video w-full shadow-2xl" />
+                ) : (
+                  <Artwork src={track.artwork} size={360} className="aspect-square w-full shadow-2xl" rounded="rounded-xl" eager />
+                )}
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-display text-2xl font-bold leading-tight">{track.title}</h2>
@@ -166,13 +176,6 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
                   >
                     <MicVocal className="h-3.5 w-3.5" /> {t('lyrics.showCard')}
                   </button>
-                )}
-                {showRightVideo && (
-                  <div>
-                    <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fg-subtle)]">{t('player.video')}</div>
-                    <VideoSlot priority={2} className="aspect-video w-full" />
-                    <p className="mt-1.5 text-[11px] text-[var(--fg-subtle)]">{t('player.ytNotice')}</p>
-                  </div>
                 )}
               </>
             ) : (

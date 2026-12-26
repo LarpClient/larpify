@@ -1,0 +1,65 @@
+/* ---- Pieces both uses of the wave share ---- */
+.wave-grabbable { cursor: grab; touch-action: none; }
+.wave-grabbable:active { cursor: grabbing; }
+.wave-labels { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-size: 12px; font-weight: 700; color: rgb(255 255 255 / .42); }
+.wave-presets { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.wave-presets button { padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: rgb(255 255 255 / .68); transition: background .2s, color .2s; }
+.wave-presets button:hover { background: rgb(255 255 255 / .1); color: #fff; }
+.wave-presets button[aria-pressed='true'] { background: rgb(255 255 255 / .18); color: #fff; }
+
+/* ---- Full screen ---- */
+.wave-shade { background: linear-gradient(180deg, rgb(11 10 17 / .25), rgb(11 10 17 / .84)); }
+.wave-look-sea { position: absolute; left: 0; bottom: 0; width: 100%; height: 66%; }
+.wave-cover { width: min(40vh, 72vw, 400px); height: min(40vh, 72vw, 400px); }
+.wave-title { font-size: clamp(2rem, min(5.4vw, 8vh), 5rem); line-height: 1.08; letter-spacing: -.03em; text-shadow: 0 10px 50px rgb(0 0 0 / .45); }
+
+/*
+ * The test interface "Fala": the wave lies along the bottom of the whole app. Everything
+ * here applies only under html[data-ui='fala'], and is dark whatever the theme.
+ */
+html[data-ui='fala'] body {
+  --bg: #0b0a11;
+  --bg-elev: #17151f;
+  --fg: #f6f4f8;
+  --fg-muted: #b2adbe;
+  --fg-subtle: #7b7687;
+  --surface: rgb(255 255 255 / .045);
+  --surface-2: rgb(255 255 255 / .075);
+  --surface-hover: rgb(255 255 255 / .12);
+  --border: rgb(255 255 255 / .08);
+  --logo-cut: #0b0a11;
+  color: var(--fg);
+  background: #0b0a11;
+}
+
+.wave-backdrop { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; background: #0b0a11; }
+.wave-glow { position: absolute; inset: 0; opacity: .5; transition: background 1.2s; }
+.wave-bed { position: absolute; top: 0; right: 0; bottom: 0; }
+.wave-sea { position: absolute; left: 0; bottom: 0; width: 100%; height: 48vh; min-height: 300px; transition: opacity .5s; }
+/* Under lists and settings the wave steps back, so the text stays easy to read. */
+.wave-backdrop[data-dim='true'] .wave-sea { opacity: .38; }
+.wave-backdrop .wave-labels { position: absolute; left: 0; right: 0; bottom: 96px; }
+.wave-backdrop[data-dim='true'] .wave-labels { display: none; }
+
+html[data-ui='fala'] .app-shell .card,
+html[data-ui='fala'] .app-shell .card::before { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+html[data-ui='fala'] .app-shell .sidebar .card,
+html[data-ui='fala'] .app-shell aside.card { background: rgb(14 11 23 / .66); border-radius: 18px; }
+html[data-ui='fala'] .main-view .artwork-glow,
+html[data-ui='fala'] .main-view .header-wash { display: none; }
+
+@media (min-width: 768px) {
+  html[data-ui='fala'] .player-bar {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(180deg, rgb(11 10 17 / 0), rgb(11 10 17 / .72) 45%, rgb(11 10 17 / .92));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+html[data-ui='fala'] .player-bar .play-main { background: #f6f4f8; color: #0c0b10; }
+
+.wave-zone { position: relative; height: 34vh; min-height: 230px; }
+.wave-hint { font-size: 12.5px; font-weight: 600; color: rgb(255 255 255 / .55); }

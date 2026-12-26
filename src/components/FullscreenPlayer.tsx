@@ -36,7 +36,7 @@ export function swipeCover(offset: number, velocity: number, vertical = 0): void
 export function FullscreenPlayer() {
   const look = useSettings((s) => s.experimentalLook);
   const open = useUi((s) => s.fullscreen);
-  if (look === 'scena' || look === 'winyl') return open ? <NewLookPlayer look={look} /> : null;
+  if (look !== 'off') return open ? <NewLookPlayer look={look} /> : null;
   return <ClassicPlayer />;
 }
 

@@ -5,8 +5,7 @@ import { Maximize2, Music2, RotateCcw, X } from 'lucide-react';
 import { useT } from '@/i18n';
 import { EQ_BANDS, EQ_PRESETS, eqGainsFor, eqSupported } from '@/lib/audioFx';
 import { bandAt, drawScene, newScene, RANGE, yGain } from '@/lib/eqVisual';
-import { eqInYouTube } from '@/lib/youtubeEq';
-import { useLoadedEngine } from '@/player/multiEngine';
+import { setEqualizer } from '@/player/setEqualizer';
 import { usePlayer } from '@/player/store';
 import { useSettings } from '@/stores/settings';
 import { artistNames, artworkUrl, cn } from '@/lib/utils';
@@ -115,16 +114,6 @@ function Graph({ full, onFull }: { full: boolean; onFull: (v: boolean) => void }
   const setBand = (band: number, gain: number) =>
     set({ eqGains: gains.map((g, i) => (i === band ? Math.max(-RANGE, Math.min(RANGE, Math.round(gain))) : g)) });
 
-  const toggle = (next: boolean) => {
-    set({ eqEnabled: next });
-    // The song playing now has to be loaded again to pass through the equalizer.
-    const player = usePlayer.getState();
-    const busy = player.status === 'playing' || player.status === 'loading' || player.status === 'buffering';
-    // A YouTube song already in the player is filtered on the spot, without loading it again.
-    const live = eqInYouTube() && useLoadedEngine.getState().kind === 'youtube';
-    if (next && !live && player.current() && (busy || player.status === 'paused')) player.reloadCurrent(busy);
-  };
-
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     hover.current = bandAt(e.clientX - box.left, EQ_BANDS.length, box.width);
@@ -151,7 +140,7 @@ function Graph({ full, onFull }: { full: boolean; onFull: (v: boolean) => void }
           <h2 className={cn('truncate font-display font-black leading-tight tracking-tight', full ? 'text-5xl' : 'text-3xl')}>{track ? track.title : t('player.nothing')}</h2>
           {track && <p className="truncate text-sm text-[var(--fg-muted)]">{artistNames(track.artists)}</p>}
         </div>
-        <Toggle checked={enabled} onChange={toggle} label={t('settings.eq')} />
+        <Toggle checked={enabled} onChange={setEqualizer} label={t('settings.eq')} />
         <button type="button" onClick={() => onFull(!full)} aria-label={full ? t('settings.eqCollapse') : t('settings.eqExpand')} title={full ? t('settings.eqCollapse') : t('settings.eqExpand')} className="btn-ghost shrink-0 rounded-full p-2.5 transition-transform hover:scale-110">
           {full ? <X className="h-5 w-5" /> : <Maximize2 className="h-4 w-4" />}
         </button>
@@ -163,7 +152,7 @@ function Graph({ full, onFull }: { full: boolean; onFull: (v: boolean) => void }
         style={{ borderTopColor: 'var(--fg)' }}
         onPointerDown={(e) => {
           // Grabbing a slider means wanting to hear it.
-          if (!enabled) toggle(true);
+          if (!enabled) setEqualizer(true);
           const box = e.currentTarget.getBoundingClientRect();
           held.current = bandAt(e.clientX - box.left, EQ_BANDS.length, box.width);
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -204,7 +193,7 @@ function Graph({ full, onFull }: { full: boolean; onFull: (v: boolean) => void }
               onClick={() => {
                 set({ eqGains: [...EQ_PRESETS[name]] });
                 // A preset is a wish to hear it, so it switches the equalizer on.
-                if (!enabled) toggle(true);
+                if (!enabled) setEqualizer(true);
               }}
               className={cn(
                 'flex flex-col items-center gap-1 rounded-2xl px-2 py-3 transition-[transform,background-color,color] duration-200 hover:-translate-y-1',

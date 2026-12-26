@@ -7,6 +7,7 @@ import { currentProvider } from '@/services/provider';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { fetchSpotifyTracks, listSpotifyPlaylists, spotifyCooldownUntil, SpotifyRateLimitError, matchAll, type ExternalTrack, type SpotifyPlaylistSummary } from '@/services/spotifyImport';
 import { trackSignature } from '@/lib/blend';
+import { moveToYouTube } from '@/services/toYouTube';
 import { normalizeText } from '@/lib/utils';
 import { translate } from '@/i18n';
 
@@ -94,7 +95,10 @@ export async function syncSingleSpotifyPlaylist(
 
   let added = 0;
   if (missing.length > 0) {
-    const { matched } = await matchAll(provider, missing, () => {}, undefined, 3);
+    // A playlist moved to YouTube gets its new songs there as well.
+    const matched = pl.onYouTube
+      ? (await moveToYouTube(missing.flatMap((ext) => (ext.spotifyTrack ? [ext.spotifyTrack] : [])))).tracks
+      : (await matchAll(provider, missing, () => {}, undefined, 3)).matched;
     const fresh: Track[] = matched.filter((t) => !existingIds.has(t.id) && !existingSigs.has(trackSignature(t)));
     if (fresh.length > 0) {
       added = useLibrary.getState().addToPlaylist(pl.id, fresh);

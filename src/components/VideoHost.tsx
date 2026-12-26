@@ -43,6 +43,19 @@ export function useYouTubeStandIn(): boolean {
   return useLoadedEngine((s) => s.kind) === 'youtube' && spotify;
 }
 
+/** Whether YouTube's player is what plays right now, so it has to be somewhere on screen. */
+export function useYouTubeShowing(): boolean {
+  const standIn = useYouTubeStandIn();
+  const youtube = usePlayer((s) => s.queue[s.index]?.source.kind === 'youtube');
+  const pinned = usePlayer((s) => {
+    const source = s.queue[s.index]?.source;
+    return source?.kind === 'youtube' && !!source.pinSource;
+  });
+  const spotify = useSettings((s) => s.provider === 'spotify');
+  const loaded = useLoadedEngine((s) => s.kind);
+  return !isMobileApp() && (standIn || (youtube && (loaded ? loaded === 'youtube' : (pinned || !(spotify && isSpotifySignedIn())))));
+}
+
 export function VideoHost() {
   const t = useT();
   const mountRef = useRef<HTMLDivElement>(null);
@@ -58,13 +71,12 @@ export function VideoHost() {
   });
   const isIdle = usePlayer((s) => s.status === 'idle');
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
-  const loadedKind = useLoadedEngine((s) => s.kind);
   // On mobile (iOS & Android), YouTube plays through native HTML5 <audio> for true background playback,
   // so no YouTube video iframe needs to be mounted or shown.
   const standIn = useYouTubeStandIn();
   const shouldMountYt = !isMobileApp() && (standIn || (hasTrack && !(isSpotifyProvider && isIdle && !isPinnedYt)));
   // Only show the card while the YouTube engine is the one actually playing.
-  const ytVisible = !isMobileApp() && (standIn || (hasTrack && (loadedKind ? loadedKind === 'youtube' : (isPinnedYt || !(isSpotifyProvider && isSpotifySignedIn())))));
+  const ytVisible = useYouTubeShowing();
   const [floating, setFloating] = useState(true);
   // Floating card position (free drag). null = default spot above the player bar.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {

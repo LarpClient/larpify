@@ -13,11 +13,13 @@ import { useLibrary } from '@/stores/library';
 import { useUi } from '@/stores/ui';
 import { Artwork } from '../Artwork';
 import { DjIcon } from '../DjIcon';
+import { ForYouSection } from '../forYou/ForYouSection';
 import { Wash } from '../looks/Wash';
 import { Shelf } from '../MediaCard';
 import { openPlaylistContextMenu } from '../PlaylistMenu';
 import { ProgressBar } from '../PlayerControls';
 import { ShelfSkeleton } from '../States';
+import { VideoSlot, useYouTubeShowing } from '../VideoHost';
 import { PlaylistCover, Tile } from './tiles';
 
 function Hero({ track, current }: { track: Track; current: boolean }) {
@@ -26,6 +28,7 @@ function Hero({ track, current }: { track: Track; current: boolean }) {
   const next = usePlayer((s) => (current ? s.queue[s.index + 1] : undefined));
   const liked = useLibrary((s) => !!s.likedIds[track.id]);
   const dj = useDj((s) => s.active);
+  const video = useYouTubeShowing() && current;
   const press = () => {
     if (current) usePlayer.getState().togglePlay();
     else usePlayer.getState().playTracks([track], 0);
@@ -33,10 +36,17 @@ function Hero({ track, current }: { track: Track; current: boolean }) {
 
   return (
     <section className="nui-hero">
-      <button type="button" className="nui-hero-cover" aria-label={t('common.fullscreen')} onClick={() => (current ? useUi.getState().setFullscreen(true) : press())}>
-        <Wash url={artworkUrl(track.artwork, 120)} className="nui-hero-glow" />
-        <Artwork src={track.artwork} size={600} className="relative aspect-square w-full" rounded="rounded-3xl" eager />
-      </button>
+      {video ? (
+        // YouTube's player stands where the cover does, so nothing floats over the page.
+        <div className="nui-hero-cover">
+          <VideoSlot priority={3} className="relative aspect-square w-full !rounded-3xl" />
+        </div>
+      ) : (
+        <button type="button" className="nui-hero-cover" aria-label={t('common.fullscreen')} onClick={() => (current ? useUi.getState().setFullscreen(true) : press())}>
+          <Wash url={artworkUrl(track.artwork, 120)} className="nui-hero-glow" />
+          <Artwork src={track.artwork} size={600} className="relative aspect-square w-full" rounded="rounded-3xl" eager />
+        </button>
+      )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-[var(--accent)]">
           {current ? t('nui.nowPlaying') : t('nui.lastPlayed')}{track.album?.name ? ` · ${track.album.name}` : ''}
@@ -115,6 +125,8 @@ export default function NewHome() {
       </header>
 
       {hero ? <Hero track={hero} current={!!current} /> : <p className="text-[var(--fg-muted)]">{t('home.empty')}</p>}
+
+      <ForYouSection />
 
       {recent.length > 0 && (
         <section>

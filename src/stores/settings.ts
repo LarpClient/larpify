@@ -70,9 +70,11 @@ export interface SettingsState {
   crossfadeSec: number;
   eqEnabled: boolean;
   /** A full screen look on trial, instead of the usual one. */
-  experimentalLook: 'off' | 'scena' | 'winyl';
-  /** The whole interface in the new design, on trial. */
-  experimentalUi: boolean;
+  experimentalLook: 'off' | 'scena' | 'winyl' | 'fala';
+  /** The whole interface: the usual one, or one of the designs on trial. */
+  uiStyle: 'classic' | 'nowy' | 'fala';
+  /** Songs imported from Spotify are moved to YouTube straight away. */
+  importToYouTube: boolean;
   /** Gain in dB for each equalizer band. */
   eqGains: number[];
   showSourceBadges: boolean;
@@ -142,7 +144,8 @@ export const useSettings = create<SettingsState>()(
       crossfadeSec: 0,
       eqEnabled: false,
       experimentalLook: 'off',
-      experimentalUi: false,
+      uiStyle: 'classic',
+      importToYouTube: false,
       eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       showSourceBadges: true,
       lyricsOffsets: {},
@@ -173,11 +176,14 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'larpify.settings',
-      version: 2,
-      // Version 1 stored `false` for everyone, chosen or not.
+      version: 3,
       migrate: (state, version) => {
-        const old = state as SettingsState;
-        return version < 2 && !old.soundcloudBackground ? { ...old, soundcloudBackground: null } : old;
+        let old = state as SettingsState & { experimentalUi?: boolean };
+        // Version 1 stored `false` for everyone, chosen or not.
+        if (version < 2 && !old.soundcloudBackground) old = { ...old, soundcloudBackground: null };
+        // Version 2 knew only one new interface, as an on/off switch.
+        if (version < 3 && old.experimentalUi) old = { ...old, uiStyle: 'nowy' };
+        return old;
       },
     },
   ),

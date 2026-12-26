@@ -70,8 +70,10 @@ interface LibraryState {
   deduplicatePlaylist: (id: string) => number;
   updatePlaylist: (
     id: string,
-    patch: Partial<Pick<Playlist, 'name' | 'description' | 'coverUrl' | 'spotifyPlaylistId' | 'spotifyAutoSync' | 'lastSyncedAt'>>,
+    patch: Partial<Pick<Playlist, 'name' | 'description' | 'coverUrl' | 'spotifyPlaylistId' | 'spotifyAutoSync' | 'lastSyncedAt' | 'tracks' | 'onYouTube'>>,
   ) => void;
+  /** New versions of liked songs (matched by id), e.g. after they moved to YouTube. */
+  replaceLiked: (tracks: Track[]) => void;
   deletePlaylist: (id: string) => void;
   movePlaylist: (fromId: string, toId: string) => void;
   shiftPlaylist: (id: string, delta: -1 | 1) => void;
@@ -235,6 +237,16 @@ export const useLibrary = create<LibraryState>()(
           return dupIndices.length;
         },
         updatePlaylist: (id, patch) => touch(id, (p) => ({ ...p, ...patch })),
+        replaceLiked: (tracks) => {
+          const next = new Map(tracks.map((t) => [t.id, t]));
+          const liked = get().liked.map((l) => {
+            const track = next.get(l.track.id);
+            return track && track !== l.track ? { ...l, track } : l;
+          });
+          const changed = liked.filter((l, i) => l !== get().liked[i]);
+          set({ liked });
+          for (const l of changed) op({ kind: 'like', track: l.track, at: now() });
+        },
         deletePlaylist: (id) => {
           set({ playlists: get().playlists.filter((p) => p.id !== id) });
           op({ kind: 'playlist_delete', playlistId: id, at: now() });

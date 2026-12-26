@@ -115,6 +115,8 @@ export interface Playlist {
   spotifyPlaylistId?: string;
   /** When true (default for imported Spotify playlists), new songs added on Spotify auto-sync to Larpify. */
   spotifyAutoSync?: boolean;
+  /** Its Spotify songs were moved to YouTube, so new ones from Spotify are too. */
+  onYouTube?: boolean;
   /** ISO timestamp of the last completed Spotify sync. */
   lastSyncedAt?: string;
 }

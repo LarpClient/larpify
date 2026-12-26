@@ -45,10 +45,13 @@ import { MiniPlayerWindow } from '@/components/MiniPlayerWindow';
 import { UpdateDialog } from '@/components/UpdateDialog';
 import { CreateSheet, MobileMenu, useSpotifyMobile } from '@/components/MobileChrome';
 
+const Mix = lazy(() => import('@/pages/Mix'));
 const NewBackdrop = lazy(() => import('@/components/newui/NewBackdrop').then((m) => ({ default: m.NewBackdrop })));
 const NewRail = lazy(() => import('@/components/newui/NewRail').then((m) => ({ default: m.NewRail })));
 const NewHome = lazy(() => import('@/components/newui/NewHome'));
 const NewLibrary = lazy(() => import('@/components/newui/NewLibrary'));
+const WaveHome = lazy(() => import('@/components/wave/WaveHome'));
+const WaveBackdrop = lazy(() => import('@/components/wave/WaveBackdrop').then((m) => ({ default: m.WaveBackdrop })));
 const FullscreenPlayer = lazy(() => import('@/components/FullscreenPlayer').then((m) => ({ default: m.FullscreenPlayer })));
 const CommandPalette = lazy(() => import('@/components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 const LocalTrackEditorModal = lazy(() => import('@/components/LocalTrackEditorModal').then((m) => ({ default: m.LocalTrackEditorModal })));
@@ -113,7 +116,7 @@ function useSpotifyMobileFlag() {
 
 function Main() {
   const location = useLocation();
-  const newUi = useSettings((s) => s.experimentalUi);
+  const uiStyle = useSettings((s) => s.uiStyle);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     ref.current?.scrollTo({ top: 0 });
@@ -126,15 +129,16 @@ function Main() {
         <ErrorBoundary key={location.pathname}>
           <Suspense fallback={<div className="flex h-64 items-center justify-center"><Spinner /></div>}>
             <Routes>
-              <Route path="/" element={newUi ? <NewHome /> : <Home />} />
+              <Route path="/" element={uiStyle === 'nowy' ? <NewHome /> : uiStyle === 'fala' ? <WaveHome /> : <Home />} />
               <Route path="/search" element={<Search />} />
-              <Route path="/library" element={newUi ? <NewLibrary /> : <Library />} />
+              <Route path="/library" element={uiStyle === 'nowy' ? <NewLibrary /> : <Library />} />
               <Route path="/album/:id" element={<Album />} />
               <Route path="/artist/:id" element={<Artist />} />
               <Route path="/playlist/:id" element={<Playlist />} />
               <Route path="/remote-playlist/:provider/:id" element={<RemotePlaylist />} />
               <Route path="/liked" element={<Liked />} />
               <Route path="/history" element={<History />} />
+              <Route path="/mix/:id" element={<Mix />} />
               <Route path="/stats" element={<Stats />} />
               <Route path="/import" element={<Import />} />
               <Route path="/local" element={<LocalFiles />} />
@@ -184,10 +188,10 @@ export default function App() {
   const reduceMotion = useSettings((s) => s.reduceMotion);
   const hasTrack = usePlayer((s) => s.index >= 0);
   const starfield = useSettings((s) => getTheme(s.colorTheme).starfield);
-  const newUi = useSettings((s) => s.experimentalUi);
+  const uiStyle = useSettings((s) => s.uiStyle);
   useEffect(() => {
-    document.documentElement.dataset.ui = newUi ? 'nowy' : 'klasyczny';
-  }, [newUi]);
+    document.documentElement.dataset.ui = uiStyle;
+  }, [uiStyle]);
   const dynamicTheme = useSettings((s) => getTheme(s.colorTheme).dynamic && !s.customColors?.enabled);
   const artBackdrop = useSettings((s) => getTheme(s.colorTheme).artBackdrop);
   const hasCustomBackdrop = useSettings((s) => Boolean(s.customBackdropUrl));
@@ -262,8 +266,9 @@ export default function App() {
       {dynamicTheme && <DynamicAccent />}
       {!trayHidden && (artBackdrop || hasCustomBackdrop) && <ArtBackdrop />}
       {!trayHidden && starfield && <Starfield />}
-      {!trayHidden && newUi && <Suspense fallback={null}><NewBackdrop /></Suspense>}
+      {!trayHidden && uiStyle === 'nowy' && <Suspense fallback={null}><NewBackdrop /></Suspense>}
       <Router>
+        {!trayHidden && uiStyle === 'fala' && <Suspense fallback={null}><WaveBackdrop /></Suspense>}
         {!trayHidden && (
           <>
             <div className="relative z-[1] flex h-full flex-col">
@@ -281,7 +286,7 @@ export default function App() {
                         : 'flex min-h-0 flex-1 gap-2 p-2'
                 )}
               >
-                {newUi ? <Suspense fallback={null}><NewRail /></Suspense> : <Sidebar />}
+                {uiStyle === 'nowy' ? <Suspense fallback={null}><NewRail /></Suspense> : <Sidebar />}
                 <Main />
                 <RightPanel />
               </div>

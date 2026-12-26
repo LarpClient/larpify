@@ -234,13 +234,14 @@ export class YtMusicProvider implements MusicProvider {
         const items: any[] = section.contents ?? [];
         if (section.type === 'MusicShelf') {
           page.topTracks = compact(items.map((n) => toTrack(n)));
+        // Section names follow the app's language, and the Polish name for singles contains "album".
+        } else if (/single|\bep\b|\beps\b/.test(title)) {
+          page.singles = compact(items.map(toAlbum));
         } else if (/album/.test(title)) {
           page.albums = compact(items.map(toAlbum));
           const more = section.header?.more_content?.endpoint?.payload;
           if (more?.browseId) page.discographyRef = JSON.stringify({ browseId: more.browseId, params: more.params });
-        } else if (/single|ep/.test(title)) {
-          page.singles = compact(items.map(toAlbum));
-        } else if (/like|similar|fans/.test(title)) {
+        } else if (/like|similar|fan|spodoba/.test(title)) {
           page.related = compact(items.map(toArtist));
         } else if (/playlist/.test(title)) {
           page.playlists = compact(items.map(toPlaylist));

@@ -23,6 +23,9 @@ import { parseSpotifyHistoryJson } from '@/lib/spotifyHistoryImport';
 import { syncAllSpotifyPlaylists, syncSingleSpotifyPlaylist } from '@/services/spotifyPlaylistSync';
 import { Artwork } from '@/components/Artwork';
 import { Spinner } from '@/components/States';
+import { Toggle } from '@/components/QueueList';
+import { MoveToYouTube } from '@/components/MoveToYouTube';
+import { moveToYouTube } from '@/services/toYouTube';
 import { cn } from '@/lib/utils';
 import type { Track } from '@/core/types';
 
@@ -30,7 +33,7 @@ interface ImportProgress {
   itemIndex: number;
   itemTotal: number;
   itemName: string;
-  phase: 'fetching' | 'matching';
+  phase: 'fetching' | 'matching' | 'moving';
   done: number;
   total: number;
 }
@@ -59,6 +62,7 @@ export default function ImportPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const spotifyClientId = useSettings((s) => s.spotifyClientId);
+  const importToYouTube = useSettings((s) => s.importToYouTube);
   const setSettings = useSettings((s) => s.set);
 
   const [connected, setConnected] = useState(() => !!spotifyToken());
@@ -263,22 +267,18 @@ export default function ImportPage() {
             total: ext.length,
           });
 
-          const { matched, unmatched } = await matchAll(
-            provider,
-            ext,
-            (done, total) =>
-              setProgress({
-                itemIndex: i + 1,
-                itemTotal: targets.length,
-                itemName: displayName,
-                phase: 'matching',
-                done,
-                total,
-              }),
-            controller.signal,
-            3,
-            cache,
-          );
+          const report = (phase: ImportProgress['phase']) => (done: number, total: number) =>
+            setProgress({ itemIndex: i + 1, itemTotal: targets.length, itemName: displayName, phase, done, total });
+          let matched: Track[];
+          let unmatched: ExternalTrack[];
+          if (useSettings.getState().importToYouTube) {
+            // Straight from Spotify's own list to YouTube; a song not found stays a Spotify one.
+            const moved = await moveToYouTube(ext.flatMap((e) => (e.spotifyTrack ? [e.spotifyTrack] : [])), report('moving'), controller.signal);
+            matched = moved.tracks;
+            unmatched = ext.filter((e) => !e.spotifyTrack);
+          } else {
+            ({ matched, unmatched } = await matchAll(provider, ext, report('matching'), controller.signal, 3, cache));
+          }
 
           if (controller.signal.aborted && !matched.length) {
             cancelled = true;
@@ -287,6 +287,8 @@ export default function ImportPage() {
 
           if (item.isLiked) {
             const added = useLibrary.getState().setLikedMany(matched, true);
+            // Songs liked before this import keep their place but play from where was just picked.
+            if (useSettings.getState().importToYouTube) useLibrary.getState().replaceLiked(matched);
             entries.push({
               kind: 'liked',
               name: displayName,
@@ -300,6 +302,7 @@ export default function ImportPage() {
               importedFrom: 'spotify',
               spotifyPlaylistId: item.id,
               spotifyAutoSync: true,
+              onYouTube: useSettings.getState().importToYouTube,
               lastSyncedAt: new Date().toISOString(),
               coverUrl: item.image,
               description: item.description,
@@ -583,7 +586,7 @@ export default function ImportPage() {
           <div className="text-xs text-[var(--fg-muted)]">
             {progress.phase === 'fetching'
               ? t('import.fetching', { done: progress.done, total: progress.total })
-              : t('import.matching', { done: progress.done, total: progress.total })}
+              : t(progress.phase === 'moving' ? 'import.moving' : 'import.matching', { done: progress.done, total: progress.total })}
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
             <div
@@ -937,6 +940,15 @@ export default function ImportPage() {
         )}
       </section>
 
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-5">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-lg font-bold">{t('toYouTube.title')}</h2>
+          <p className="mt-0.5 text-sm text-[var(--fg-muted)]">{t('toYouTube.hint')}</p>
+        </div>
+        <Toggle checked={importToYouTube} onChange={(v) => setSettings({ importToYouTube: v })} label={t('toYouTube.title')} />
+        <MoveToYouTube />
+      </section>
+
       {importedSpotifyPlaylists.length > 0 && (
         <section className="card space-y-3 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -990,6 +1002,7 @@ export default function ImportPage() {
                     />
                     {t('spotifySync.auto')}
                   </label>
+                  <MoveToYouTube playlistId={pl.id} />
                   <button
                     type="button"
                     disabled={!connected || isRowSyncing || busy}
