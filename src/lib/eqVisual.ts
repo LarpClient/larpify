@@ -1,5 +1,5 @@
 /** Draws the equalizer: liquid layers that move with the song, under the curve you drag. */
-import { eqAnalyser } from './audioFx';
+import { eqSpectrum } from './youtubeEq';
 
 export const RANGE = 12;
 const POINTS = 56;
@@ -40,7 +40,7 @@ export const newScene = (): Scene => ({
 
 /** Levels 0..1: from the sound when we can read it, otherwise a made-up rhythm. */
 function levels(scene: Scene, time: number, playing: boolean): number[] {
-  const analyser = eqAnalyser();
+  const analyser = eqSpectrum();
   if (analyser) {
     analyser.getByteFrequencyData(scene.data);
     const hzPerBin = analyser.context.sampleRate / analyser.fftSize;

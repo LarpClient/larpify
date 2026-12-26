@@ -1094,6 +1094,13 @@ pub fn run() {
     };
 
     let builder = tauri::Builder::default();
+    // The equalizer for YouTube has to run inside YouTube's own frame.
+    #[cfg(windows)]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("youtube-eq")
+            .js_init_script_on_all_frames(include_str!("yt_eq.js"))
+            .build(),
+    );
     #[cfg(any(target_os = "ios", target_os = "linux"))]
     let builder = builder.plugin(tauri_plugin_opener::init());
     let builder = builder

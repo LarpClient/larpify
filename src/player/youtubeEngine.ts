@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type { PlaybackSource } from '@/core/types';
 import { isIos, isLinux, isMobileApp } from '@/lib/platform';
 import { ProxyPlayer } from './youtubeProxy';
+import { syncYouTubeEq } from '@/lib/youtubeEq';
 import { useSettings } from '@/stores/settings';
 import type { EngineEvents, EngineError, PlaybackEngine } from './engine';
 
@@ -252,6 +253,7 @@ export class YouTubeEngine implements PlaybackEngine {
           onStateChange: (e: { data: number }) => {
             if (stale()) return;
             if (e.data === 1) {
+              syncYouTubeEq();
               this.bgResumeAttempts = 0;
               this.clearBgTimers();
             } else if (e.data === 0) {

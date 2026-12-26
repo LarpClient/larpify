@@ -37,6 +37,12 @@ export function VideoSlot({ priority, className }: { priority: number; className
   return <div ref={ref} className={cn('relative min-h-[200px] min-w-[200px] overflow-hidden rounded-xl bg-black/40', className)} />;
 }
 
+/** A Spotify song can be playing through YouTube: equalizer on, or no Spotify account. */
+export function useYouTubeStandIn(): boolean {
+  const spotify = usePlayer((s) => s.queue[s.index]?.source.kind === 'spotify');
+  return useLoadedEngine((s) => s.kind) === 'youtube' && spotify;
+}
+
 export function VideoHost() {
   const t = useT();
   const mountRef = useRef<HTMLDivElement>(null);
@@ -55,9 +61,10 @@ export function VideoHost() {
   const loadedKind = useLoadedEngine((s) => s.kind);
   // On mobile (iOS & Android), YouTube plays through native HTML5 <audio> for true background playback,
   // so no YouTube video iframe needs to be mounted or shown.
-  const shouldMountYt = !isMobileApp() && hasTrack && !(isSpotifyProvider && isIdle && !isPinnedYt);
+  const standIn = useYouTubeStandIn();
+  const shouldMountYt = !isMobileApp() && (standIn || (hasTrack && !(isSpotifyProvider && isIdle && !isPinnedYt)));
   // Only show the card while the YouTube engine is the one actually playing.
-  const ytVisible = !isMobileApp() && hasTrack && (loadedKind ? loadedKind === 'youtube' : (isPinnedYt || !(isSpotifyProvider && isSpotifySignedIn())));
+  const ytVisible = !isMobileApp() && (standIn || (hasTrack && (loadedKind ? loadedKind === 'youtube' : (isPinnedYt || !(isSpotifyProvider && isSpotifySignedIn())))));
   const [floating, setFloating] = useState(true);
   // Floating card position (free drag). null = default spot above the player bar.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {

@@ -11,7 +11,7 @@ import { useSettings } from '@/stores/settings';
 import { Artwork } from './Artwork';
 import { Equalizer } from './Equalizer';
 import { ResizeHandle, usePanelWidth } from './ResizeHandle';
-import { VideoSlot } from './VideoHost';
+import { VideoSlot, useYouTubeStandIn } from './VideoHost';
 import { TRACK_DRAG_MIME } from './TrackRow';
 import { openPlaylistContextMenu } from './PlaylistMenu';
 import { cn, uid } from '@/lib/utils';
@@ -53,6 +53,7 @@ function SidebarInner() {
   const dockVideo = useSettings((s) => s.dockVideoInSidebar);
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
   const loadedEngine = useLoadedEngine((s) => s.kind);
+  const standIn = useYouTubeStandIn();
   const pinnedIds = useSettings((s) => s.pinnedPlaylistIds);
   const playlistFolders = useSettings((s) => s.playlistFolders ?? []);
   const togglePin = useSettings((s) => s.togglePinPlaylist);
@@ -389,7 +390,7 @@ function SidebarInner() {
         </div>
       </div>
 
-      {!collapsed && dockVideo && hasTrack && (!isSpotifyProvider || loadedEngine === 'youtube') && (
+      {!collapsed && dockVideo && (standIn || (hasTrack && (!isSpotifyProvider || loadedEngine === 'youtube'))) && (
         <div className="card shrink-0 overflow-hidden p-2">
           <VideoSlot priority={3} className="h-[200px] w-full rounded-lg" />
         </div>

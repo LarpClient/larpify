@@ -5,6 +5,8 @@ import { createCrossfader } from '@/player/crossfade';
 import { engine, usePlayer } from '@/player/store';
 import { useSettings } from '@/stores/settings';
 import { track } from './fixtures';
+import { EQ_BANDS } from '@/lib/audioFx';
+import youtubeScript from '../src-tauri/src/yt_eq.js?raw';
 
 const named = (id: string, artist: string) => track(id, { artists: [{ name: artist }] });
 
@@ -40,6 +42,10 @@ describe("don't play this", () => {
     const pools = djPools([], [track('a'), track('b')], Date.now(), isBlocked);
     expect(pools.miedzy.map((t) => t.externalId)).toEqual(['b']);
   });
+});
+
+it('filters YouTube with the same bands as the rest of the app', () => {
+  expect(youtubeScript).toContain(`const BANDS = [${EQ_BANDS.join(', ')}];`);
 });
 
 describe('crossfade', () => {

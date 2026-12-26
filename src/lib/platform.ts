@@ -11,6 +11,8 @@ export const isIos = (): boolean =>
 /** Desktop Linux (WebKitGTK), which differs from Windows in a few places. */
 export const isLinux = (): boolean => isTauri() && /Linux/i.test(navigator.userAgent) && !isAndroid();
 
+export const isWindows = (): boolean => isTauri() && /Windows/i.test(navigator.userAgent);
+
 /** Phone or tablet app: no tray, hotkeys or window controls. */
 export const isMobileApp = (): boolean => isAndroid() || isIos();
 

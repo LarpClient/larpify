@@ -11,11 +11,12 @@ import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { currentProvider } from '@/services/provider';
 import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
-import { findOnSoundCloud } from './soundcloudBackground';
+import { findOnSoundCloud, matchUpload } from './soundcloudBackground';
 import { originalTrack } from '@/lib/originalTrack';
 import { rememberNoSpotifyPremium, soundCloudOnly } from './soundcloudOnly';
 import { syncBackgroundAudio } from './backgroundAudio';
-import { isIos, isMobileApp, isTauri } from '@/lib/platform';
+import { isIos, isLinux, isMobileApp } from '@/lib/platform';
+import { eqInYouTube } from '@/lib/youtubeEq';
 import { eqWanted, stopFades } from '@/lib/audioFx';
 import { createCrossfader } from './crossfade';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
@@ -149,6 +150,20 @@ const triedSources = new Map<string, Set<string>>();
 const spotifyUriCache = new Map<string, string | null>();
 const ytFallbackCache = new Map<string, string | null>();
 const ytFallbackProvider = new YtMusicProvider();
+
+/** The same song on YouTube Music: the closest match by name and length, else the first result. */
+async function findOnYouTube(track: Track): Promise<string | null> {
+  const query = `${artistNames(track.artists)} ${track.title}`.trim();
+  const songs = (await ytFallbackProvider.search(query)).tracks.slice(0, 6);
+  const best = songs
+    .flatMap((hit) => {
+      const score = matchUpload(track, hit);
+      return score === null ? [] : [{ hit, score }];
+    })
+    .sort((a, b) => b.score - a.score)[0]?.hit;
+  const hit = best ?? songs[0] ?? (await ytFallbackProvider.searchVideos(query))[0];
+  return hit && hit.source.kind === 'youtube' ? hit.source.videoId : null;
+}
 function setBounded<K, V>(map: Map<K, V>, key: K, val: V, max: number) {
   if (map.size >= max && !map.has(key)) {
     const oldest = map.keys().next().value;
@@ -193,8 +208,18 @@ const prefersSoundCloud = (track: Track) =>
   (isMobileApp() ? soundCloudOnly() : eqNeedsSoundCloud()) &&
   (track.source.kind === 'youtube' || track.source.kind === 'spotify');
 
-/** Desktop: the equalizer can only touch a song that does not come from Spotify or YouTube. */
-const eqNeedsSoundCloud = () => isTauri() && eqWanted();
+/** Linux cannot reach into the YouTube player, so there the equalizer still goes through SoundCloud. */
+const eqNeedsSoundCloud = () => isLinux() && eqWanted();
+
+/** Whether the Spotify app's own player would take this song. */
+const spotifyPlaysIt = (track: Track) =>
+  track.source.kind === 'spotify' && !!track.source.uri && isSpotifySignedIn() && useSettings.getState().provider === 'spotify';
+
+/** A Spotify song the equalizer moves to YouTube, because Spotify's sound cannot be touched. */
+const eqMovesToYouTube = (track: Track) => track.source.kind === 'spotify' && eqInYouTube();
+
+/** Songs that are looked up when played, not handed to an engine as they are. */
+const lookedUpOnPlay = (track: Track) => prefersSoundCloud(track) || eqMovesToYouTube(track);
 
 /** A stand-in left over from when "SoundCloud only" was on. */
 const staleStandIn = (track: Track) => {
@@ -293,7 +318,7 @@ export const usePlayer = create<PlayerState>()(
 
         // Auto-fallback: if a Spotify track cannot be played directly (not signed in, missing URI, or
         // user is in YouTube mode), resolve and play the matching YouTube track seamlessly.
-        if (track.source.kind === 'spotify' && (!isSpotifySignedIn() || !track.source.uri || useSettings.getState().provider !== 'spotify')) {
+        if (track.source.kind === 'spotify' && (eqInYouTube() || !spotifyPlaysIt(track))) {
           const cachedYt = ytFallbackCache.get(track.id);
           if (cachedYt) {
             const ytSource = { kind: 'youtube' as const, videoId: cachedYt, pinSource: true };
@@ -308,10 +333,7 @@ export const usePlayer = create<PlayerState>()(
             engine.pause();
             void (async () => {
               try {
-                const qText = `${artistNames(track.artists)} ${track.title}`.trim();
-                const res = await ytFallbackProvider.search(qText);
-                const hit = res.tracks[0] ?? (await ytFallbackProvider.searchVideos(qText))[0];
-                const videoId = hit && hit.source.kind === 'youtube' ? hit.source.videoId : null;
+                const videoId = await findOnYouTube(track);
                 setBounded(ytFallbackCache, track.id, videoId, 250);
                 if (generation !== loadGeneration) return;
                 if (videoId) {
@@ -322,18 +344,25 @@ export const usePlayer = create<PlayerState>()(
                   return;
                 }
               } catch { /* fall through to error */ }
-              if (generation === loadGeneration) {
-                get()._onEngineError('not_found');
-              }
+              if (generation !== loadGeneration) return;
+              // Only the equalizer wanted it moved: better the song without it than no song.
+              if (spotifyPlaysIt(track)) {
+                playingOriginal = track.id;
+                engine.load(track.source, { autoplay, startSec });
+                engine.setVolume(toEngineVolume(get().volume, 'spotify', useSettings.getState().volumeNormalization));
+              } else get()._onEngineError('not_found');
             })();
             void maybeExtendWithRadio();
             return;
           }
         }
 
+        // Nothing on YouTube matched it, so it plays as it is, and play after pause must not look again.
+        if (eqMovesToYouTube(track)) playingOriginal = track.id;
+
         // If Spotify provider is active and signed in, auto-resolve legacy YouTube playlist tracks to Spotify
         // unless the user explicitly pinned this track to its YouTube version (`pinSource: true`).
-        if (track.source.kind === 'youtube' && !track.source.pinSource && useSettings.getState().provider === 'spotify' && isSpotifySignedIn()) {
+        if (track.source.kind === 'youtube' && !track.source.pinSource && useSettings.getState().provider === 'spotify' && isSpotifySignedIn() && !eqInYouTube()) {
           const cached = spotifyUriCache.get(track.id);
           if (cached) {
             const spSource = { kind: 'spotify' as const, uri: cached };
@@ -449,7 +478,8 @@ export const usePlayer = create<PlayerState>()(
             engine.pause();
           }
           // A song still waiting for its SoundCloud upload is not in any engine yet.
-          else if (s.status === 'idle' || s.status === 'ended' || staleStandIn(s.current()!) || (prefersSoundCloud(s.current()!) && s.current()!.id !== playingOriginal)) {
+          else if (s.status === 'idle' || s.status === 'ended' || staleStandIn(s.current()!) || (s.current()!.id !== playingOriginal &&
+            (prefersSoundCloud(s.current()!) || (eqMovesToYouTube(s.current()!) && useLoadedEngine.getState().kind !== 'youtube')))) {
             soundCloudMisses = 0;
             loadIndex(s.index, true, s.status === 'ended' ? 0 : readSavedPos());
           }
@@ -603,13 +633,14 @@ export const usePlayer = create<PlayerState>()(
             cur?.source.kind === 'youtube' &&
             !cur.source.pinSource &&
             useSettings.getState().provider === 'spotify' &&
-            isSpotifySignedIn();
+            isSpotifySignedIn() &&
+            !eqInYouTube();
           if (cur && !resolvesToSpotify && get().status === 'idle') {
             const startSec = readSavedPos();
             listenTrack = cur;
             useClock.setState({ position: startSec, duration: cur.durationSec ?? 0 });
             // Left unloaded when SoundCloud replaces it: pressing play looks it up.
-            if (!prefersSoundCloud(cur) && !staleStandIn(cur)) engine.load(cur.source, { autoplay: false, startSec });
+            if (!lookedUpOnPlay(cur) && !staleStandIn(cur)) engine.load(cur.source, { autoplay: false, startSec });
             updateMediaSession(cur);
           }
         },
@@ -667,7 +698,11 @@ export const usePlayer = create<PlayerState>()(
 
           // A Spotify song playing from its YouTube match: the error is YouTube's, and says
           // nothing about the Spotify account.
-          if (track.source.kind === 'spotify' && useLoadedEngine.getState().kind === 'youtube') {
+          if (spotifyPlaysIt(track) && useLoadedEngine.getState().kind === 'youtube' && ytFallbackCache.get(track.id)) {
+            // The YouTube copy would not play; the original still can.
+            ytFallbackCache.set(track.id, null);
+            loadIndex(get().index);
+          } else if (track.source.kind === 'spotify' && useLoadedEngine.getState().kind === 'youtube') {
             toast(translate(lang, 'player.skipped', { title: track.title }), 'error');
             scheduleSkip(track.id);
           } else if (track.source.kind === 'youtube' && (code === 'embed_blocked' || (isMobileApp() && (code === 'not_found' || code === 'html5')))) {
@@ -692,10 +727,7 @@ export const usePlayer = create<PlayerState>()(
           async function trySpotifyToYoutube(t: Track) {
             const generation = loadGeneration;
             try {
-              const qText = `${artistNames(t.artists)} ${t.title}`.trim();
-              const res = await ytFallbackProvider.search(qText);
-              const hit = res.tracks[0] ?? (await ytFallbackProvider.searchVideos(qText))[0];
-              const videoId = hit && hit.source.kind === 'youtube' ? hit.source.videoId : null;
+              const videoId = await findOnYouTube(t);
               setBounded(ytFallbackCache, t.id, videoId, 250);
               if (generation !== loadGeneration) return;
               if (videoId) {
@@ -815,7 +847,7 @@ export const usePlayer = create<PlayerState>()(
             listenTrack = cur;
             useClock.setState({ position: startSec, duration: cur.durationSec ?? 0 });
             // Left unloaded when SoundCloud replaces it: pressing play looks it up.
-            if (!prefersSoundCloud(cur) && !staleStandIn(cur)) engine.load(cur.source, { autoplay: false, startSec });
+            if (!lookedUpOnPlay(cur) && !staleStandIn(cur)) engine.load(cur.source, { autoplay: false, startSec });
             updateMediaSession(cur);
           }
         }

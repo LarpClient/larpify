@@ -5,6 +5,8 @@ import { Maximize2, Music2, RotateCcw, X } from 'lucide-react';
 import { useT } from '@/i18n';
 import { EQ_BANDS, EQ_PRESETS, eqGainsFor, eqSupported } from '@/lib/audioFx';
 import { bandAt, drawScene, newScene, RANGE, yGain } from '@/lib/eqVisual';
+import { eqInYouTube } from '@/lib/youtubeEq';
+import { useLoadedEngine } from '@/player/multiEngine';
 import { usePlayer } from '@/player/store';
 import { useSettings } from '@/stores/settings';
 import { artistNames, artworkUrl, cn } from '@/lib/utils';
@@ -118,7 +120,9 @@ function Graph({ full, onFull }: { full: boolean; onFull: (v: boolean) => void }
     // The song playing now has to be loaded again to pass through the equalizer.
     const player = usePlayer.getState();
     const busy = player.status === 'playing' || player.status === 'loading' || player.status === 'buffering';
-    if (next && player.current() && (busy || player.status === 'paused')) player.reloadCurrent(busy);
+    // A YouTube song already in the player is filtered on the spot, without loading it again.
+    const live = eqInYouTube() && useLoadedEngine.getState().kind === 'youtube';
+    if (next && !live && player.current() && (busy || player.status === 'paused')) player.reloadCurrent(busy);
   };
 
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
