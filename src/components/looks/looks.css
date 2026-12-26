@@ -1,0 +1,79 @@
+/* The experimental full screen looks. They are dark whatever the theme, like a cinema. */
+.look {
+  --fg: #f6f4f8;
+  --bg: #0c0b10;
+  --fg-muted: rgb(255 255 255 / .68);
+  --accent: #ff9a6b;
+  --logo-accent: #f6f4f8;
+  --logo-cut: #0c0b10;
+  background: #0c0b10;
+  color: var(--fg);
+}
+.look-shade {
+  background: linear-gradient(180deg, rgb(9 8 20 / .5), rgb(9 8 20 / 0) 24%, rgb(9 8 20 / .05) 42%, rgb(9 8 20 / .68) 70%, rgb(9 8 20 / .86));
+}
+.look-title { font-size: clamp(2.2rem, min(6.6vw, 11vh), 6.5rem); line-height: 1.04; letter-spacing: -.03em; text-shadow: 0 10px 50px rgb(0 0 0 / .45); }
+.look-line { text-shadow: 0 4px 30px rgb(0 0 0 / .5); animation: look-rise .45s ease-out; }
+@keyframes look-rise { from { opacity: 0; transform: translateY(10px); } }
+
+.look-round, .look-pill {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  background: rgb(255 255 255 / .1); border-radius: 999px; transition: transform .18s, background .18s;
+}
+.look-round { width: 44px; height: 44px; }
+.look-pill { gap: 8px; height: 44px; padding: 0 18px 0 9px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.look-round:hover, .look-pill:hover { background: rgb(255 255 255 / .18); transform: scale(1.06); }
+
+.look-switch { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgb(12 10 22 / .6); }
+.look-switch button { min-width: 84px; padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #cfcbda; transition: background .25s, color .25s; }
+.look-switch button[aria-pressed='true'] { background: #f6f4f8; color: #0c0b10; }
+
+.look-thumb { border-radius: 16px; box-shadow: 0 12px 26px rgb(0 0 0 / .5); transition: transform .18s; }
+.look-thumb:hover { transform: translateY(-6px); }
+
+/* Themes colour the main button their own way; here it is always the light one. */
+html .look .play-main { background: #f6f4f8; color: #0c0b10; box-shadow: 0 10px 30px rgb(0 0 0 / .4); }
+html .look button[aria-label] svg { opacity: 1; }
+
+/* Over any theme: one gradient for the part already played. */
+html .look .look-progress .range,
+html .look .look-progress .range:hover { background: linear-gradient(to right, #ff9a6b, #a987f5 var(--pct), rgb(255 255 255 / .2) var(--pct)); }
+
+/* ---- Vinyl ---- */
+.vinyl-shade { background: linear-gradient(100deg, rgb(12 9 22 / .5), rgb(12 9 22 / .86) 72%); }
+.vinyl-layout { --s: min(58vw, 300px); }
+.vinyl-deck { width: calc(var(--s) * 1.5); max-width: 100%; }
+.vinyl-title { margin-top: 4px; font-size: clamp(2rem, min(4.6vw, 9vh), 4.6rem); line-height: 1.04; letter-spacing: -.03em; }
+.vinyl-sleeve { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); overflow: hidden; border-radius: 12px; box-shadow: 0 30px 70px rgb(0 0 0 / .55); }
+.vinyl-disc, .vinyl-sheen { position: absolute; left: calc(var(--s) * .5); top: 0; width: var(--s); height: var(--s); border-radius: 50%; }
+.vinyl-disc {
+  background: repeating-radial-gradient(circle, #14121a 0 2px, #1f1c27 2px 3px, #100e15 3px 4px);
+  box-shadow: 0 34px 80px rgb(0 0 0 / .6);
+  animation: vinyl-spin 3.6s linear infinite;
+  will-change: transform;
+}
+.vinyl-held { animation-play-state: paused; }
+.vinyl-label { position: absolute; inset: 30%; border-radius: 50%; background: #2b2737 center / cover; box-shadow: 0 0 0 5px #0b0a10; }
+.vinyl-hole { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: #0b0a10; box-shadow: 0 0 0 2px rgb(255 255 255 / .25); }
+/* Light lies still on a turning record. */
+.vinyl-sheen {
+  pointer-events: none;
+  background: conic-gradient(from 20deg, transparent, rgb(255 255 255 / .13) 36deg, transparent 80deg, transparent 180deg, rgb(255 190 160 / .12) 214deg, transparent 258deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 21%, #000 21.5%);
+  mask: radial-gradient(circle, transparent 0 21%, #000 21.5%);
+}
+@keyframes vinyl-spin { to { transform: rotate(360deg); } }
+.vinyl-arm { position: absolute; left: calc(var(--s) * 1.09); top: calc(var(--s) * -.17); width: calc(var(--s) * .52); height: calc(var(--s) * .8); overflow: visible; pointer-events: none; }
+.vinyl-arm g { transform-origin: 200px 46px; transition: transform .9s cubic-bezier(.5, 0, .2, 1); }
+.vinyl-arm-up g { transform: rotate(-24deg); }
+.vinyl-row { display: flex; width: 100%; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 12px; transition: background .15s; }
+.vinyl-row:hover, .vinyl-row-on { background: rgb(255 255 255 / .09); }
+
+.vinyl-rows { display: none; }
+@media (min-width: 900px) {
+  .vinyl-layout { --s: min(48vh, 30vw, 500px); }
+}
+/* The list needs height; a short window goes without it. */
+@media (min-width: 900px) and (min-height: 700px) {
+  .vinyl-rows { display: block; }
+}

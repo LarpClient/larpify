@@ -69,6 +69,8 @@ export interface SettingsState {
   /** Seconds one song overlaps the next; 0 is off. */
   crossfadeSec: number;
   eqEnabled: boolean;
+  /** A full screen look on trial, instead of the usual one. */
+  experimentalLook: 'off' | 'scena' | 'winyl';
   /** Gain in dB for each equalizer band. */
   eqGains: number[];
   showSourceBadges: boolean;
@@ -137,6 +139,7 @@ export const useSettings = create<SettingsState>()(
       blockedArtists: [],
       crossfadeSec: 0,
       eqEnabled: false,
+      experimentalLook: 'off',
       eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       showSourceBadges: true,
       lyricsOffsets: {},

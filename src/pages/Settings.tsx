@@ -10,6 +10,7 @@ import { useSync, syncNow } from '@/services/sync';
 import { applyBackup, buildBackup } from '@/lib/backup';
 import { PcSync } from '@/components/PcSync';
 import { BlockedCard, CrossfadeSetting } from '@/components/SoundSettings';
+import { ExperimentalSettings } from '@/components/ExperimentalSettings';
 import { EqualizerCard } from '@/components/EqualizerCard';
 import { DeviceSync } from '@/components/DeviceSync';
 import { useUi } from '@/stores/ui';
@@ -41,7 +42,7 @@ import {
 } from '@/services/spotifyAuth';
 import type { ProviderId } from '@/core/types';
 
-const TABS = ['look', 'play', 'sound', 'sources', 'devices', 'integrations', 'app'] as const;
+const TABS = ['look', 'play', 'sound', 'sources', 'devices', 'integrations', 'app', 'experimental'] as const;
 
 const REGIONS = ['PL', 'US', 'GB', 'DE', 'FR', 'ES', 'IT', 'NL', 'SE', 'UA', 'CZ', 'BR', 'JP', 'KR', 'IN'];
 
@@ -305,7 +306,12 @@ export default function SettingsPage() {
   const [spConnected, setSpConnected] = useState(() => isSpotifySignedIn());
   const [spBusy, setSpBusy] = useState(false);
   // Coming back from the Spotify sign-in lands on the sources tab.
-  const [tab, setTab] = useState<(typeof TABS)[number]>(() => (searchParams.has('code') ? 'sources' : 'look'));
+  // Other places can link straight to a tab: /settings?tab=sound
+  const linkedTab = TABS.find((id) => id === searchParams.get('tab'));
+  const [tab, setTab] = useState<(typeof TABS)[number]>(() => (searchParams.has('code') ? 'sources' : (linkedTab ?? 'look')));
+  useEffect(() => {
+    if (linkedTab) setTab(linkedTab);
+  }, [linkedTab]);
 
   useEffect(() => {
     const code = searchParams.get('code');
@@ -375,6 +381,7 @@ export default function SettingsPage() {
         ))}
       </div>
 
+      {tab === 'experimental' && <ExperimentalSettings />}
       {tab === 'look' && (
         <>
         <section className="card divide-y divide-[var(--border)] px-5">

@@ -15,6 +15,7 @@ import { LyricsView } from './LyricsView';
 import { QueueList } from './QueueList';
 import { VideoSlot } from './VideoHost';
 import { Visualizer } from './Visualizer';
+import { NewLookPlayer } from './looks/NewLookPlayer';
 import { cn } from '@/lib/utils';
 
 type Side = 'lyrics' | 'queue';
@@ -33,6 +34,13 @@ export function swipeCover(offset: number, velocity: number, vertical = 0): void
 }
 
 export function FullscreenPlayer() {
+  const look = useSettings((s) => s.experimentalLook);
+  const open = useUi((s) => s.fullscreen);
+  if (look === 'scena' || look === 'winyl') return open ? <NewLookPlayer look={look} /> : null;
+  return <ClassicPlayer />;
+}
+
+function ClassicPlayer() {
   const t = useT();
   const open = useUi((s) => s.fullscreen);
   const setOpen = useUi((s) => s.setFullscreen);
