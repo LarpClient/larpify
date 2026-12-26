@@ -15,8 +15,8 @@ import { findOnSoundCloud } from './soundcloudBackground';
 import { originalTrack } from '@/lib/originalTrack';
 import { rememberNoSpotifyPremium, soundCloudOnly } from './soundcloudOnly';
 import { syncBackgroundAudio } from './backgroundAudio';
-import { isIos, isMobileApp } from '@/lib/platform';
-import { stopFades } from '@/lib/audioFx';
+import { isIos, isMobileApp, isTauri } from '@/lib/platform';
+import { eqWanted, stopFades } from '@/lib/audioFx';
 import { createCrossfader } from './crossfade';
 import { isSpotifySignedIn } from '@/services/spotifyAuth';
 import { getProvider } from '@/providers/registry';
@@ -114,7 +114,7 @@ interface PlayerState extends Q.QueueState {
   /** Silences the DJ before his song has started; false when he is not speaking. */
   cancelIntro: () => boolean;
   /** Loads the current song again where it is, after a setting changed its source. */
-  reloadCurrent: () => void;
+  reloadCurrent: (autoplay?: boolean) => void;
   next: (userInitiated?: boolean) => void;
   /** `skipRestart` goes to the previous song even part way into this one. */
   prev: (skipRestart?: boolean) => void;
@@ -190,9 +190,11 @@ const clearAutoSkip = () => {
 
 /** Should this track be swapped for its SoundCloud upload on a phone set to SoundCloud only? */
 const prefersSoundCloud = (track: Track) =>
-  isMobileApp() &&
-  soundCloudOnly() &&
+  (isMobileApp() ? soundCloudOnly() : eqNeedsSoundCloud()) &&
   (track.source.kind === 'youtube' || track.source.kind === 'spotify');
+
+/** Desktop: the equalizer can only touch a song that does not come from Spotify or YouTube. */
+const eqNeedsSoundCloud = () => isTauri() && eqWanted() && useSettings.getState().eqViaSoundcloud;
 
 /** A stand-in left over from when "SoundCloud only" was on. */
 const staleStandIn = (track: Track) => {
@@ -244,7 +246,7 @@ export const usePlayer = create<PlayerState>()(
         engine.pause();
         void findOnSoundCloud(track).then((source) => {
           if (generation !== loadGeneration) return;
-          if (!source && !document.hidden) {
+          if (!source && (!document.hidden || !isMobileApp())) {
             // With the app on screen the song can still play from where it came from.
             playingOriginal = track.id;
             soundCloudMisses = 0;
@@ -426,9 +428,9 @@ export const usePlayer = create<PlayerState>()(
           loadIndex(get().index);
         },
         jumpTo: (index) => { consecutiveErrors = 0; soundCloudMisses = 0; clearAutoSkip(); soften(); loadIndex(index); },
-        reloadCurrent: () => {
+        reloadCurrent: (autoplay = true) => {
           soundCloudMisses = 0;
-          loadIndex(get().index, true, useClock.getState().position);
+          loadIndex(get().index, autoplay, useClock.getState().position);
         },
         togglePlay: () => {
           consecutiveErrors = 0;

@@ -8,6 +8,7 @@ import { bandAt, drawScene, newScene, RANGE, yGain } from '@/lib/eqVisual';
 import { usePlayer } from '@/player/store';
 import { useSettings } from '@/stores/settings';
 import { artistNames, artworkUrl, cn } from '@/lib/utils';
+import { isDesktop } from '@/lib/platform';
 import { Toggle } from './QueueList';
 
 const bandLabel = (hz: number) => (hz >= 1000 ? `${hz / 1000}k` : String(hz));
@@ -42,6 +43,15 @@ function Graph({ full, onFull }: { full: boolean; onFull: (v: boolean) => void }
   const shown = useRef({ gains, enabled, playing });
   shown.current = { gains, enabled, playing };
   const art = track ? artworkUrl(track.artwork, 320) : '';
+  const viaSoundcloud = useSettings((s) => s.eqViaSoundcloud);
+  // Spotify and the YouTube frame keep their sound to themselves.
+  const untouchable = isDesktop() && (track?.source.kind === 'spotify' || track?.source.kind === 'youtube');
+
+  const playThroughSoundcloud = (next: boolean) => {
+    set({ eqViaSoundcloud: next, ...(next ? { eqEnabled: true } : {}) });
+    const player = usePlayer.getState();
+    if (player.current() && (player.status === 'playing' || player.status === 'buffering')) player.reloadCurrent();
+  };
   const preset = (Object.keys(EQ_PRESETS) as Preset[]).find((name) => EQ_PRESETS[name].every((v, i) => gains[i] === v));
 
   useEffect(() => {
@@ -118,7 +128,8 @@ function Graph({ full, onFull }: { full: boolean; onFull: (v: boolean) => void }
     // The song playing now has to be loaded again to pass through the equalizer.
     const player = usePlayer.getState();
     const kind = player.current()?.source.kind;
-    if (next && player.status === 'playing' && (kind === 'soundcloud' || kind === 'bandcamp' || kind === 'local')) player.reloadCurrent();
+    const busy = player.status === 'playing' || player.status === 'loading' || player.status === 'buffering';
+    if (next && (busy || player.status === 'paused') && (kind === 'soundcloud' || kind === 'bandcamp' || kind === 'local')) player.reloadCurrent(busy);
   };
 
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -153,12 +164,25 @@ function Graph({ full, onFull }: { full: boolean; onFull: (v: boolean) => void }
         </button>
       </div>
 
+      {untouchable && (
+        <div role="status" className="mt-4 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4">
+          <p className="text-sm font-bold">{t('settings.eqBlockedTitle', { source: track!.source.kind === 'spotify' ? 'Spotify' : 'YouTube' })}</p>
+          <p className="mt-1 text-sm text-[var(--fg-muted)]">{viaSoundcloud ? t('settings.eqNotFound') : t('settings.eqBlockedHint', { source: track!.source.kind === 'spotify' ? 'Spotify' : 'YouTube' })}</p>
+          {!viaSoundcloud && (
+            <button type="button" onClick={() => playThroughSoundcloud(true)} className="btn-accent mt-3 px-4 py-2 text-sm font-bold">
+              {t('settings.eqUseSoundcloud')}
+            </button>
+          )}
+        </div>
+      )}
+
       <canvas
         ref={canvasRef}
-        className={cn('accent-text mt-2 block w-full touch-none', full ? 'min-h-0 flex-1' : 'h-96', enabled && 'cursor-grab active:cursor-grabbing')}
+        className={cn('accent-text mt-2 block w-full cursor-grab touch-none active:cursor-grabbing', full ? 'min-h-0 flex-1' : 'h-96')}
         style={{ borderTopColor: 'var(--fg)' }}
         onPointerDown={(e) => {
-          if (!enabled) return;
+          // Grabbing a slider means wanting to hear it.
+          if (!enabled) toggle(true);
           const box = e.currentTarget.getBoundingClientRect();
           held.current = bandAt(e.clientX - box.left, EQ_BANDS.length, box.width);
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -212,6 +236,16 @@ function Graph({ full, onFull }: { full: boolean; onFull: (v: boolean) => void }
           );
         })}
       </div>
+
+      {isDesktop() && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold">{t('settings.eqViaSoundcloud')}</div>
+            <div className="text-xs text-[var(--fg-muted)]">{t('settings.eqViaSoundcloudHint')}</div>
+          </div>
+          <Toggle checked={viaSoundcloud} onChange={playThroughSoundcloud} label={t('settings.eqViaSoundcloud')} />
+        </div>
+      )}
 
       <div className="mt-4 flex items-center justify-between gap-3 text-xs text-[var(--fg-subtle)]">
         <p className="min-w-0">{live ? t('settings.eqLive') : playing ? t('settings.eqDemo') : t('settings.eqHint')}</p>

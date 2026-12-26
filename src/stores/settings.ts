@@ -69,6 +69,8 @@ export interface SettingsState {
   /** Seconds one song overlaps the next; 0 is off. */
   crossfadeSec: number;
   eqEnabled: boolean;
+  /** Desktop: play Spotify and YouTube songs from SoundCloud while the equalizer is on. */
+  eqViaSoundcloud: boolean;
   /** Gain in dB for each equalizer band. */
   eqGains: number[];
   showSourceBadges: boolean;
@@ -137,6 +139,7 @@ export const useSettings = create<SettingsState>()(
       blockedArtists: [],
       crossfadeSec: 0,
       eqEnabled: false,
+      eqViaSoundcloud: false,
       eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       showSourceBadges: true,
       lyricsOffsets: {},
