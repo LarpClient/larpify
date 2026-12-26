@@ -194,7 +194,7 @@ const prefersSoundCloud = (track: Track) =>
   (track.source.kind === 'youtube' || track.source.kind === 'spotify');
 
 /** Desktop: the equalizer can only touch a song that does not come from Spotify or YouTube. */
-const eqNeedsSoundCloud = () => isTauri() && eqWanted() && useSettings.getState().eqViaSoundcloud;
+const eqNeedsSoundCloud = () => isTauri() && eqWanted();
 
 /** A stand-in left over from when "SoundCloud only" was on. */
 const staleStandIn = (track: Track) => {
@@ -250,7 +250,8 @@ export const usePlayer = create<PlayerState>()(
             // With the app on screen the song can still play from where it came from.
             playingOriginal = track.id;
             soundCloudMisses = 0;
-            useUi.getState().toast(translate(useSettings.getState().language, 'player.scFallback', { title: track.title }), 'info');
+            // On a computer the original just plays, without a word.
+            if (isMobileApp()) useUi.getState().toast(translate(useSettings.getState().language, 'player.scFallback', { title: track.title }), 'info');
             route(track, get().index, autoplay, startSec);
             return;
           }
