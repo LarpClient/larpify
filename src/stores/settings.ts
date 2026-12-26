@@ -137,7 +137,7 @@ export const useSettings = create<SettingsState>()(
       blockedArtists: [],
       crossfadeSec: 0,
       eqEnabled: false,
-      eqGains: [0, 0, 0, 0, 0],
+      eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       showSourceBadges: true,
       lyricsOffsets: {},
       discordRpc: true,

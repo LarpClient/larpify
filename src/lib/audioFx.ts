@@ -5,13 +5,23 @@
 import { isAndroid, isIos } from '@/lib/platform';
 import { useSettings } from '@/stores/settings';
 
-export const EQ_BANDS = [60, 230, 910, 3600, 14000];
+export const EQ_BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 export const EQ_PRESETS = {
-  flat: [0, 0, 0, 0, 0],
-  bass: [6, 4, 0, 0, 0],
-  vocal: [-2, -1, 3, 3, 0],
-  treble: [0, 0, 0, 3, 5],
+  flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  bass: [7, 6, 5, 3, 1, 0, 0, 0, 0, 0],
+  vocal: [-3, -2, -1, 1, 3, 4, 3, 2, 0, -1],
+  treble: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6],
+  rock: [5, 4, 2, -1, -2, -1, 1, 3, 4, 5],
+  pop: [-1, 0, 2, 3, 4, 3, 1, 0, -1, -1],
+  hiphop: [6, 5, 3, 1, -1, -1, 1, 0, 2, 3],
+  electro: [5, 4, 1, 0, -2, 1, 0, 2, 4, 5],
 } as const;
+
+/** One gain per band; settings saved with the earlier five bands are spread over these ten. */
+export function eqGainsFor(saved: readonly number[]): number[] {
+  const source = saved.length === 5 ? saved.flatMap((g) => [g, g]) : saved;
+  return EQ_BANDS.map((_, i) => source[i] ?? 0);
+}
 
 /** Phones suspend Web Audio in the background, which would silence the music. */
 export const eqSupported = (): boolean => !isIos() && !isAndroid() && typeof AudioContext !== 'undefined';
@@ -19,14 +29,19 @@ export const eqWanted = (): boolean => eqSupported() && useSettings.getState().e
 
 let ctx: AudioContext | null = null;
 let filters: BiquadFilterNode[] = [];
+let analyser: AnalyserNode | null = null;
 const routed = new WeakSet<HTMLAudioElement>();
 
 export const isRouted = (el: HTMLAudioElement): boolean => routed.has(el);
 
 function applyGains(): void {
   const { eqEnabled, eqGains } = useSettings.getState();
-  filters.forEach((f, i) => { f.gain.value = eqEnabled ? (eqGains[i] ?? 0) : 0; });
+  const gains = eqGainsFor(eqGains);
+  filters.forEach((f, i) => { f.gain.value = eqEnabled ? gains[i]! : 0; });
 }
+
+/** What is coming out of the equalizer, for the picture of it. Null until something plays through. */
+export const eqAnalyser = (): AnalyserNode | null => analyser;
 useSettings.subscribe((s, prev) => {
   if (s.eqGains !== prev.eqGains || s.eqEnabled !== prev.eqEnabled) applyGains();
 });
@@ -36,10 +51,14 @@ function chain(context: AudioContext): BiquadFilterNode[] {
     const node = context.createBiquadFilter();
     node.type = i === 0 ? 'lowshelf' : i === EQ_BANDS.length - 1 ? 'highshelf' : 'peaking';
     node.frequency.value = frequency;
-    node.Q.value = 1;
+    node.Q.value = 1.2;
     return node;
   });
-  nodes.forEach((node, i) => node.connect(nodes[i + 1] ?? context.destination));
+  analyser = context.createAnalyser();
+  analyser.fftSize = 4096;
+  analyser.smoothingTimeConstant = 0.75;
+  analyser.connect(context.destination);
+  nodes.forEach((node, i) => node.connect(nodes[i + 1] ?? analyser!));
   return nodes;
 }
 
