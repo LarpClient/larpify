@@ -22,6 +22,7 @@ import {
   Trash2,
   Palette,
   Wand2,
+  Bookmark,
 } from 'lucide-react';
 import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
@@ -49,9 +50,10 @@ import {
   type CustomColorsConfig,
 } from '@/theme/customColors';
 import { cn } from '@/lib/utils';
+import { SavedLooks } from './SavedLooks';
 
 type NumericKey = keyof typeof GUI_LIMITS;
-type EditorTab = 'hud' | 'layout' | 'style' | 'colors';
+type EditorTab = 'hud' | 'layout' | 'style' | 'colors' | 'mine';
 
 function SliderRow({
   label,
@@ -199,6 +201,7 @@ export function GuiEditorDrawer() {
     { id: 'layout', label: t('gui.tab.layout'), icon: LayoutGrid },
     { id: 'style', label: t('gui.tab.style'), icon: Sparkles },
     { id: 'colors', label: t('gui.tab.colors'), icon: Palette },
+    { id: 'mine', label: t('gui.tab.mine'), icon: Bookmark },
   ];
 
   return (
@@ -258,14 +261,14 @@ export function GuiEditorDrawer() {
       </div>
 
       {/* Tabs */}
-      <div className="grid grid-cols-4 gap-1 border-b border-[var(--border)] p-2">
+      <div className="grid grid-cols-5 gap-1 border-b border-[var(--border)] p-2">
         {tabs.map((tb) => (
           <button
             key={tb.id}
             type="button"
             data-active={tab === tb.id}
             onClick={() => setTab(tb.id)}
-            className="chip flex items-center justify-center gap-1.5 !rounded-xl !px-2 !py-1.5 text-xs"
+            className="chip flex flex-col items-center justify-center gap-1 !rounded-xl !px-1 !py-1.5 text-[11px]"
           >
             <tb.icon className="h-3.5 w-3.5" />
             <span className="truncate">{tb.label}</span>
@@ -275,6 +278,7 @@ export function GuiEditorDrawer() {
 
       {/* Scrollable tab body */}
       <div className="scroll-area space-y-4 p-4">
+        {tab === 'mine' && <SavedLooks />}
         {tab === 'hud' && (
           <>
             {/* Player bar position & dock mode */}
@@ -383,6 +387,7 @@ export function GuiEditorDrawer() {
                     ['showPlayerVolume', 'gui.showPlayerVolume'],
                     ['showPlayerMini', 'gui.showPlayerMini'],
                     ['showPlayerFullscreen', 'gui.showPlayerFullscreen'],
+                    ['showPlayerDj', 'gui.showPlayerDj'],
                   ] as const
                 ).map(([key, labelKey]) => (
                   <div key={key} className="flex items-center justify-between text-xs">

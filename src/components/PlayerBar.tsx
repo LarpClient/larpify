@@ -55,6 +55,7 @@ function PlayerBarInner() {
   const showPlayerVolume = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerVolume !== false);
   const showPlayerMini = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerMini !== false);
   const showPlayerFullscreen = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerFullscreen !== false);
+  const showPlayerDj = useSettings((s) => !s.guiLayout?.customized || s.guiLayout.showPlayerDj !== false);
   const showSourceBadges = useSettings((s) => s.showSourceBadges !== false);
   const [popover, setPopover] = useState<'speed' | 'sleep' | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -236,19 +237,22 @@ function PlayerBarInner() {
             </button>
           </>
         )}
-        <button
-          type="button"
-          aria-label={djActive ? t('dj.other') : t('dj.start')}
-          title={djActive ? t('dj.other') : t('dj.start')}
-          aria-pressed={djActive}
-          onClick={djActive ? djOtherPicks : startDj}
-          className={cn(
-            'ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all hover:scale-105',
-            djActive ? 'shadow-[0_0_14px_rgba(37,99,235,0.7)]' : 'text-[var(--fg-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]',
-          )}
-        >
-          <DjIcon active={djActive} className="h-8 w-8" />
-        </button>
+        {/* A hidden DJ still shows while running, so it can be stopped. */}
+        {(showPlayerDj || djActive) && (
+          <button
+            type="button"
+            aria-label={djActive ? t('dj.other') : t('dj.start')}
+            title={djActive ? t('dj.other') : t('dj.start')}
+            aria-pressed={djActive}
+            onClick={djActive ? djOtherPicks : startDj}
+            className={cn(
+              'ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all hover:scale-105',
+              djActive ? 'shadow-[0_0_14px_rgba(37,99,235,0.7)]' : 'text-[var(--fg-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]',
+            )}
+          >
+            <DjIcon active={djActive} className="h-8 w-8" />
+          </button>
+        )}
         {djActive && (
           <button type="button" aria-label={t('dj.stop')} title={t('dj.stop')} onClick={stopDj} className="btn-ghost shrink-0 p-1">
             <X className="h-3.5 w-3.5" />

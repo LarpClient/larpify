@@ -34,6 +34,7 @@ export interface GuiLayoutConfig {
   showPlayerVolume: boolean;
   showPlayerMini: boolean;
   showPlayerFullscreen: boolean;
+  showPlayerDj: boolean;
   /** Legacy combined toggle kept for backwards compatibility. */
   showPlayerExtras?: boolean;
   /** Global UI scale in % (85–115). */
@@ -88,6 +89,7 @@ export const DEFAULT_GUI_LAYOUT: GuiLayoutConfig = {
   showPlayerVolume: true,
   showPlayerMini: true,
   showPlayerFullscreen: true,
+  showPlayerDj: true,
   uiScale: 100,
   sidebarWidth: 260,
   rightPanelWidth: 380,
@@ -215,6 +217,7 @@ export function sanitizeGuiLayout(input?: Partial<GuiLayoutConfig> | null): GuiL
     showPlayerVolume: input.showPlayerVolume !== false,
     showPlayerMini: input.showPlayerMini !== false,
     showPlayerFullscreen: input.showPlayerFullscreen !== false,
+    showPlayerDj: input.showPlayerDj !== false,
     uiScale: clamp(input.uiScale, GUI_LIMITS.uiScale.min, GUI_LIMITS.uiScale.max, DEFAULT_GUI_LAYOUT.uiScale),
     sidebarWidth: clamp(input.sidebarWidth, GUI_LIMITS.sidebarWidth.min, GUI_LIMITS.sidebarWidth.max, DEFAULT_GUI_LAYOUT.sidebarWidth),
     rightPanelWidth: clamp(input.rightPanelWidth, GUI_LIMITS.rightPanelWidth.min, GUI_LIMITS.rightPanelWidth.max, DEFAULT_GUI_LAYOUT.rightPanelWidth),
