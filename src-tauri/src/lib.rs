@@ -1101,7 +1101,7 @@ pub fn run() {
             .js_init_script_on_all_frames(include_str!("yt_eq.js"))
             .build(),
     );
-    #[cfg(any(target_os = "ios", target_os = "linux"))]
+    #[cfg(any(target_os = "ios", target_os = "linux", windows))]
     let builder = builder.plugin(tauri_plugin_opener::init());
     let builder = builder
         .invoke_handler(tauri::generate_handler![

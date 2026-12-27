@@ -38,6 +38,8 @@ export interface SettingsState {
   /** Show compact synced lyrics card inside the right-hand Now Playing panel */
   nowPlayingLyrics: boolean;
   reduceMotion: boolean;
+  /** Fewer effects and frames, for weaker computers and phones. */
+  liteMode: boolean;
   closeToTray: boolean;
   skipSplash: boolean;
   dockVideoInSidebar: boolean;
@@ -121,6 +123,7 @@ export const useSettings = create<SettingsState>()(
       artworkGradient: true,
       nowPlayingLyrics: true,
       reduceMotion: false,
+      liteMode: false,
       closeToTray: true,
       skipSplash: false,
       dockVideoInSidebar: true,

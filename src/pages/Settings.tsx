@@ -436,6 +436,7 @@ export default function SettingsPage() {
               <Toggle checked={s.spotifyMobileStyle} onChange={(v) => s.set({ spotifyMobileStyle: v })} label={t('settings.spotifyStyle')} />
             </Row>
           )}
+          <Row label={t('settings.liteMode')} hint={t('settings.liteModeHint')}><Toggle checked={s.liteMode} onChange={(v) => s.set({ liteMode: v })} label={t('settings.liteMode')} /></Row>
           <Row label={t('settings.reduceMotion')}><Toggle checked={s.reduceMotion} onChange={(v) => s.set({ reduceMotion: v })} label={t('settings.reduceMotion')} /></Row>
           <Row label={t('settings.skipSplash')} hint={t('settings.skipSplashHint')}><Toggle checked={s.skipSplash} onChange={(v) => s.set({ skipSplash: v })} label={t('settings.skipSplash')} /></Row>
           <Row label={t('settings.dockVideo')} hint={t('settings.dockVideoHint')}><Toggle checked={s.dockVideoInSidebar} onChange={(v) => s.set({ dockVideoInSidebar: v })} label={t('settings.dockVideo')} /></Row>

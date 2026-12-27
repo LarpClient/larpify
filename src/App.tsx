@@ -186,6 +186,10 @@ export default function App() {
   useSpotifyMobileFlag();
   const [splash, setSplash] = useState(() => !useSettings.getState().skipSplash);
   const reduceMotion = useSettings((s) => s.reduceMotion);
+  const lite = useSettings((s) => s.liteMode);
+  useEffect(() => {
+    document.documentElement.classList.toggle('lite', lite);
+  }, [lite]);
   const hasTrack = usePlayer((s) => s.index >= 0);
   const starfield = useSettings((s) => getTheme(s.colorTheme).starfield);
   const uiStyle = useSettings((s) => s.uiStyle);
@@ -264,8 +268,8 @@ export default function App() {
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
       {dynamicTheme && <DynamicAccent />}
-      {!trayHidden && (artBackdrop || hasCustomBackdrop) && <ArtBackdrop />}
-      {!trayHidden && starfield && <Starfield />}
+      {!trayHidden && !lite && (artBackdrop || hasCustomBackdrop) && <ArtBackdrop />}
+      {!trayHidden && !lite && starfield && <Starfield />}
       {!trayHidden && uiStyle === 'nowy' && <Suspense fallback={null}><NewBackdrop /></Suspense>}
       <Router>
         {!trayHidden && uiStyle === 'fala' && <Suspense fallback={null}><WaveBackdrop /></Suspense>}

@@ -12,6 +12,7 @@ export interface ScTrackDto {
   durationSec?: number | null;
   permalinkUrl?: string | null;
   snipped: boolean;
+  downloadable?: boolean;
 }
 
 export interface ScResolveResultDto {
@@ -59,6 +60,7 @@ export function mapSoundCloudTrack(dto: ScTrackDto): Track {
       kind: 'soundcloud',
       trackId: dto.id,
       permalinkUrl: dto.permalinkUrl ?? undefined,
+      downloadable: dto.downloadable || undefined,
     },
   };
 }

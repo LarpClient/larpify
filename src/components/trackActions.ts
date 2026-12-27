@@ -1,4 +1,4 @@
-import { Heart, HeartOff, ListPlus, ListEnd, ListStart, Radio, Disc3, UserRound, Link2, Trash2, Ban } from 'lucide-react';
+import { Heart, HeartOff, ListPlus, ListEnd, ListStart, Radio, Disc3, UserRound, Link2, Trash2, Ban, Download } from 'lucide-react';
 import type { Track } from '@/core/types';
 import type { MenuItem } from './Menu';
 import { usePlayer } from '@/player/store';
@@ -8,6 +8,7 @@ import { useJam } from '@/stores/jam';
 import { blockArtist, blockTrack } from '@/lib/blocklist';
 import { translate, type MessageKey } from '@/i18n';
 import { useSettings } from '@/stores/settings';
+import { openInBrowser } from '@/lib/native';
 
 type Nav = (to: string) => void;
 
@@ -69,6 +70,14 @@ export function trackMenuItems(track: Track, navigate: Nav, extra?: { onRemove?:
     label: t('common.copyLink'), icon: Link2,
     onClick: () => void navigator.clipboard?.writeText(shareUrl).then(() => ui.toast(t('common.copied'))),
   });
+  // SoundCloud hands the file only to a signed-in visitor of the track's page.
+  if (track.source.kind === 'soundcloud' && track.source.downloadable) {
+    items.push({
+      label: t('soundcloud.download'),
+      icon: Download,
+      onClick: () => void openInBrowser(shareUrl).then(() => ui.toast(t('soundcloud.downloadHint')), () => ui.toast(shareUrl)),
+    });
+  }
   /** Leaves the song at once if it is the one playing. */
   const block = (run: () => void, what: string) => {
     run();

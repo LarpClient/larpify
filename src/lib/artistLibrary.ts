@@ -30,16 +30,6 @@ function refMatchesArtist(ref: ArtistRef, ids: Set<string>, targetName: string):
   return false;
 }
 
-/** Returns true when any ArtistRef in `artists` matches the given artist (by ID or normalized name). */
-export function matchesArtistRefs(artists: ArtistRef[], matcher: ArtistMatcher): boolean {
-  const ids = new Set<string>();
-  if (matcher.routeId) ids.add(matcher.routeId);
-  if (matcher.resolvedId) ids.add(matcher.resolvedId);
-  const targetName = matcher.name ? normalizeArtistName(matcher.name) : '';
-  if (!ids.size && !targetName) return false;
-  return artists.some((a) => refMatchesArtist(a, ids, targetName));
-}
-
 /** Filters tracks belonging to an artist (works across YouTube Music, Spotify, and local files). */
 export function filterArtistTracks(tracks: Track[], matcher: ArtistMatcher): Track[] {
   const ids = new Set<string>();

@@ -42,6 +42,7 @@ export function FullscreenPlayer() {
 
 function ClassicPlayer() {
   const t = useT();
+  const lite = useSettings((s) => s.liteMode);
   const open = useUi((s) => s.fullscreen);
   const setOpen = useUi((s) => s.setFullscreen);
   const track = usePlayer((s) => s.queue[s.index]);
@@ -102,7 +103,7 @@ function ClassicPlayer() {
           {/* Ambient background (pure CSS gradients — avoids GPU-heavy full-screen blur-3xl bitmap) */}
           <div className="pointer-events-none absolute inset-0 transition-colors duration-1000" style={{ background: `radial-gradient(120% 80% at 20% 10%, ${color}dd, transparent 60%), radial-gradient(90% 70% at 90% 90%, ${color}77, transparent 70%)` }} />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-black/75" />
-          <Visualizer mode="wave" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 w-full opacity-40" />
+          {!lite && <Visualizer mode="wave" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 w-full opacity-40" />}
 
           <header className="relative z-10 flex items-center justify-between p-4 text-white">
             <button onClick={() => setOpen(false)} className="rounded-full p-2 hover:bg-white/10" aria-label={t('common.close')}><ChevronDown className="h-6 w-6" /></button>

@@ -24,6 +24,8 @@ pub struct ScTrackDto {
     pub duration_sec: Option<u64>,
     pub permalink_url: Option<String>,
     pub snipped: bool,
+    /// The uploader allows downloading the file from the track's page.
+    pub downloadable: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -186,6 +188,11 @@ fn is_track_snipped(v: &Value) -> bool {
     false
 }
 
+fn is_downloadable(v: &Value) -> bool {
+    let flag = |name: &str| v.get(name).and_then(Value::as_bool);
+    flag("downloadable") == Some(true) && flag("has_downloads_left") != Some(false)
+}
+
 fn parse_track(v: &Value) -> Option<ScTrackDto> {
     let id = v.get("id").and_then(Value::as_u64)?;
     let title = v.get("title").and_then(Value::as_str)?.trim().to_string();
@@ -225,6 +232,7 @@ fn parse_track(v: &Value) -> Option<ScTrackDto> {
         duration_sec,
         permalink_url,
         snipped: is_track_snipped(v),
+        downloadable: is_downloadable(v),
     })
 }
 
@@ -559,6 +567,14 @@ mod tests {
     fn extracts_client_id_from_bundle() {
         let js = r#"var x=1,client_id:"ZQwbK1JR6Svs9xsJzQ0oDqiegz0A2U8d",y=2;"#;
         assert_eq!(extract_client_id(js).as_deref(), Some("ZQwbK1JR6Svs9xsJzQ0oDqiegz0A2U8d"));
+    }
+
+    #[test]
+    fn offers_a_download_only_where_the_uploader_does() {
+        assert!(is_downloadable(&json!({ "downloadable": true, "has_downloads_left": true })));
+        assert!(!is_downloadable(&json!({ "downloadable": true, "has_downloads_left": false })));
+        assert!(!is_downloadable(&json!({ "downloadable": false })));
+        assert!(!is_downloadable(&json!({})));
     }
 
     #[test]

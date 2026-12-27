@@ -131,14 +131,3 @@ export function eventToHotkeyBinding(
     mods,
   };
 }
-
-export function matchesHotkeyEvent(
-  binding: HotkeyBinding,
-  e: Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'altKey' | 'shiftKey'>,
-): boolean {
-  if (e.code !== binding.code && e.key !== binding.code) return false;
-  const wantCtrl = (binding.mods & MOD_CONTROL) !== 0;
-  const wantAlt = (binding.mods & MOD_ALT) !== 0;
-  const wantShift = (binding.mods & MOD_SHIFT) !== 0;
-  return e.ctrlKey === wantCtrl && e.altKey === wantAlt && e.shiftKey === wantShift;
-}

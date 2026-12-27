@@ -109,7 +109,8 @@ function useWater(url: string | undefined) {
       const on = playingRef.current;
       // 60 frames a second, also on screens that refresh faster; half that while paused.
       if (now < due - 2) return;
-      due = Math.max(due, now - 8) + 1000 / (on ? 60 : 30);
+      // Half the frames in lite mode.
+      due = Math.max(due, now - 8) + 1000 / ((on ? 60 : 30) / (useSettings.getState().liteMode ? 2 : 1));
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (!ready) return;

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { originalTrack } from '@/lib/originalTrack';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import type { Album, Artist, HistoryEntry, Playlist, Track } from '@/core/types';
 import { uid } from '@/lib/utils';
 import { idbStorage } from '@/lib/idbStorage';
@@ -451,7 +451,7 @@ export const useLibrary = create<LibraryState>()(
     {
       name: 'larpify.library',
       version: 1,
-      storage: createJSONStorage(() => idbStorage),
+      storage: idbStorage(),
       partialize: (s) => ({
         playlists: s.playlists,
         liked: s.liked,

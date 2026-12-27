@@ -68,12 +68,3 @@ export function syncBackgroundAudio(active: boolean): void {
     }, 5000);
   }
 }
-
-export function stopBackgroundAudio(): void {
-  if (stopTimer !== null) {
-    window.clearTimeout(stopTimer);
-    stopTimer = null;
-  }
-  activeSession = false;
-  keepAliveAudio?.pause();
-}

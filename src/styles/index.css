@@ -744,3 +744,9 @@ html[data-theme="liquid-glass"] textarea.input { border-radius: 16px; }
   0%, 100% { transform: translateY(0) rotate(-6deg); }
   50% { transform: translateY(-2px) rotate(6deg); }
 }
+
+/* Lite mode: nothing frosted, nothing that moves on its own just for looks. */
+html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html.lite .glass, html.lite .player-bar, html.lite .mini-player-card { background-color: var(--bg-elev); }
+html.lite .cozy-breathe { animation: none; }
+html.lite .lyric-line { filter: none; }

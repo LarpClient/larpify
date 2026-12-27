@@ -2,7 +2,7 @@ import type { HistoryEntry, Playlist, Track } from '@/core/types';
 import type { FollowedArtist, LikedTrack } from '@/stores/library';
 import { getSpotifyAccessToken, isSpotifySignedIn } from '@/services/spotifyAuth';
 import { YtMusicProvider } from '@/providers/ytmusic/YtMusicProvider';
-import { artistNames, normalizeText } from './utils';
+import { normalizeText } from './utils';
 
 export interface BlendArtistScore {
   name: string;
@@ -640,8 +640,4 @@ export function decodeBlendCode(raw: string): TasteProfile | null {
   } catch {
     return null;
   }
-}
-
-export function formatArtistsSummary(track: Track): string {
-  return artistNames(track.artists);
 }

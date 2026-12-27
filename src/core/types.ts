@@ -17,7 +17,7 @@ export type PlaybackSource =
   | { kind: 'youtube'; videoId: string; pinSource?: boolean }
   | { kind: 'spotify'; uri: string }
   | { kind: 'local'; path: string; format?: string }
-  | { kind: 'soundcloud'; trackId: string; permalinkUrl?: string }
+  | { kind: 'soundcloud'; trackId: string; permalinkUrl?: string; downloadable?: boolean }
   | { kind: 'bandcamp'; pageUrl: string; trackId?: string };
 
 export interface Track {

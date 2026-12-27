@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import type { Track } from '@/core/types';
 import * as Q from '@/lib/queue';
 import { isBlocked } from '@/lib/blocklist';
@@ -793,7 +793,7 @@ export const usePlayer = create<PlayerState>()(
     {
       name: 'larpify.player',
       version: 2,
-      storage: createJSONStorage(() => idbStorage),
+      storage: idbStorage(),
       partialize: (s) => {
         // Persist at most a 400-track window around `index` and skip `originalQueue`
         // so playing a 4,000+ track Liked list never serializes ~15 MB of duplicate JSON on every track change.

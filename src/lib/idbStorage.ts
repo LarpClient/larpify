@@ -1,4 +1,4 @@
-import type { StateStorage } from 'zustand/middleware';
+import type { PersistStorage, StorageValue } from 'zustand/middleware';
 
 const DB_NAME = 'larpify-db';
 const STORE_NAME = 'kv';
@@ -64,7 +64,8 @@ function idbDel(key: string): Promise<void> {
   );
 }
 
-const pendingValues = new Map<string, string>();
+// Kept as objects: turning megabytes into text happens once per write, not on every change.
+const pendingValues = new Map<string, unknown>();
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const lastWrittenSig = new Map<string, string>();
 const WRITE_DEBOUNCE_MS = 1000;
@@ -85,9 +86,10 @@ function flushKey(name: string): Promise<void> {
     clearTimeout(timer);
     pendingTimers.delete(name);
   }
-  const value = pendingValues.get(name);
-  if (value === undefined) return Promise.resolve();
+  const pending = pendingValues.get(name);
+  if (pending === undefined) return Promise.resolve();
   pendingValues.delete(name);
+  const value = JSON.stringify(pending);
   const sig = payloadSig(value);
   if (lastWrittenSig.get(name) === sig) return Promise.resolve();
   lastWrittenSig.set(name, sig);
@@ -114,31 +116,36 @@ if (typeof window !== 'undefined') {
   });
 }
 
+const read = async (name: string): Promise<string | null> => {
+  if (!hasIdb()) {
+    try { return localStorage.getItem(name); } catch { return null; }
+  }
+  try {
+    const fromIdb = await idbGet(name);
+    if (fromIdb !== null) return fromIdb;
+    // One-time migration from legacy localStorage.
+    const legacy = typeof localStorage !== 'undefined' ? localStorage.getItem(name) : null;
+    if (legacy !== null) {
+      await idbSet(name, legacy).catch(() => {});
+      try { localStorage.removeItem(name); } catch { /* ignore */ }
+      return legacy;
+    }
+    return null;
+  } catch {
+    try { return localStorage.getItem(name); } catch { return null; }
+  }
+};
+
 /**
- * Zustand StateStorage backed by IndexedDB with transparent one-time migration
- * from localStorage, coalesced debounced writes (reducing GC & multi-MB JSON churn),
- * and graceful fallback when IndexedDB is unavailable.
+ * Zustand PersistStorage backed by IndexedDB, with a one-time migration from localStorage,
+ * coalesced debounced writes, and a fallback when IndexedDB is unavailable. What is stored
+ * is the same JSON text as before.
  */
-export const idbStorage: StateStorage = {
+export const idbStorage = <S>(): PersistStorage<S> => ({
   getItem: async (name) => {
-    if (pendingValues.has(name)) return pendingValues.get(name)!;
-    if (!hasIdb()) {
-      try { return localStorage.getItem(name); } catch { return null; }
-    }
-    try {
-      const fromIdb = await idbGet(name);
-      if (fromIdb !== null) return fromIdb;
-      // One-time migration from legacy localStorage.
-      const legacy = typeof localStorage !== 'undefined' ? localStorage.getItem(name) : null;
-      if (legacy !== null) {
-        await idbSet(name, legacy).catch(() => {});
-        try { localStorage.removeItem(name); } catch { /* ignore */ }
-        return legacy;
-      }
-      return null;
-    } catch {
-      try { return localStorage.getItem(name); } catch { return null; }
-    }
+    if (pendingValues.has(name)) return pendingValues.get(name) as StorageValue<S>;
+    const text = await read(name);
+    return text === null ? null : (JSON.parse(text) as StorageValue<S>);
   },
   setItem: (name, value) => {
     pendingValues.set(name, value);
@@ -164,4 +171,4 @@ export const idbStorage: StateStorage = {
     }
     try { localStorage.removeItem(name); } catch { /* ignore */ }
   },
-};
+});

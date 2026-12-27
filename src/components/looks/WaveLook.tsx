@@ -17,7 +17,6 @@ const SHAPE: Shape = { mid: 0.8, span: 0.13, reach: 0.66 };
 
 export function WaveLook({ track, video }: { track: Track | undefined; video: boolean }) {
   const t = useT();
-  const url = artworkUrl(track?.artwork, 1200);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const pointer = useRef<Pointer>({ hover: null, held: null }).current;
   const grab = useWaveGrab(pointer, SHAPE, () => canvas.current);
@@ -25,7 +24,7 @@ export function WaveLook({ track, video }: { track: Track | undefined; video: bo
 
   return (
     <>
-      <Wash url={url} className="scale-125 opacity-45" />
+      <Wash url={artworkUrl(track?.artwork, 64)} className="scale-125 opacity-45" />
       <div className="wave-shade pointer-events-none absolute inset-0" />
       <div className="wave-glow pointer-events-none" style={{ background: `radial-gradient(75% 65% at 55% 0%, hsl(${hue} 55% 36% / .75), transparent 72%)` }} />
       <WaveCanvas shape={SHAPE} pointer={pointer} canvasRef={canvas} className={cn('wave-look-sea', 'onPointerDown' in grab && 'wave-grabbable')} {...grab} />

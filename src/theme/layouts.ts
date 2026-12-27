@@ -33,5 +33,3 @@ export const LAYOUTS: LayoutDef[] = [
     description: { pl: 'Pasek boczny po prawej i minimalistyczny, bezramkowy widok.', en: 'Right-hand sidebar with a clean, frameless minimal look.' },
   },
 ];
-
-export const getLayout = (id: string | undefined): LayoutDef => LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[0];

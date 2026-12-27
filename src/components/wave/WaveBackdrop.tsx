@@ -42,7 +42,7 @@ export function WaveBackdrop() {
       <div className="wave-glow" style={{ background: `radial-gradient(80% 60% at 55% 0%, hsl(${hue} 55% 34% / .75), transparent 70%)` }} />
       {!covered && (
         <div className="wave-bed" style={{ left }}>
-          <WaveCanvas shape={BACKDROP_SHAPE} pointer={backdropPointer} canvasRef={backdropCanvas} className="wave-sea" />
+          <WaveCanvas shape={BACKDROP_SHAPE} pointer={backdropPointer} canvasRef={backdropCanvas} className="wave-sea" aside={!home} />
           <WaveLabels />
         </div>
       )}

@@ -21,13 +21,18 @@ function ActiveWordLine({ words, offset }: { words: NonNullable<LyricLine['words
   const clockPosition = useClock((c) => c.position);
   const playing = usePlayer((s) => s.status === 'playing');
   const playbackRate = usePlayer((s) => s.playbackRate);
-  const [smoothPos, setSmoothPos] = useState(clockPosition);
+  // The number of words already sung: only a change of it redraws the line.
+  const sungAt = useCallback((position: number) => {
+    const now = position + LOOKAHEAD_SEC + offset;
+    return words.reduce((n, w, i) => (now >= w.time ? i + 1 : n), 0);
+  }, [words, offset]);
+  const [sung, setSung] = useState(() => sungAt(clockPosition));
   const anchorRef = useRef({ pos: clockPosition, at: performance.now() });
 
   useEffect(() => {
     anchorRef.current = { pos: clockPosition, at: performance.now() };
-    setSmoothPos(clockPosition);
-  }, [clockPosition]);
+    setSung(sungAt(clockPosition));
+  }, [clockPosition, sungAt]);
 
   useEffect(() => {
     if (!playing) return;
@@ -41,7 +46,7 @@ function ActiveWordLine({ words, offset }: { words: NonNullable<LyricLine['words
       if (t - last >= 33) {
         last = t;
         const dt = (performance.now() - anchorRef.current.at) / 1000;
-        setSmoothPos(anchorRef.current.pos + Math.min(dt, 0.5) * playbackRate);
+        setSung(sungAt(anchorRef.current.pos + Math.min(dt, 0.5) * playbackRate));
       }
       raf = requestAnimationFrame(tick);
     };
@@ -54,13 +59,12 @@ function ActiveWordLine({ words, offset }: { words: NonNullable<LyricLine['words
       if (raf) cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [playing, playbackRate]);
+  }, [playing, playbackRate, sungAt]);
 
-  const now = (playing ? smoothPos : clockPosition) + LOOKAHEAD_SEC + offset;
   return (
     <>
       {words.map((w, wi) => (
-        <span key={wi} className={cn('transition-colors duration-75', now >= w.time ? 'accent-text' : 'text-[var(--fg)] opacity-60')}>
+        <span key={wi} className={cn('transition-colors duration-75', wi < sung ? 'accent-text' : 'text-[var(--fg)] opacity-60')}>
           {w.text}
         </span>
       ))}
