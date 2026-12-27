@@ -16,13 +16,14 @@ import { ArtistLinks, bandcampAlbumHref } from './TrackRow';
 import { openMenuFromEvent } from './Menu';
 import { trackMenuItems } from './trackActions';
 import { cn } from '@/lib/utils';
+import { PanelVinyl } from './PanelVinyl';
 import { useDominantColor, useMediaQuery } from '@/lib/hooks';
 
 export function RightPanel() {
   const isWide = useMediaQuery('(min-width: 1024px)');
   const panel = useUi((s) => s.rightPanel);
   // The new Start pages already show what is playing, large.
-  const newUi = useSettings((s) => s.uiStyle !== 'classic');
+  const newUi = useSettings((s) => s.uiStyle === 'nowy' || s.uiStyle === 'fala');
   const home = useLocation().pathname === '/';
   if (!isWide || !panel || (newUi && home && panel === 'nowPlaying')) return null;
   return <RightPanelInner panel={panel} />;
@@ -94,7 +95,9 @@ function RightPanelInner({ panel }: { panel: Exclude<Panel, null> }) {
                   onContextMenu={(e) => openMenuFromEvent(e, trackMenuItems(track, navigate))}
                 >
                 {/* While YouTube plays, its player takes the cover's place instead of floating over the page. */}
-                {showRightVideo ? (
+                {uiStyle === 'winyl' ? (
+                  <div className="panel-vinyl-box"><PanelVinyl track={track} video={showRightVideo} /></div>
+                ) : showRightVideo ? (
                   <VideoSlot priority={2} className="aspect-video w-full shadow-2xl" />
                 ) : (
                   <Artwork src={track.artwork} size={360} className="aspect-square w-full shadow-2xl" rounded="rounded-xl" eager />

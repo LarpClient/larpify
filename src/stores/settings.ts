@@ -74,9 +74,9 @@ export interface SettingsState {
   crossfadeSec: number;
   eqEnabled: boolean;
   /** A full screen look on trial, instead of the usual one. */
-  experimentalLook: 'off' | 'scena' | 'winyl' | 'fala';
+  experimentalLook: 'off' | 'scena' | 'winyl' | 'fala' | 'tekst' | 'okladki' | 'linie';
   /** The whole interface: the usual one, or one of the designs on trial. */
-  uiStyle: 'classic' | 'nowy' | 'fala';
+  uiStyle: 'classic' | 'nowy' | 'fala' | 'winyl';
   /** Songs imported from Spotify are moved to YouTube straight away. */
   importToYouTube: boolean;
   /** Gain in dB for each equalizer band. */
@@ -129,7 +129,7 @@ export const useSettings = create<SettingsState>()(
       liteMode: false,
       closeToTray: true,
       skipSplash: false,
-      dockVideoInSidebar: true,
+      dockVideoInSidebar: false,
       sidebarCollapsed: false,
       panelWidths: {},
       spotifyMobileStyle: true,
@@ -182,13 +182,15 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'larpify.settings',
-      version: 3,
+      version: 4,
       migrate: (state, version) => {
         let old = state as SettingsState & { experimentalUi?: boolean };
         // Version 1 stored `false` for everyone, chosen or not.
         if (version < 2 && !old.soundcloudBackground) old = { ...old, soundcloudBackground: null };
         // Version 2 knew only one new interface, as an on/off switch.
         if (version < 3 && old.experimentalUi) old = { ...old, uiStyle: 'nowy' };
+        // The video under the library was in the way: it belongs where the cover is, on the right.
+        if (version < 4) old = { ...old, dockVideoInSidebar: false };
         return old;
       },
     },

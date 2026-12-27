@@ -77,3 +77,22 @@ html .look .look-progress .range:hover { background: linear-gradient(to right, #
 @media (min-width: 900px) and (min-height: 700px) {
   .vinyl-rows { display: block; }
 }
+
+/* ---- Words ---- */
+.look-lyrics .lyric-line { font-size: clamp(1.6rem, 3.4vw, 3.2rem); line-height: 1.2; margin-bottom: 1.4rem; }
+
+/* ---- Covers ---- */
+.covers-row { --s: min(46vh, 70vw, 460px); position: relative; width: 100%; height: var(--s); flex-shrink: 0; perspective: 1100px; }
+.covers-front, .covers-side { position: absolute; left: 50%; top: 0; width: var(--s); height: var(--s); transition: transform .35s, opacity .35s; }
+.covers-front { transform: translateX(-50%); z-index: 3; }
+.covers-side[data-step='-2'] { transform: translateX(calc(-50% - var(--s) * 1.02)) rotateY(32deg) scale(.55); opacity: .35; z-index: 1; }
+.covers-side[data-step='-1'] { transform: translateX(calc(-50% - var(--s) * .66)) rotateY(22deg) scale(.74); opacity: .65; z-index: 2; }
+.covers-side[data-step='1'] { transform: translateX(calc(-50% + var(--s) * .66)) rotateY(-22deg) scale(.74); opacity: .65; z-index: 2; }
+.covers-side[data-step='2'] { transform: translateX(calc(-50% + var(--s) * 1.02)) rotateY(-32deg) scale(.55); opacity: .35; z-index: 1; }
+.covers-side:hover { opacity: 1; }
+.look-switch { flex-wrap: wrap; justify-content: center; }
+.look-switch button { min-width: 0; }
+
+/* ---- The record in the right panel ("Winyl" interface). Never below 200px: YouTube may be the sleeve. ---- */
+.panel-vinyl-box { container-type: inline-size; overflow-x: clip; }
+.panel-vinyl { --s: clamp(200px, 66cqw, 420px); position: relative; width: 100%; height: var(--s); }

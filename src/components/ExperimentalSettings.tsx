@@ -38,6 +38,29 @@ function Preview({ look }: { look: Look }) {
           <path d="M0 82C20 70 34 76 52 86S84 94 104 86 136 74 160 84V100H0Z" fill="#a23fd0" />
         </>
       )}
+      {look === 'tekst' && (
+        <>
+          {[14, 30, 46, 62].map((y, i) => <rect key={y} x="14" y={y} width={[80, 110, 92, 70][i]} height="9" rx="4" fill="#fff" opacity={i === 1 ? 1 : 0.3} />)}
+          <rect y="80" width="160" height="20" fill="#000" opacity=".4" />
+          <rect x="10" y="83" width="14" height="14" rx="3" fill="#7a4aa0" />
+          <circle cx="80" cy="90" r="6" fill="#fff" />
+        </>
+      )}
+      {look === 'okladki' && (
+        <>
+          <rect x="14" y="24" width="34" height="34" rx="5" fill="#6b3f98" opacity=".5" />
+          <rect x="112" y="24" width="34" height="34" rx="5" fill="#c96a86" opacity=".5" />
+          <rect x="54" y="12" width="52" height="52" rx="7" fill="#e8808f" />
+          <path d="M56 76h48M66 88h28" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity=".6" />
+        </>
+      )}
+      {look === 'linie' && (
+        <>
+          {[0, 4, 8, 12, 16].map((d) => <path key={d} d={`M0 ${40 + d}C30 ${20 + d} 50 ${66 - d} 80 ${44 + d}S130 ${22 + d} 160 ${42 + d}`} fill="none" stroke="#b56cf0" strokeWidth="1.4" opacity={1 - d / 22} />)}
+          <rect x="62" y="16" width="36" height="36" rx="7" fill="#7a4aa0" />
+          <path d="M52 78h56M66 88h28" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity=".7" />
+        </>
+      )}
       {look === 'winyl' && (
         <>
           <circle cx="68" cy="48" r="32" fill="#0b0a10" />
@@ -80,6 +103,17 @@ function UiPreview({ style }: { style: SettingsState['uiStyle'] }) {
           <rect x="62" y="88" width="76" height="4" rx="2" fill="#fff" opacity=".6" />
         </>
       )}
+      {style === 'winyl' && (
+        <>
+          <rect x="5" y="6" width="32" height="70" rx="5" fill="#fff" opacity=".07" />
+          <rect x="41" y="6" width="62" height="70" rx="5" fill="#fff" opacity=".09" />
+          <circle cx="136" cy="34" r="20" fill="#0b0a10" stroke="#fff" strokeOpacity=".2" />
+          <circle cx="136" cy="34" r="7" fill="#e8808f" />
+          <rect x="108" y="14" width="34" height="40" rx="4" fill="#6b3f98" />
+          <rect x="112" y="62" width="40" height="5" rx="2" fill="#fff" opacity=".5" />
+          <rect x="5" y="81" width="150" height="14" rx="3" fill="#fff" opacity=".1" />
+        </>
+      )}
       {style === 'classic' && (
         <>
           <rect x="5" y="6" width="32" height="70" rx="5" fill="#fff" opacity=".07" />
@@ -96,6 +130,7 @@ function UiPreview({ style }: { style: SettingsState['uiStyle'] }) {
 
 const STYLES = [
   ['classic', 'exp.off', 'exp.offHint'],
+  ['winyl', 'exp.uiWinyl', 'exp.uiWinylHint'],
   ['nowy', 'exp.uiNew', 'exp.uiNewHint'],
   ['fala', 'exp.uiWave', 'exp.uiWaveHint'],
 ] as const;
@@ -108,7 +143,7 @@ function InterfaceChoice() {
     <section className="card px-5 py-4">
       <h2 className="font-display text-lg font-bold">{t('exp.ui')}</h2>
       <p className="mt-1 text-sm text-[var(--fg-muted)]">{t('exp.uiNote')}</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t('exp.ui')}>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="radiogroup" aria-label={t('exp.ui')}>
         {STYLES.map(([id, name, hint]) => (
           <button
             key={id}
@@ -140,7 +175,7 @@ export function ExperimentalSettings() {
       <h2 className="font-display text-lg font-bold">{t('exp.title')}</h2>
       <p className="mt-1 text-sm text-[var(--fg-muted)]">{t('exp.note')}</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="radiogroup" aria-label={t('exp.title')}>
-        {(['off', 'scena', 'winyl', 'fala'] as const).map((id) => (
+        {(['off', 'scena', 'winyl', 'fala', 'tekst', 'okladki', 'linie'] as const).map((id) => (
           <button
             key={id}
             type="button"
