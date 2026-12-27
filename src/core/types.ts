@@ -14,7 +14,7 @@ export interface AlbumRef {
 
 /** How a track is actually played. */
 export type PlaybackSource =
-  | { kind: 'youtube'; videoId: string; pinSource?: boolean }
+  | { kind: 'youtube'; videoId: string; pinSource?: boolean; /** Phone only: play in YouTube's own player. */ embed?: boolean }
   | { kind: 'spotify'; uri: string }
   | { kind: 'local'; path: string; format?: string }
   | { kind: 'soundcloud'; trackId: string; permalinkUrl?: string; downloadable?: boolean }

@@ -1,3 +1,4 @@
+import { isPlayStore } from '@/lib/platform';
 /** Recognises YouTube / YouTube Music and Spotify links pasted into Larpify. */
 export type YtLink =
   | { kind: 'video'; videoId: string; playlistId?: string }
@@ -51,6 +52,7 @@ export function parseYouTubeLink(input: string): YtLink | null {
 }
 
 export function parseSpotifyLink(input: string): SpotifyLink | null {
+  if (isPlayStore) return null;
   const raw = input.trim();
   if (!raw || /\s/.test(raw)) return null;
 

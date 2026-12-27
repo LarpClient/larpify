@@ -197,6 +197,7 @@ export const pl: Record<MessageKey, string> = {
   'lyrics.source': 'Tekst: {source}',
   'player.nothing': 'Nic nie gra',
   'player.embedBlocked': 'Właściciel zablokował odtwarzanie poza YouTube — szukam innej wersji…',
+  'player.ytEmbed': 'Ta piosenka gra w odtwarzaczu YouTube. Po zgaszeniu ekranu może się zatrzymać.',
   'player.skipped': 'Niedostępny tutaj, pominięto: {title}',
   'player.video': 'Wideo',
   'player.visualizer': 'Wizualizacja',

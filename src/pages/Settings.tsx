@@ -22,7 +22,7 @@ import { ThemePicker } from '@/theme/ThemePicker';
 import { LayoutPicker } from '@/theme/LayoutPicker';
 import { getTheme } from '@/theme/themes';
 import { soundCloudOnly } from '@/player/soundcloudOnly';
-import { env, isDesktop, isLinux, isMobileApp, isTauri } from '@/lib/platform';
+import { env, isDesktop, isLinux, isMobileApp, isTauri, isPlayStore } from '@/lib/platform';
 import {
   DEFAULT_GLOBAL_HOTKEYS,
   eventToHotkeyBinding,
@@ -431,7 +431,7 @@ export default function SettingsPage() {
           <Row label={t('settings.sourceBadges')} hint={t('settings.sourceBadgesHint')}><Toggle checked={s.showSourceBadges !== false} onChange={(v) => s.set({ showSourceBadges: v })} label={t('settings.sourceBadges')} /></Row>
           <Row label={t('settings.nowPlayingLyrics')} hint={t('settings.nowPlayingLyricsHint')}><Toggle checked={s.nowPlayingLyrics} onChange={(v) => s.set({ nowPlayingLyrics: v })} label={t('settings.nowPlayingLyrics')} /></Row>
           <Row label={t('settings.visualizer')}><Toggle checked={s.visualizer} onChange={(v) => s.set({ visualizer: v })} label={t('settings.visualizer')} /></Row>
-          {isMobileApp() && (
+          {isMobileApp() && !isPlayStore && (
             <Row label={t('settings.spotifyStyle')} hint={t('settings.spotifyStyleHint')}>
               <Toggle checked={s.spotifyMobileStyle} onChange={(v) => s.set({ spotifyMobileStyle: v })} label={t('settings.spotifyStyle')} />
             </Row>
@@ -724,7 +724,7 @@ export default function SettingsPage() {
         <section className="card space-y-3 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-lg font-bold">{t('settings.about')}</h2>
-            <UpdateCheckButton />
+            {!isPlayStore && <UpdateCheckButton />}
           </div>
           <Logo size={36} />
           <p className="text-sm text-[var(--fg-muted)]">Larpify {APP_VERSION} — {t('app.tagline')}</p>

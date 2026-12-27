@@ -26,3 +26,6 @@ export const env = {
   spotifyClientId: import.meta.env.VITE_SPOTIFY_CLIENT_ID as string | undefined,
   ytProxyUrl: (import.meta.env.VITE_YT_PROXY_URL as string | undefined) || '/api/yt',
 };
+
+/** The Google Play variant: no Spotify and no self-update (see scripts/build-play.sh). */
+export const isPlayStore = import.meta.env.VITE_STORE === 'play';

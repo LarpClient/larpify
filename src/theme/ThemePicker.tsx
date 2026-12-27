@@ -1,10 +1,13 @@
+import { isPlayStore } from '@/lib/platform';
 import { useState } from 'react';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
-import { THEMES, type ThemeDef } from './themes';
+import { THEMES as ALL_THEMES, type ThemeDef } from './themes';
 import { useSettings } from '@/stores/settings';
 import { cn } from '@/lib/utils';
 
 const FEATURED_THEME_IDS = ['lucid', 'larpify', 'spotify-dark'] as const;
+// A theme named after another service stays out of the store build.
+const THEMES = ALL_THEMES.filter((th) => !(isPlayStore && th.id === 'spotify-dark'));
 
 /** Grid of theme cards, collapsed by default to a compact preview row with an expand toggle. */
 export function ThemePicker() {

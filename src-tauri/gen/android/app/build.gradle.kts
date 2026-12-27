@@ -23,6 +23,10 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
+    // Google Play build (scripts/build-play.sh): an extra manifest takes out what the store forbids.
+    if (System.getenv("LARPIFY_STORE") == "play") {
+        sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
+    }
     compileSdk = 37
     namespace = "app.larpify.desktop"
     defaultConfig {

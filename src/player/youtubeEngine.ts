@@ -68,8 +68,20 @@ export class YouTubeEngine implements PlaybackEngine {
   private bgTimers: number[] = [];
   private visHandler: (() => void) | null = null;
 
+  /** The box the official player sits in on a phone, when the direct sound was refused. */
+  private box: HTMLDivElement | null = null;
+
+  constructor(readonly embed = false) {}
+
   /** Idempotent: React StrictMode may call this twice. */
   mount(container: HTMLElement, events: EngineEvents): Promise<void> {
+    if (this.embed && !this.box) {
+      // YouTube's player has to stay on screen, so it gets a place of its own above the mini player.
+      this.box = document.createElement('div');
+      this.box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 150px);height:210px;z-index:60;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 12px 40px rgb(0 0 0 / .6)';
+      document.body.appendChild(this.box);
+    }
+    if (this.box) container = this.box;
     this.container = container;
     this.events = events;
     if (!this.mountPromise) this.mountPromise = this.doMount(container, events);
@@ -95,6 +107,8 @@ export class YouTubeEngine implements PlaybackEngine {
     try { this.player?.destroy?.(); } catch { /* ignore */ }
     if (this.container && !this.audioMode) this.container.innerHTML = '';
     this.player = null;
+    this.box?.remove();
+    this.box = null;
     this.audioMode = false;
     this.ready = false;
     this.mountPromise = null;
@@ -135,7 +149,7 @@ export class YouTubeEngine implements PlaybackEngine {
     const generation = this.generation;
     const stale = () => generation !== this.generation;
 
-    if (isMobileApp()) {
+    if (isMobileApp() && !this.embed) {
       this.audioMode = true;
       const audio = new Audio();
       audio.preload = 'metadata';

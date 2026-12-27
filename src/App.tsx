@@ -29,7 +29,7 @@ import { startSpotifyAutoSync } from '@/services/spotifyPlaylistSync';
 import { currentProvider } from '@/services/provider';
 import { useOnline } from '@/lib/hooks';
 import { pruneAllCaches } from '@/lib/cache';
-import { isDesktop, isIos, isTauri } from '@/lib/platform';
+import { isDesktop, isIos, isTauri, isPlayStore } from '@/lib/platform';
 import { repairIosPaths } from '@/lib/iosPaths';
 import { startDeviceSync } from '@/services/deviceSync';
 import { useT } from '@/i18n';
@@ -304,7 +304,7 @@ export default function App() {
             <MiniPlayerWindow />
             <MobileMenu />
             <CreateSheet />
-            <UpdateDialog />
+            {!isPlayStore && <UpdateDialog />}
             <PlaylistPicker />
             {!isDesktop() && (
               <div className="fixed right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-40">

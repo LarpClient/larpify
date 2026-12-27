@@ -195,6 +195,7 @@ export const en = {
   'lyrics.source': 'Lyrics: {source}',
   'player.nothing': 'Nothing playing',
   'player.embedBlocked': 'The owner blocked playback outside YouTube — trying another version…',
+  'player.ytEmbed': "This song plays in YouTube's player. It may stop with the screen off.",
   'player.skipped': 'Unavailable here, skipped: {title}',
   'player.video': 'Video',
   'player.visualizer': 'Visualizer',

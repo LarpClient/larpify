@@ -3,7 +3,7 @@ import type { MusicProvider } from './types';
 import { YtMusicProvider } from './ytmusic/YtMusicProvider';
 import { YouTubeDataProvider } from './youtubeData/YouTubeDataProvider';
 import { SpotifyProvider } from './spotify/SpotifyProvider';
-import { env } from '@/lib/platform';
+import { env, isPlayStore } from '@/lib/platform';
 
 /**
  * Central provider registry. To add another catalog (e.g. Jamendo, Audius,
@@ -24,7 +24,7 @@ export function getProvider(cfg: ProviderConfig): MusicProvider {
   let p = instances.get(key);
   if (!p) {
     p =
-      cfg.id === 'spotify'
+      cfg.id === 'spotify' && !isPlayStore
         ? new SpotifyProvider()
         : cfg.id === 'youtube-data'
           ? new YouTubeDataProvider(cfg.youtubeApiKey || env.youtubeApiKey || '', cfg.region)
@@ -34,8 +34,10 @@ export function getProvider(cfg: ProviderConfig): MusicProvider {
   return p;
 }
 
-export const PROVIDERS: Array<{ id: ProviderId; name: string; official: boolean; needsKey: boolean }> = [
+const ALL_PROVIDERS: Array<{ id: ProviderId; name: string; official: boolean; needsKey: boolean }> = [
   { id: 'ytmusic', name: 'YouTube Music (YouTube.js)', official: false, needsKey: false },
   { id: 'youtube-data', name: 'YouTube Data API v3', official: true, needsKey: true },
   { id: 'spotify', name: 'Spotify (Web Playback SDK · Beta)', official: true, needsKey: true },
 ];
+
+export const PROVIDERS = ALL_PROVIDERS.filter((p) => !(isPlayStore && p.id === 'spotify'));

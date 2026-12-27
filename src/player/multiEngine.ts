@@ -13,7 +13,7 @@ import { BandcampEngine } from './bandcampEngine';
 type EngineKind = 'youtube' | 'spotify' | 'local' | 'soundcloud' | 'bandcamp';
 
 /** Which engine was last asked to load a track (null until the first load). Drives YouTube iframe visibility. */
-export const useLoadedEngine = create<{ kind: EngineKind | null }>()(() => ({ kind: null }));
+export const useLoadedEngine = create<{ kind: EngineKind | null; embed?: boolean }>()(() => ({ kind: null }));
 
 /**
  * Multi-engine dispatcher: routes each track to YouTubeEngine, SpotifyEngine,
@@ -80,6 +80,14 @@ export class MultiEngine implements PlaybackEngine {
 
   load(source: PlaybackSource, opts: { autoplay: boolean; startSec?: number }): void {
     const nextKind = source.kind;
+    // A phone swaps between the plain sound and YouTube's own player.
+    const embed = source.kind === 'youtube' && !!source.embed;
+    if (source.kind === 'youtube' && embed !== this.yt.embed) {
+      this.yt.destroy();
+      this.yt = new YouTubeEngine(embed);
+      this.ytMounted = false;
+    }
+    if (!!useLoadedEngine.getState().embed !== embed) useLoadedEngine.setState({ embed });
     if (useLoadedEngine.getState().kind !== nextKind) useLoadedEngine.setState({ kind: nextKind });
     if (this.active !== nextKind) {
       this.currentEngine().pause();

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { isAndroid, isIos, isLinux } from '@/lib/platform';
+import { isAndroid, isIos, isLinux, isPlayStore } from '@/lib/platform';
 import pkg from '../../package.json';
 import { useNotifications } from '@/stores/notifications';
 import { useSettings } from '@/stores/settings';
@@ -113,7 +113,8 @@ export const useUpdater = create<UpdaterState>()((set, get) => ({
   upToDate: false,
 
   checkForUpdates: async (manual = false) => {
-    if (get().checking) return get().update;
+    // Google Play updates the app itself.
+    if (isPlayStore || get().checking) return get().update;
     set({ checking: true, error: null, upToDate: false });
     try {
       const info = await fetchLatestRelease();

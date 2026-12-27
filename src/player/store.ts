@@ -16,7 +16,7 @@ import { findOnYouTube } from './youtubeMatch';
 import { originalTrack } from '@/lib/originalTrack';
 import { rememberNoSpotifyPremium, soundCloudOnly } from './soundcloudOnly';
 import { syncBackgroundAudio } from './backgroundAudio';
-import { isIos, isLinux, isMobileApp } from '@/lib/platform';
+import { isAndroid, isIos, isLinux, isMobileApp, isPlayStore } from '@/lib/platform';
 import { eqInYouTube } from '@/lib/youtubeEq';
 import { eqWanted, stopFades } from '@/lib/audioFx';
 import { createCrossfader } from './crossfade';
@@ -201,7 +201,7 @@ const eqNeedsSoundCloud = () => isLinux() && eqWanted();
 
 /** Whether the Spotify app's own player would take this song. */
 const spotifyPlaysIt = (track: Track) =>
-  track.source.kind === 'spotify' && !!track.source.uri && isSpotifySignedIn() && useSettings.getState().provider === 'spotify';
+  !isPlayStore && track.source.kind === 'spotify' && !!track.source.uri && isSpotifySignedIn() && useSettings.getState().provider === 'spotify';
 
 /** A Spotify song the equalizer moves to YouTube, because Spotify's sound cannot be touched. */
 const eqMovesToYouTube = (track: Track) => track.source.kind === 'spotify' && eqInYouTube();
@@ -752,6 +752,14 @@ export const usePlayer = create<PlayerState>()(
                 }
               } catch { /* fall through to YouTube alternatives */ }
             }
+            // Android: YouTube refuses the plain sound of some songs; its own player still plays them.
+            if (isAndroid() && !useLoadedEngine.getState().embed) {
+              const source = { ...t.source, embed: true };
+              engine.load(source, { autoplay: true, startSec: useClock.getState().position });
+              engine.setVolume(toEngineVolume(get().volume, source.kind, useSettings.getState().volumeNormalization));
+              toast(translate(lang, 'player.ytEmbed'), 'info');
+              return;
+            }
             await tryAlternative(t);
           }
 
@@ -784,7 +792,9 @@ export const usePlayer = create<PlayerState>()(
                 }
               } catch { /* fall through to skip */ }
             }
-            toast(translate(lang, 'player.skipped', { title: t.title }), 'error');
+            // Phones show what refused, so a screenshot is enough to find the cause.
+            const why = isMobileApp() ? ` [${code}${useLoadedEngine.getState().embed ? ', yt-player' : ''}]` : '';
+            toast(translate(lang, 'player.skipped', { title: t.title }) + why, 'error');
             scheduleSkip(t.id);
           }
         },
