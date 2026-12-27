@@ -81,7 +81,7 @@ function PlayerBarInner() {
   const sleepRemainingMin = sleepTimer.mode === 'time' ? Math.max(1, Math.ceil((sleepTimer.endsAt - sleepNow) / 60_000)) : null;
 
   return (
-    <footer className="player-bar hidden h-[84px] shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] items-center gap-4 px-3 md:grid" aria-label="Player">
+    <footer className="player-bar hidden h-[84px] shrink-0 grid-cols-[minmax(160px,1fr)_minmax(0,1.6fr)_minmax(max-content,1fr)] items-center gap-4 px-3 md:grid" aria-label="Player">
       <div
         className="player-sec-track flex min-w-0 items-center gap-3"
         onContextMenu={(e) => { if (track) openMenuFromEvent(e, trackMenuItems(track, navigate)); }}
@@ -258,7 +258,7 @@ function PlayerBarInner() {
             <X className="h-3.5 w-3.5" />
           </button>
         )}
-        {showPlayerVolume && <VolumeControl className="ml-1 hidden md:flex [&_.range]:w-16 lg:[&_.range]:w-24" />}
+        {showPlayerVolume && <VolumeControl className="player-volume ml-1 hidden shrink-0 md:flex" />}
         {isDesktop() && showPlayerMini && (
           <button aria-label={t('player.miniMode')} title={t('player.miniMode')} onClick={() => setMiniMode(true)} className="btn-ghost p-2">
             <PictureInPicture2 className="h-4 w-4" />

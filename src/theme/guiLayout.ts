@@ -313,7 +313,8 @@ export function applyGuiLayout(raw?: Partial<GuiLayoutConfig> | null, root?: HTM
   }
 
   const cols = cfg.playerSectionOrder
-    .map((sec) => (sec === 'controls' ? 'minmax(0,2fr)' : 'minmax(0,1fr)'))
+    // The tools column never gets narrower than its buttons, or the volume slider is squeezed away.
+    .map((sec) => (sec === 'controls' ? 'minmax(0,1.6fr)' : sec === 'tools' ? 'minmax(max-content,1fr)' : 'minmax(160px,1fr)'))
     .join(' ');
 
   el.style.setProperty('--gui-sidebar-w', `${cfg.sidebarWidth}px`);
