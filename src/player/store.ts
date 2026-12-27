@@ -736,8 +736,18 @@ export const usePlayer = create<PlayerState>()(
             if (t.source.kind !== 'youtube') return;
             const generation = loadGeneration;
             const tried = triedSources.get(t.id) ?? new Set([t.source.videoId]);
-            // On mobile, if a YouTube track is age-restricted or unplayable, try SoundCloud first
-            // (native background <audio>, no YouTube age-gate), then fall back to alternative YT uploads.
+            const inPlayer = !!useLoadedEngine.getState().embed;
+            const ownPlayer = () => {
+              if (t.source.kind !== 'youtube') return;
+              const source = { ...t.source, embed: true };
+              engine.load(source, { autoplay: true, startSec: useClock.getState().position });
+              engine.setVolume(toEngineVolume(get().volume, source.kind, useSettings.getState().volumeNormalization));
+              toast(translate(lang, 'player.ytEmbed'), 'info');
+            };
+            // Android: when the plain sound is refused, YouTube's own player still has the very
+            // same song. It needs the screen, so with the screen off SoundCloud goes first.
+            if (isAndroid() && !inPlayer && !document.hidden) return ownPlayer();
+            // On mobile, try SoundCloud (plays in the background), then other YouTube uploads.
             if (isMobileApp() && !tried.has('__sc__')) {
               tried.add('__sc__');
               setBounded(triedSources, t.id, tried, 100);
@@ -745,21 +755,15 @@ export const usePlayer = create<PlayerState>()(
                 const scSource = await findOnSoundCloud(t);
                 if (generation !== loadGeneration) return;
                 if (scSource) {
-                  engine.load(scSource, { autoplay: true });
+                  engine.load(scSource, { autoplay: true, startSec: useClock.getState().position });
                   engine.setVolume(toEngineVolume(get().volume, scSource.kind, useSettings.getState().volumeNormalization));
                   engine.setPlaybackRate(get().playbackRate);
                   return;
                 }
-              } catch { /* fall through to YouTube alternatives */ }
+              } catch { /* fall through to YouTube */ }
             }
-            // Android: YouTube refuses the plain sound of some songs; its own player still plays them.
-            if (isAndroid() && !useLoadedEngine.getState().embed) {
-              const source = { ...t.source, embed: true };
-              engine.load(source, { autoplay: true, startSec: useClock.getState().position });
-              engine.setVolume(toEngineVolume(get().volume, source.kind, useSettings.getState().volumeNormalization));
-              toast(translate(lang, 'player.ytEmbed'), 'info');
-              return;
-            }
+            // Screen off and not on SoundCloud: it starts as soon as the screen is back.
+            if (isAndroid() && !inPlayer) return ownPlayer();
             await tryAlternative(t);
           }
 

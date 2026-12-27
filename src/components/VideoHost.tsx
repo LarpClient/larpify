@@ -53,7 +53,10 @@ export function useYouTubeShowing(): boolean {
   });
   const spotify = useSettings((s) => s.provider === 'spotify');
   const loaded = useLoadedEngine((s) => s.kind);
-  return !isMobileApp() && (standIn || (youtube && (loaded ? loaded === 'youtube' : (pinned || !(spotify && isSpotifySignedIn())))));
+  // A phone shows it only for a song that is in YouTube's own player.
+  const onPhone = useLoadedEngine((s) => s.kind === 'youtube' && !!s.embed);
+  if (isMobileApp()) return onPhone;
+  return (standIn || (youtube && (loaded ? loaded === 'youtube' : (pinned || !(spotify && isSpotifySignedIn())))));
 }
 
 export function VideoHost() {
@@ -161,6 +164,11 @@ export function VideoHost() {
       .catch((err) => console.error('[larpify] YouTube player failed to load', err));
   }, [shouldMountYt]);
 
+  // Phones play the plain sound; YouTube's player is put here when it is needed instead.
+  useEffect(() => {
+    if (isMobileApp() && mountRef.current) engine.setVideoElement(mountRef.current);
+  }, []);
+
   // Follow the best slot using event-driven observers (0% idle CPU instead of a 60 FPS rAF loop).
   useEffect(() => {
     const best = Object.values(slots).sort((a, b) => b.priority - a.priority)[0];
@@ -252,7 +260,7 @@ export function VideoHost() {
           onPointerUp={onDragEnd}
           onPointerCancel={onDragEnd}
           onDoubleClick={resetPos}
-          className="absolute inset-x-0 top-0 z-20 flex h-7 cursor-grab items-start justify-center bg-gradient-to-b from-black/60 to-transparent pt-1 opacity-0 transition-opacity hover:opacity-100 active:cursor-grabbing"
+          className="absolute inset-x-0 top-0 z-20 flex h-7 cursor-grab touch-none items-start justify-center bg-gradient-to-b from-black/60 to-transparent pt-1 opacity-0 transition-opacity hover:opacity-100 active:cursor-grabbing max-md:opacity-100"
         >
           <span className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white/80"><Move className="h-3 w-3" /> drag</span>
         </div>

@@ -31,6 +31,10 @@ export class MultiEngine implements PlaybackEngine {
   private active: EngineKind = 'youtube';
   private events: EngineEvents | null = null;
   private container: HTMLElement | null = null;
+  /** Where YouTube's player goes on a phone; VideoHost moves it over the right place. */
+  private videoEl: HTMLElement | null = null;
+  /** The last song asked for, and whether it is meant to be playing. */
+  private requested: { source: PlaybackSource; playing: boolean } | null = null;
   private ytMounted = false;
   private spMounted = false;
   private localMounted = false;
@@ -39,6 +43,30 @@ export class MultiEngine implements PlaybackEngine {
   private volume = 80;
   private muted = false;
   private rate = 1;
+
+  constructor() {
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => this.onScreen());
+  }
+
+  setVideoElement(el: HTMLElement): void {
+    this.videoEl = el;
+  }
+
+  /**
+   * "YouTube with picture" on Android: with the screen off the song carries on as plain
+   * sound, and the picture comes back with the screen.
+   */
+  private onScreen(): void {
+    const wanted = this.requested;
+    if (!wanted || this.active !== 'youtube' || wanted.source.kind !== 'youtube') return;
+    if (wanted.source.embed) {
+      // A song that only YouTube's player has stops with the screen: carry on with it.
+      if (!document.hidden && wanted.playing) this.yt.play();
+      return;
+    }
+    if (!isAndroid() || !useSettings.getState().youtubePlayerOnPhone || this.yt.embed !== document.hidden) return;
+    this.load(wanted.source, { autoplay: wanted.playing, startSec: this.currentTime() });
+  }
 
   setEvents(events: EngineEvents): void {
     this.events = events;
@@ -60,6 +88,8 @@ export class MultiEngine implements PlaybackEngine {
         if (this.active === kind) this.events?.onReady();
       },
       onState: (s) => {
+        // A pause that comes from the screen going off is not the listener's.
+        if (this.active === kind && this.requested && (s === 'playing' || (s === 'paused' && !document.hidden))) this.requested.playing = s === 'playing';
         if (this.active === kind) this.events?.onState(s);
       },
       onError: (e) => {
@@ -80,8 +110,9 @@ export class MultiEngine implements PlaybackEngine {
   }
 
   load(source: PlaybackSource, opts: { autoplay: boolean; startSec?: number }): void {
+    this.requested = { source, playing: opts.autoplay };
     // Android, when asked to: show YouTube's player, as on a computer. With the screen off only
-    // the plain sound can go on, so songs that start then use that.
+    // the plain sound can go on, so songs then use that.
     if (source.kind === 'youtube' && !source.embed && isAndroid() && !document.hidden && useSettings.getState().youtubePlayerOnPhone) {
       source = { ...source, embed: true };
     }
@@ -146,7 +177,7 @@ export class MultiEngine implements PlaybackEngine {
       this.bc.setPlaybackRate(this.rate);
       this.bc.load(source, opts);
     } else {
-      const ytTarget = this.container ?? (isMobileApp() ? document.body : null);
+      const ytTarget = (embed ? this.videoEl : null) ?? this.container ?? (isMobileApp() ? document.body : null);
       if (!this.ytMounted && ytTarget && this.events) {
         this.ytMounted = true;
         void this.yt.mount(ytTarget, this.wrapEvents('youtube'));
@@ -176,8 +207,14 @@ export class MultiEngine implements PlaybackEngine {
     else if (source.kind === 'bandcamp') prefetchBandcampStream(source.pageUrl, source.trackId);
   }
 
-  play(): void { this.currentEngine().play(); }
-  pause(): void { this.currentEngine().pause(); }
+  play(): void {
+    if (this.requested) this.requested.playing = true;
+    this.currentEngine().play();
+  }
+  pause(): void {
+    if (this.requested) this.requested.playing = false;
+    this.currentEngine().pause();
+  }
   seek(sec: number): void { this.currentEngine().seek(sec); }
 
   setVolume(v: number): void {

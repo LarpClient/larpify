@@ -13,7 +13,8 @@ import { ArtistLinks } from './TrackRow';
 import { ProgressBar, TransportControls, VolumeControl } from './PlayerControls';
 import { LyricsView } from './LyricsView';
 import { QueueList } from './QueueList';
-import { VideoSlot } from './VideoHost';
+import { isMobileApp } from '@/lib/platform';
+import { VideoSlot, useYouTubeShowing } from './VideoHost';
 import { Visualizer } from './Visualizer';
 import { NewLookPlayer } from './looks/NewLookPlayer';
 import { cn } from '@/lib/utils';
@@ -47,7 +48,9 @@ function ClassicPlayer() {
   const setOpen = useUi((s) => s.setFullscreen);
   const track = usePlayer((s) => s.queue[s.index]);
   const isSpotifyProvider = useSettings((s) => s.provider === 'spotify');
-  const isYtVideo = !!track && track.source.kind === 'youtube' && !isSpotifyProvider;
+  // On a phone there is a picture only when the song is in YouTube's own player.
+  const phoneVideo = useYouTubeShowing();
+  const isYtVideo = isMobileApp() ? phoneVideo : !!track && track.source.kind === 'youtube' && !isSpotifyProvider;
   const contextLabel = usePlayer((s) => s.contextLabel);
   const playing = usePlayer((s) => s.status === 'playing');
   const liked = useLibrary((s) => !!track && !!s.likedIds[track.id]);

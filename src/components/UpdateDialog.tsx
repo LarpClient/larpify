@@ -2,26 +2,20 @@ import { android } from '@/lib/android';
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Download, ExternalLink, X, Loader2 } from 'lucide-react';
-import { APP_VERSION, useUpdater } from '@/services/updater';
+import { APP_VERSION, useUpdater, watchForUpdates } from '@/services/updater';
 import { isAndroid, isIos, isLinux, isTauri } from '@/lib/platform';
 import { useT } from '@/i18n';
 
 /**
  * Centered auto-update warning modal connected to GitHub Releases.
- * Checks automatically shortly after startup; on desktop (Tauri) downloads
+ * Checks at every start and on coming back to the app; on desktop (Tauri) downloads
  * the installer directly with a live progress bar and launches it.
  */
 export function UpdateDialog() {
   const t = useT();
   const { update, open, downloading, progress, error, dismiss, setDownloading, setError } = useUpdater();
 
-  // Check GitHub Releases automatically 4 seconds after startup.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void useUpdater.getState().checkForUpdates(false);
-    }, 4000);
-    return () => window.clearTimeout(timer);
-  }, []);
+  useEffect(() => watchForUpdates(), []);
 
   // Listen for download progress events from Rust in Tauri.
   useEffect(() => {
