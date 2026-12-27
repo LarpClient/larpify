@@ -42,6 +42,8 @@ export interface SettingsState {
   reduceMotion: boolean;
   /** Fewer effects and frames, for weaker computers and phones. */
   liteMode: boolean;
+  /** Android: play YouTube in its own player, with the picture, instead of the sound alone. */
+  youtubePlayerOnPhone: boolean;
   closeToTray: boolean;
   skipSplash: boolean;
   dockVideoInSidebar: boolean;
@@ -127,6 +129,7 @@ export const useSettings = create<SettingsState>()(
       nowPlayingLyrics: true,
       reduceMotion: false,
       liteMode: false,
+      youtubePlayerOnPhone: false,
       closeToTray: true,
       skipSplash: false,
       dockVideoInSidebar: false,

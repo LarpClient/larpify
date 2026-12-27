@@ -22,7 +22,7 @@ import { ThemePicker } from '@/theme/ThemePicker';
 import { LayoutPicker } from '@/theme/LayoutPicker';
 import { getTheme } from '@/theme/themes';
 import { soundCloudOnly } from '@/player/soundcloudOnly';
-import { env, isDesktop, isLinux, isMobileApp, isTauri, isPlayStore } from '@/lib/platform';
+import { env, isDesktop, isLinux, isMobileApp, isTauri, isPlayStore, isAndroid } from '@/lib/platform';
 import {
   DEFAULT_GLOBAL_HOTKEYS,
   eventToHotkeyBinding,
@@ -435,6 +435,9 @@ export default function SettingsPage() {
             <Row label={t('settings.spotifyStyle')} hint={t('settings.spotifyStyleHint')}>
               <Toggle checked={s.spotifyMobileStyle} onChange={(v) => s.set({ spotifyMobileStyle: v })} label={t('settings.spotifyStyle')} />
             </Row>
+          )}
+          {isAndroid() && (
+            <Row label={t('settings.ytOnPhone')} hint={t('settings.ytOnPhoneHint')}><Toggle checked={s.youtubePlayerOnPhone} onChange={(v) => s.set({ youtubePlayerOnPhone: v })} label={t('settings.ytOnPhone')} /></Row>
           )}
           <Row label={t('settings.liteMode')} hint={t('settings.liteModeHint')}><Toggle checked={s.liteMode} onChange={(v) => s.set({ liteMode: v })} label={t('settings.liteMode')} /></Row>
           <Row label={t('settings.reduceMotion')}><Toggle checked={s.reduceMotion} onChange={(v) => s.set({ reduceMotion: v })} label={t('settings.reduceMotion')} /></Row>

@@ -272,6 +272,8 @@ export const en = {
   'settings.reduceMotion': 'Reduce motion',
   'soundcloud.download': 'Download on SoundCloud',
   'soundcloud.downloadHint': 'Sign in and download the file, then add it under Local files.',
+  'settings.ytOnPhone': 'YouTube with picture, as on a computer',
+  'settings.ytOnPhoneHint': "Plays in YouTube's player instead of the sound alone. The current song may stop with the screen off.",
   'settings.liteMode': 'Lite mode',
   'settings.liteModeHint': 'Less CPU and memory: a slower wave, no blur, background picture or stars.',
   'settings.source': 'Music source',

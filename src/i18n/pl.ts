@@ -274,6 +274,8 @@ export const pl: Record<MessageKey, string> = {
   'settings.reduceMotion': 'Ogranicz animacje',
   'soundcloud.download': 'Pobierz na SoundCloud',
   'soundcloud.downloadHint': 'Zaloguj się i pobierz plik, potem dodaj go w „Pliki lokalne”.',
+  'settings.ytOnPhone': 'YouTube z obrazem, jak na komputerze',
+  'settings.ytOnPhoneHint': 'Gra w odtwarzaczu YouTube zamiast samego dźwięku. Po zgaszeniu ekranu bieżąca piosenka może się zatrzymać.',
   'settings.liteMode': 'Tryb lekki',
   'settings.liteModeHint': 'Mniej procesora i pamięci: rzadsza fala, bez rozmyć, obrazka w tle i gwiazdek.',
   'settings.source': 'Źródło muzyki',

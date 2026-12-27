@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { PlaybackSource } from '@/core/types';
-import { isMobileApp, isTauri } from '@/lib/platform';
+import { isAndroid, isMobileApp, isTauri } from '@/lib/platform';
+import { useSettings } from '@/stores/settings';
 import { prefetchSoundCloudStream } from '@/services/soundcloud';
 import { prefetchBandcampStream } from '@/services/bandcamp';
 import type { EngineEvents, PlaybackEngine } from './engine';
@@ -79,6 +80,11 @@ export class MultiEngine implements PlaybackEngine {
   }
 
   load(source: PlaybackSource, opts: { autoplay: boolean; startSec?: number }): void {
+    // Android, when asked to: show YouTube's player, as on a computer. With the screen off only
+    // the plain sound can go on, so songs that start then use that.
+    if (source.kind === 'youtube' && !source.embed && isAndroid() && !document.hidden && useSettings.getState().youtubePlayerOnPhone) {
+      source = { ...source, embed: true };
+    }
     const nextKind = source.kind;
     // A phone swaps between the plain sound and YouTube's own player.
     const embed = source.kind === 'youtube' && !!source.embed;
