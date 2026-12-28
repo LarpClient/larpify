@@ -679,6 +679,7 @@ export const en = {
   'gui.playerArtSize': 'HUD cover size',
   'gui.playerRadius': 'HUD corner radius',
   'gui.progressHeight': 'Progress bar thickness',
+  'gui.volumeWidth': 'Volume slider length',
   'gui.playerSections': 'HUD section order',
   'gui.psec.track': 'Track',
   'gui.psec.controls': 'Controls',

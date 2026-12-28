@@ -681,6 +681,7 @@ export const pl: Record<MessageKey, string> = {
   'gui.playerArtSize': 'Rozmiar okładki w HUD',
   'gui.playerRadius': 'Zaokrąglenie paska HUD',
   'gui.progressHeight': 'Grubość paska postępu',
+  'gui.volumeWidth': 'Długość paska głośności',
   'gui.playerSections': 'Kolejność sekcji w HUD',
   'gui.psec.track': 'Utwór',
   'gui.psec.controls': 'Sterowanie',

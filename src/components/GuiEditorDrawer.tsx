@@ -331,6 +331,7 @@ export function GuiEditorDrawer() {
               {renderSlider('playerArtSize', t('gui.playerArtSize'), 'px')}
               {renderSlider('playerRadius', t('gui.playerRadius'), 'px')}
               {renderSlider('progressHeight', t('gui.progressHeight'), 'px')}
+              {renderSlider('volumeWidth', t('gui.volumeWidth'), 'px')}
             </div>
 
             {/* Order of sections inside PlayerBar */}

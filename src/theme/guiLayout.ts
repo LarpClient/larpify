@@ -23,6 +23,8 @@ export interface GuiLayoutConfig {
   playerRadius: number;
   /** Progress bar thickness in px (3–10). */
   progressHeight: number;
+  /** Volume slider length in px (48–200). */
+  volumeWidth: number;
   /** Order of the 3 sections inside the PlayerBar HUD. */
   playerSectionOrder: [GuiPlayerSectionId, GuiPlayerSectionId, GuiPlayerSectionId];
   /** Toggle visibility of individual HUD elements. */
@@ -60,6 +62,7 @@ export const GUI_LIMITS = {
   playerArtSize: { min: 36, max: 76, step: 2 },
   playerRadius: { min: 0, max: 44, step: 2 },
   progressHeight: { min: 3, max: 10, step: 1 },
+  volumeWidth: { min: 48, max: 200, step: 8 },
   uiScale: { min: 85, max: 115, step: 5 },
   sidebarWidth: { min: 180, max: 380, step: 4 },
   rightPanelWidth: { min: 260, max: 520, step: 4 },
@@ -80,6 +83,7 @@ export const DEFAULT_GUI_LAYOUT: GuiLayoutConfig = {
   playerArtSize: 56,
   playerRadius: 20,
   progressHeight: 5,
+  volumeWidth: 80,
   playerSectionOrder: ['track', 'controls', 'tools'],
   showPlayerArt: true,
   showPlayerLike: true,
@@ -208,6 +212,7 @@ export function sanitizeGuiLayout(input?: Partial<GuiLayoutConfig> | null): GuiL
     playerArtSize: clamp(input.playerArtSize, GUI_LIMITS.playerArtSize.min, GUI_LIMITS.playerArtSize.max, DEFAULT_GUI_LAYOUT.playerArtSize),
     playerRadius: clamp(input.playerRadius, GUI_LIMITS.playerRadius.min, GUI_LIMITS.playerRadius.max, DEFAULT_GUI_LAYOUT.playerRadius),
     progressHeight: clamp(input.progressHeight, GUI_LIMITS.progressHeight.min, GUI_LIMITS.progressHeight.max, DEFAULT_GUI_LAYOUT.progressHeight),
+    volumeWidth: clamp(input.volumeWidth, GUI_LIMITS.volumeWidth.min, GUI_LIMITS.volumeWidth.max, DEFAULT_GUI_LAYOUT.volumeWidth),
     playerSectionOrder: sanitizeTuple3(input.playerSectionOrder, VALID_PLAYER_SECTIONS, DEFAULT_GUI_LAYOUT.playerSectionOrder),
     showPlayerArt: input.showPlayerArt !== false,
     showPlayerLike: input.showPlayerLike !== false,
@@ -273,6 +278,7 @@ const GUI_CSS_VARS = [
   '--gui-player-art',
   '--gui-player-radius',
   '--gui-progress-h',
+  '--gui-volume-w',
   '--gui-player-cols',
   '--gui-psec-track',
   '--gui-psec-controls',
@@ -326,6 +332,7 @@ export function applyGuiLayout(raw?: Partial<GuiLayoutConfig> | null, root?: HTM
   el.style.setProperty('--gui-player-radius', `${cfg.playerRadius}px`);
   el.style.setProperty('--gui-progress-h', `${cfg.progressHeight}px`);
   el.style.setProperty('--gui-player-cols', cols);
+  el.style.setProperty('--gui-volume-w', `${cfg.volumeWidth}px`);
   el.style.setProperty('--gui-psec-track', String(cfg.playerSectionOrder.indexOf('track')));
   el.style.setProperty('--gui-psec-controls', String(cfg.playerSectionOrder.indexOf('controls')));
   el.style.setProperty('--gui-psec-tools', String(cfg.playerSectionOrder.indexOf('tools')));
