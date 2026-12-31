@@ -10,12 +10,18 @@ final class Player {
     private static boolean ready, wanted, failed;
     private static int ended;
 
-    static synchronized String handle(String method, JSONArray args) throws Exception {
+    static synchronized String handle(String method, JSONArray args) {
+        try {
         switch (method) {
             case "play": open(args.getString(0)); break;
             case "pause": wanted = false; if (ready) media.pause(); break;
             case "resume": wanted = true; if (ready) media.start(); break;
             case "seek": if (ready) media.seekTo(args.getInt(0)); break;
+        }
+        } catch (Exception error) {
+            failed = true;
+            ready = false;
+            wanted = false;
         }
         return "{\"position\":" + (ready ? media.getCurrentPosition() : 0)
             + ",\"duration\":" + (ready ? media.getDuration() : 0)
