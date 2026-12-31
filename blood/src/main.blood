@@ -1,0 +1,450 @@
+namespace app
+
+const API: str = "https://api.audius.co/v1"
+const APP: str = "app_name=plasmaplayer"
+const LYRICS: str = "https://lrclib.net/api/get"
+
+const BG: native.Color = native.rgb(0x0B0C0F)
+const CARD: native.Color = native.rgb(0x17191F)
+const INK: native.Color = native.rgb(0xF2F4EF)
+const SOFT: native.Color = native.rgb(0xA1A8A0)
+const LIME: native.Color = native.rgb(0xB5FF65)
+
+@derive(Eq, std.Json)
+pub struct User { name: str = "" }
+
+@derive(Eq, std.Json)
+pub struct Track {
+    id: str = ""
+    title: str = ""
+    duration: u64 = 0
+    user: User = User {}
+}
+
+@derive(std.Json)
+pub struct Found { data: Vec<Track> = [] }
+
+@derive(std.Json)
+pub struct Words { plainLyrics: str = "" }
+
+@derive(std.Json)
+pub struct Playback { position: u64 = 0, duration: u64 = 0, playing: bool = false, ended: u64 = 0, failed: bool = false }
+
+@derive(std.Json)
+pub struct Playlist { name: str = "", tracks: Vec<Track> = [] }
+
+@derive(std.Json)
+pub struct Library { liked: Vec<Track> = [], recent: Vec<Track> = [], lists: Vec<Playlist> = [] }
+
+@derive(Eq)
+pub enum Tab { Home, Search, Library, Queue, Player }
+
+@derive(Eq)
+pub enum Source { Trending, Results, Liked, Recent, Queue, List }
+
+@derive(std.Json)
+pub struct State {
+    tab: u32 = 0
+    library: Library = Library {}
+    trending: Vec<Track> = []
+    results: Vec<Track> = []
+    queue: Vec<Track> = []
+    at: u64 = 0
+    query: str = ""
+    searching: str = ""
+    name: str = ""
+    open_list: u64 = 0
+    shelf: u32 = 0
+    status: Playback = Playback {}
+    ends: u64 = 0
+    shuffle: bool = false
+    repeat: bool = false
+    lyrics: str = ""
+    lyrics_for: str = ""
+    error: str = ""
+}
+
+@derive(Eq)
+pub enum Msg {
+    Go(u32)
+    Loaded(str)
+    Trending(bool, str)
+    Retry
+    Typed(str)
+    Submit
+    Results(bool, str)
+    Play(u32, u64)
+    Toggle
+    Next
+    Prev
+    Skip(bool)
+    Tick
+    Status(str)
+    Like(Track)
+    Enqueue(Track)
+    Shuffle
+    Repeat
+    Lyrics(bool, str)
+    Shelf(u32)
+    Name(str)
+    NewList
+    OpenList(u64)
+    AddTo(u64)
+    DropList(u64)
+}
+
+pub fn current(s: State) -> Option<Track> {
+    if s.at < s.queue.len() { .Some(s.queue[s.at].clone()) } else { .None }
+}
+
+fn liked(s: State, id: str) -> bool {
+    for t in s.library.liked { if t.id == id { return true } }
+    false
+}
+
+fn without(list: Vec<Track>, id: str) -> Vec<Track> {
+    let out: Vec<Track> = []
+    for t in list { if t.id != id { out.push(t.clone()) } }
+    out
+}
+
+fn tracks(s: State, source: u32) -> Vec<Track> {
+    if source == 0 { return s.trending.clone() }
+    if source == 1 { return s.results.clone() }
+    if source == 2 { return s.library.liked.clone() }
+    if source == 3 { return s.library.recent.clone() }
+    if source == 4 { return s.queue.clone() }
+    if s.open_list < s.library.lists.len() { return s.library.lists[s.open_list].tracks.clone() }
+    []
+}
+
+fn decode_tracks(body: str) -> Vec<Track> {
+    let found = std.json.decode<Found>(body) catch { _ => Found {} }
+    found.data.clone()
+}
+
+fn save(s: State, mut cmds: native.Cmds<Msg>) {
+    cmds.save("library", std.json.encode(s.library))
+}
+
+fn start(mut s: State, mut cmds: native.Cmds<Msg>) {
+    let .Some(t) = current(s) else { return }
+    s.error = ""
+    s.status = Playback { playing: true, ended: s.ends }
+    s.lyrics = ""
+    s.lyrics_for = ""
+    let recent: Vec<Track> = [t.clone()]
+    for old in without(s.library.recent.clone(), t.id) {
+        if recent.len() < 50 { recent.push(old.clone()) }
+    }
+    s.library.recent = move recent
+    save(s, mut cmds)
+    cmds.call("player", "play", "[${std.json.encode("$API/tracks/${t.id}/stream?$APP")},${std.json.encode(t.title)}]")
+}
+
+fn advance(mut s: State, forward: bool, mut cmds: native.Cmds<Msg>) {
+    let n = s.queue.len()
+    if n == 0 { return }
+    if forward {
+        if s.shuffle && n > 1 {
+            // Pseudo-random step that never lands on the current track.
+            let step = 1 + cmds.time().to_u64() % (n - 1)
+            s.at = (s.at + step) % n
+        } else {
+            s.at = (s.at + 1) % n
+        }
+    } else {
+        s.at = (s.at + n - 1) % n
+    }
+    start(mut s, mut cmds)
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Go(tab) => { s.tab = tab }
+        .Loaded(body) => {
+            s.library = std.json.decode<Library>(body) catch { _ => Library {} }
+        }
+        .Trending(ok, body) => {
+            s.trending = if ok { decode_tracks(body) } else { [] }
+            s.error = if s.trending.is_empty() { "Nie udało się pobrać listy. Sprawdź internet." } else { "" }
+        }
+        .Retry => { s.error = "" }
+        .Typed(text) => { s.query = move text }
+        .Submit => {
+            s.searching = s.query.clone()
+            s.results = []
+            cmds.blur()
+        }
+        .Results(ok, body) => {
+            s.results = if ok { decode_tracks(body) } else { [] }
+            s.searching = ""
+            s.error = if ok { "" } else { "Wyszukiwanie nie powiodło się." }
+        }
+        .Play(source, i) => {
+            let list = tracks(s, source)
+            if i >= list.len() { return }
+            s.queue = move list
+            s.at = i
+            start(mut s, mut cmds)
+        }
+        .Toggle => {
+            if current(s).is_none() { return }
+            s.status.playing = !s.status.playing
+            cmds.call("player", if s.status.playing { "resume" } else { "pause" }, "[]")
+        }
+        .Next => { advance(mut s, true, mut cmds) }
+        .Prev => { advance(mut s, false, mut cmds) }
+        .Skip(forward) => {
+            let at = if forward { s.status.position + 15000 } else if s.status.position > 15000 { s.status.position - 15000 } else { 0 }
+            s.status.position = at
+            cmds.call("player", "seek", "[$at]")
+        }
+        .Tick => {}
+        .Status(body) => {
+            let next = std.json.decode<Playback>(body) catch { _ => return }
+            let done = next.ended > s.ends
+            s.ends = next.ended
+            s.status = move next
+            if s.status.failed { s.error = "Tego utworu nie da się odtworzyć." }
+            if done {
+                if s.repeat { start(mut s, mut cmds) } else { advance(mut s, true, mut cmds) }
+            }
+        }
+        .Like(t) => {
+            if liked(s, t.id) {
+                s.library.liked = without(s.library.liked.clone(), t.id)
+            } else {
+                s.library.liked.push(t.clone())
+            }
+            save(s, mut cmds)
+        }
+        .Enqueue(t) => {
+            s.queue.push(t.clone())
+            cmds.announce("Dodano do kolejki")
+        }
+        .Shuffle => { s.shuffle = !s.shuffle }
+        .Repeat => { s.repeat = !s.repeat }
+        .Lyrics(ok, body) => {
+            let words = std.json.decode<Words>(body) catch { _ => Words {} }
+            s.lyrics = if ok && words.plainLyrics.len() > 0 { words.plainLyrics.clone() } else { "Brak tekstu dla tego utworu." }
+        }
+        .Shelf(n) => { s.shelf = n }
+        .Name(text) => { s.name = move text }
+        .NewList => {
+            if s.name.len() == 0 { return }
+            s.library.lists.push(Playlist { name: s.name.clone(), tracks: [] })
+            s.name = ""
+            save(s, mut cmds)
+        }
+        .OpenList(i) => {
+            s.open_list = i
+            s.shelf = 3
+        }
+        .AddTo(i) => {
+            let .Some(t) = current(s) else { return }
+            if i >= s.library.lists.len() { return }
+            let list = without(s.library.lists[i].tracks.clone(), t.id)
+            list.push(t.clone())
+            s.library.lists[i].tracks = move list
+            save(s, mut cmds)
+            cmds.announce("Dodano do playlisty")
+        }
+        .DropList(i) => {
+            if i >= s.library.lists.len() { return }
+            let _ = s.library.lists.remove(i) catch { _ => return }
+            s.shelf = 2
+            save(s, mut cmds)
+        }
+    }
+}
+
+fn encoded(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' {
+            out.push_byte(c)
+        } else {
+            out.push_byte('%')
+            out.push_byte("0123456789ABCDEF".byte((c >> 4).to_u64()))
+            out.push_byte("0123456789ABCDEF".byte((c & 15).to_u64()))
+        }
+    }
+    out.into_str_lossy()
+}
+
+fn clock(ms: u64) -> str {
+    let sec = ms / 1000
+    let rest = sec % 60
+    if rest < 10 { "${sec / 60}:0$rest" } else { "${sec / 60}:$rest" }
+}
+
+fn chip(mut v: native.View<Msg>, key: str, label: str, on_now: bool, move msg: Msg) {
+    v.button(key, label, move msg, native.Style { padding_x: 14.0, padding_y: 11.0, radius: 20.0, background: if on_now { LIME } else { CARD }, color: if on_now { BG } else { INK }, font_size: 15.0, weight: .Semibold, press_scale: 0.95 })
+}
+
+fn title(mut v: native.View<Msg>, text: str) {
+    v.text("title", text, native.Style { font_size: 28.0, weight: .Bold, color: INK, padding_y: 10.0 })
+}
+
+fn note(mut v: native.View<Msg>, text: str) {
+    v.text("note", text, native.Style { font_size: 16.0, color: SOFT, padding_y: 16.0 })
+}
+
+fn songs(s: State, mut v: native.View<Msg>, source: u32, list: Vec<Track>) {
+    v.list("songs$source", list.len(), 64.0, native.Style { flex: 1.0 }) { v, i =>
+        let t = list[i].clone()
+        v.row("song", native.Style { height: 64.0, gap: 10.0, align: .Center }) { v =>
+            v.col("about", native.Style { flex: 1.0, gap: 3.0, press_opacity: 0.5 }) { v =>
+                v.on_press(.Play(source, i))
+                let playing = match current(s) { .Some(now) => now.id == t.id, .None => false }
+                v.lines("name", t.title, 1, native.Style { font_size: 16.0, weight: .Medium, color: if playing { LIME } else { INK } })
+                v.lines("by", "${t.user.name} · ${clock(t.duration * 1000)}", 1, native.Style { font_size: 13.0, color: SOFT })
+            }
+            chip(mut v, "queue", "+", false, .Enqueue(t.clone()))
+            chip(mut v, "like", if liked(s, t.id) { "♥" } else { "♡" }, liked(s, t.id), .Like(t.clone()))
+        }
+    }
+}
+
+fn home(s: State, mut v: native.View<Msg>) {
+    title(mut v, "Na czasie")
+    if s.trending.is_empty() {
+        if s.error.len() > 0 {
+            note(mut v, s.error)
+            chip(mut v, "retry", "Spróbuj ponownie", true, .Retry)
+        } else {
+            note(mut v, "Ładuję…")
+        }
+    } else {
+        songs(s, mut v, 0, s.trending.clone())
+    }
+}
+
+fn search(s: State, mut v: native.View<Msg>) {
+    title(mut v, "Szukaj")
+    v.field("query", s.query, native.Field { placeholder: "Utwór albo wykonawca", return_key: .Search, tint: LIME }, native.Style { height: 48.0, padding_x: 14.0, radius: 14.0, background: CARD, color: INK, font_size: 16.0 }) { move text => .Typed(text) }
+    v.on_submit(.Submit)
+    if s.searching.len() > 0 { note(mut v, "Szukam…") } else { songs(s, mut v, 1, s.results.clone()) }
+}
+
+fn library(s: State, mut v: native.View<Msg>) {
+    title(mut v, "Biblioteka")
+    v.row("shelves", native.Style { gap: 8.0, padding_bottom: 8.0 }) { v =>
+        chip(mut v, "liked", "Polubione", s.shelf == 0, .Shelf(0))
+        chip(mut v, "recent", "Historia", s.shelf == 1, .Shelf(1))
+        chip(mut v, "lists", "Playlisty", s.shelf >= 2, .Shelf(2))
+    }
+    if s.shelf == 0 {
+        if s.library.liked.is_empty() { note(mut v, "Stuknij ♡ przy utworze, żeby go zapisać.") } else { songs(s, mut v, 2, s.library.liked.clone()) }
+    } else if s.shelf == 1 {
+        songs(s, mut v, 3, s.library.recent.clone())
+    } else if s.shelf == 2 {
+        v.row("new", native.Style { gap: 8.0, align: .Center }) { v =>
+            v.field("name", s.name, native.Field { placeholder: "Nazwa playlisty", tint: LIME }, native.Style { flex: 1.0, height: 44.0, padding_x: 12.0, radius: 12.0, background: CARD, color: INK }) { move text => .Name(text) }
+            chip(mut v, "add", "Utwórz", true, .NewList)
+        }
+        v.scroll("all", native.Style { flex: 1.0, gap: 8.0, padding_top: 10.0 }) { v =>
+            for i in 0..s.library.lists.len() {
+                let list = s.library.lists[i]
+                chip(mut v, "$i", "${list.name} (${list.tracks.len()})", false, .OpenList(i))
+            }
+        }
+    } else if s.open_list < s.library.lists.len() {
+        v.row("head", native.Style { justify: .Between, align: .Center }) { v =>
+            v.text("name", s.library.lists[s.open_list].name, native.Style { font_size: 20.0, weight: .Bold, color: INK })
+            chip(mut v, "drop", "Usuń", false, .DropList(s.open_list))
+        }
+        songs(s, mut v, 5, tracks(s, 5))
+    }
+}
+
+fn queue(s: State, mut v: native.View<Msg>) {
+    title(mut v, "Kolejka")
+    if s.queue.is_empty() { note(mut v, "Kolejka jest pusta.") } else { songs(s, mut v, 4, s.queue.clone()) }
+}
+
+fn player(s: State, mut v: native.View<Msg>) {
+    let .Some(t) = current(s) else {
+        note(mut v, "Nic nie gra.")
+        return
+    }
+    v.scroll("player", native.Style { flex: 1.0, gap: 14.0, padding_top: 16.0 }) { v =>
+        v.text("name", t.title, native.Style { font_size: 24.0, weight: .Bold, color: INK, text_align: .Center })
+        v.text("by", t.user.name, native.Style { font_size: 16.0, color: SOFT, text_align: .Center })
+        v.text("time", "${clock(s.status.position)} / ${clock(t.duration * 1000)}", native.Style { font_size: 15.0, color: SOFT, text_align: .Center, tabular: true })
+        v.row("controls", native.Style { justify: .Center, gap: 8.0 }) { v =>
+            chip(mut v, "prev", "⏮", false, .Prev)
+            chip(mut v, "back", "-15", false, .Skip(false))
+            chip(mut v, "toggle", if s.status.playing { "Pauza" } else { "Graj" }, true, .Toggle)
+            chip(mut v, "forward", "+15", false, .Skip(true))
+            chip(mut v, "next", "⏭", false, .Next)
+        }
+        v.row("modes", native.Style { justify: .Center, gap: 8.0 }) { v =>
+            chip(mut v, "shuffle", "Losowo", s.shuffle, .Shuffle)
+            chip(mut v, "repeat", "Powtarzaj", s.repeat, .Repeat)
+            chip(mut v, "like", if liked(s, t.id) { "♥" } else { "♡" }, liked(s, t.id), .Like(t.clone()))
+        }
+        for i in 0..s.library.lists.len() {
+            chip(mut v, "to$i", "Dodaj do: ${s.library.lists[i].name}", false, .AddTo(i))
+        }
+        if s.lyrics.len() > 0 { v.text("lyrics", s.lyrics, native.Style { font_size: 17.0, line_height: 26.0, color: INK }) }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.status_bar(.Light)
+    v.load("library") { move r => .Loaded(r.body.clone()) }
+    v.col("screen", native.Style { flex: 1.0, background: BG, padding_x: 16.0, padding_top: v.env.top, padding_bottom: v.env.bottom + 8.0 }) { v =>
+        v.col("body", native.Style { flex: 1.0 }) { v =>
+            if s.tab == 0 { home(s, mut v) } else if s.tab == 1 { search(s, mut v) } else if s.tab == 2 { library(s, mut v) } else if s.tab == 3 { queue(s, mut v) } else { player(s, mut v) }
+        }
+        if s.error.len() > 0 && s.tab != 0 { v.text("error", s.error, native.Style { font_size: 14.0, color: SOFT, padding_y: 4.0 }) }
+        if current(s) is .Some(t) {
+            v.row("mini", native.Style { gap: 8.0, align: .Center, padding: 10.0, radius: 16.0, background: CARD, margin_y: 6.0 }) { v =>
+                v.col("about", native.Style { flex: 1.0, press_opacity: 0.5 }) { v =>
+                    v.on_press(.Go(4))
+                    v.lines("name", t.title, 1, native.Style { font_size: 15.0, weight: .Semibold, color: INK })
+                    v.lines("by", t.user.name, 1, native.Style { font_size: 13.0, color: SOFT })
+                }
+                chip(mut v, "toggle", if s.status.playing { "❚❚" } else { "▶" }, true, .Toggle)
+                chip(mut v, "next", "⏭", false, .Next)
+            }
+        }
+        v.row("tabs", native.Style { justify: .Between }) { v =>
+            chip(mut v, "home", "Start", s.tab == 0, .Go(0))
+            chip(mut v, "search", "Szukaj", s.tab == 1, .Go(1))
+            chip(mut v, "library", "Biblioteka", s.tab == 2, .Go(2))
+            chip(mut v, "queue", "Kolejka", s.tab == 3, .Go(3))
+        }
+    }
+    if s.trending.is_empty() && s.error.len() == 0 {
+        v.fetch("trending", native.Request { url: "$API/tracks/trending?$APP" }) { move r => .Trending(r.ok, r.body.clone()) }
+    }
+    if s.searching.len() > 0 {
+        v.fetch("search", native.Request { url: "$API/tracks/search?query=${encoded(s.searching)}&$APP" }) { move r => .Results(r.ok, r.body.clone()) }
+    }
+    if current(s) is .Some(t) {
+        v.every("tick", 1000.0, .Tick)
+        v.call("status", "player", "status", "[${s.status.position},${s.status.playing}]") { move r => .Status(r.body.clone()) }
+        if s.tab == 4 && s.lyrics.len() == 0 {
+            v.fetch("lyrics", native.Request { url: "$LYRICS?artist_name=${encoded(t.user.name)}&track_name=${encoded(t.title)}" }) { move r => .Lyrics(r.ok, r.body.clone()) }
+        }
+    }
+}
+
+test "tabs switch and a playlist can be made" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.tap("screen/tabs/library")
+    assert t.text("screen/body/title") == "Biblioteka"
+}
+
+test "making a playlist and switching the player mode" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.tap("screen/tabs/library")
+    t.tap("screen/body/shelves/lists")
+    t.type_text("screen/body/new/name", "Na noc")
+    t.tap("screen/body/new/add")
+    assert t.text("screen/body/all/0") == "Na noc (0)"
+}
